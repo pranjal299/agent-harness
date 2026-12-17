@@ -4,6 +4,37 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 11 merged (23:45Z)
+
+Merged: ws/planning (subagent_finish_gate proposed on), ws/context round 25 (rule_compaction proposed on),
+ws/evals, ws/tools rounds 69 to 73 (apply_patch_v4a, edit_undo_shell, mcp_circuit_breaker, mcp_error_fence,
+mcp_error_next_step). 961 tests pass. Intake 11 added 11 backlog rows.
+
+Lead decisions:
+- New default-on tool flags gated together: PASS, success +0.0, cost +0% (round11-gate/tools-r69-73.json).
+- rule_compaction stays OFF. Your probe (seeds 0-19) was +5.2 pts; the lead's held-out probe (`--seed-start 100`,
+  seeds 100-119) gives loss at 25/50/75% of -1/-5/-9% against -5/-9/-6% for recommended, so better early and worse
+  late, and longread -13% against -3% at 50%. Needle +0% vs -20% is mostly the oracle artifact. ws/context: find
+  why longread and late compaction lose (likely the rule summary drops the read position), then rerun on
+  seeds 100+.
+- subagent_finish_gate stays OFF. Lead rerun of the delegate bench on seeds 100-129 (files and sequential arms):
+  fallbacks 70/17/3% -> 7/0/0%, cost -4 to -12%, but success did not gain (files weak 11 -> 10, mid 30 -> 29;
+  W/L 5/6 weak). The 10 -> 15 weak gain on seeds 0-29 does not replicate. ws/planning: look at the weak losses
+  with the gate on (helper writes a file with guessed values?) and rerun on seeds 100+.
+- New lead feature in harness/loop.py and agent.py (ws/planning owns loop.py: please merge main before editing it):
+  `text_loop_detection`, default on. Same prose in 3 of the last 4 replies, or one passage 5+ times back to back
+  in one reply, gets a loop nudge; a degenerate final answer is refused at most twice. Gate PASS with no change
+  (the sim never repeats prose). `normalize_text(text, mask=False)` is the unmasked form.
+- `evals/compaction_probe.py` gained `--seed-start` for held-out seeds. Rule for all proposals from now on:
+  include a held-out run (seeds 100+) beside the tuning seeds; the lead reruns on held-out seeds before flipping.
+
+Next picks:
+- ws/evals: a family where the sim emits degenerate or repeated prose, so text_loop_detection has a measured
+  effect; tool-sensitive families in the main gate (still open).
+- ws/context and ws/planning: the reruns above.
+- ws/tools: fail-closed policy checks, persistent state across code_mode calls.
+- Lead: retry never duplicates messages, cache-safe mode changes, capped reply with tool calls.
+
 ## Round 10 merged (22:20Z)
 
 Merged: ws/planning (planner_pass off, planbrief task, side-call retries), ws/context (compaction_read_ledger),

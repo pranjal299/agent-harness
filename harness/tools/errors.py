@@ -44,7 +44,7 @@ _RULES: list[tuple[str, re.Pattern]] = [(c, re.compile(p, re.I)) for c, p in [
     ("timeout", r"timed out"),
     ("code_error", r"script raised|fix the script"),
     ("provider_error", r"reported an error|http error|connection (refused|reset)|transport error|server (exited|closed)"
-                       r"|session expired"),
+                       r"|session expired|is not taking calls"),
     ("unknown_tool", r"unknown (catalog )?tool|is a catalog tool|has not been loaded|cannot be called here"
                      r"|no tools match"),
     ("harness_guard", r"only one tool call per turn|refusing to modify .* changed on disk|edit not applied"

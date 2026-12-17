@@ -13,7 +13,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, READ_LEDGER, param
+from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, READ_LEDGER, RULE_COMPACTION, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -215,6 +215,8 @@ def compact(agent: "Agent") -> None:
     agent.stats["compactions"] += 1
     if agent.config.on(CONTEXT_RESET):
         return _reset(agent)
+    if agent.config.on(RULE_COMPACTION):
+        return _rule_compact(agent)
     keep = agent.config.compaction_keep_last
     tail_start = max(1, len(agent.messages) - keep)
     while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
@@ -265,6 +267,90 @@ def compact(agent: "Agent") -> None:
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
     agent.messages = [Message("user", "\n\n".join(parts), meta={"summary": summary, "read_files": ledger})] + tail
+
+
+def _cut(text: str, n: int, what: str) -> str:
+    if len(text) <= n:
+        return text
+    head = text[:n]
+    nl = head.rfind("\n")
+    if nl > n // 2:  # end on a whole line where one is close
+        head = head[:nl]
+    return f"{head}\n[... {len(text) - len(head)} more characters of this {what} were cut at compaction]"
+
+
+def _rule_compact(agent: "Agent") -> None:
+    """CliffCompaction (arXiv 2609.26779): no model call. Everything before the recent tail keeps its place
+    and its exact tool calls, but tool outputs and assistant text are cut to their heads and long string
+    arguments are cut. If the context is still above the target, the oldest whole turns are dropped and
+    replaced by an exact action log. Nothing is paraphrased, so nothing can be misremembered."""
+    cfg = agent.config
+    agent.stats["rule_compactions"] = agent.stats.get("rule_compactions", 0) + 1
+    agent.cache.reset()
+    keep = cfg.compaction_keep_last
+    tail_start = max(1, len(agent.messages) - keep)
+    while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
+        tail_start += 1
+    rc, tc, ac = (int(param(cfg, k)) for k in ("rule_result_chars", "rule_text_chars", "rule_arg_chars"))
+    for m in agent.messages[1:tail_start]:
+        if m.role == "tool":
+            if not m.meta.get("cleared") and len(m.content) > rc:
+                where = f" Full output was saved to {m.meta['spill']}." if m.meta.get("spill") else " Re-run the call if you need it."
+                m.content = _cut(m.content, rc, "output") + where
+                m.meta["cut"] = True
+        elif m.role == "assistant":
+            m.content = _cut(m.content, tc, "text")
+            for c in m.tool_calls:
+                if isinstance(c.args, dict) and any(isinstance(v, str) and len(v) > ac for v in c.args.values()):
+                    c.args = {k: (v[:ac] + f"...[{len(v) - ac} chars cut]" if isinstance(v, str) and len(v) > ac else v)
+                              for k, v in c.args.items()}
+                    c.raw_args = None
+    # Rebuild the first message: the task, a note on what happened, and what the agent wrote down.
+    first = agent.messages[0] if agent.messages else Message("user", "")
+    earlier = list(first.meta.get("read_files", []))
+    now = [m.meta.get("args", {}).get("path") for m in agent.messages
+           if m.name == "read_file" and m.meta.get("args") and not m.meta.get("error")]
+    ledger = [p for p in dict.fromkeys(earlier + now) if p][-int(param(cfg, "read_ledger_max")):]
+    old_log = first.meta.get("dropped_log", "")  # calls dropped at earlier rule compactions
+
+    def head(new_log: str = "") -> Message:
+        lines = [ln for ln in (old_log + "\n" + new_log).splitlines() if ln and not ln.startswith("- ... ")]
+        n = int(param(cfg, "reset_log_entries"))
+        dropped_log = "\n".join(([f"- ... {len(lines) - n} earlier calls not shown"] if len(lines) > n else []) + lines[-n:])
+        parts = [agent._initial_user_message(agent.task_prompt),
+                 "[harness] Earlier context was compacted without a summary: the calls below are exact, but tool "
+                 "outputs and your text before the recent turns were cut to their first lines. Re-run a call if "
+                 "you need its full output."]
+        if dropped_log:
+            parts.append("Older tool calls, dropped to make room (outputs not repeated):\n" + dropped_log)
+        if agent.ctx.todos:
+            parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
+        if cfg.notes_memory and agent.ctx.notes_path.exists():
+            parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
+        if cfg.on(READ_LEDGER) and ledger:
+            parts.append("Files already read this session (their facts are in the summary or your notes; re-read one "
+                         "only if a fact you need is missing): " + ", ".join(ledger))
+        return Message("user", "\n\n".join(parts), meta={"read_files": ledger, "rule": True, "dropped_log": dropped_log})
+    body = agent.messages[1:]
+    agent.messages = [head()] + body
+    # Relative to the trigger, not the window: a target above the trigger re-fires compaction every few turns.
+    target = float(param(cfg, "rule_target_frac")) * cfg.compaction_trigger * cfg.context_window
+    if agent.context_tokens() <= target:
+        return
+    # Still too large: drop whole turns from the oldest, never into the recent tail; the rebuilt list
+    # keeps the old indices, so the action log of the dropped span is exact.
+    full, i, dropped = agent.messages, 1, 0
+    while i < tail_start:
+        j = i + 1
+        while j < tail_start and full[j].role == "tool":
+            j += 1
+        i, dropped = j, dropped + 1
+        agent.messages = full
+        log = action_log(agent, i)
+        agent.messages = [head(log)] + full[i:]
+        if agent.context_tokens() <= target:
+            break
+    agent.stats["rule_dropped_turns"] = agent.stats.get("rule_dropped_turns", 0) + dropped
 
 
 def _reset(agent: "Agent") -> None:

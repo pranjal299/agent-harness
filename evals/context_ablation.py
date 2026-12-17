@@ -84,6 +84,18 @@ def configs() -> dict[str, HarnessConfig]:
     out["-notes_memory,+episode_eviction,plain"] = replace(nonotes.with_("episode_eviction"), extra={**nonotes.extra, "context.evict_requires_use": False})
     # round 10: the boilerplate filter (evict_common_min) on and off
     out["+episode_eviction,use,nocommon"] = replace(full.with_("episode_eviction"), extra={**use, "context.evict_common_min": 0})
+    # Round 25: rule_compaction (no model call) where compaction fires on its own: the preset with
+    # clearing moved to 100k, so a weak 64k window compacts.
+    from harness.config import recommended
+    rec_late = replace(recommended(), clear_trigger_tokens=100_000)
+    out["rec,clear@100k"] = rec_late
+    out["rec,clear@100k,+rule_compaction"] = rec_late.with_("rule_compaction")
+    out["rec,clear@100k,+compaction_read_ledger"] = rec_late.with_("compaction_read_ledger")
+    # The preset rarely gets near its trigger on longread; a low trigger makes compaction fire on its own.
+    rec_low = replace(recommended(), compaction_trigger=0.15)
+    out["rec,trigger.15"] = rec_low
+    out["rec,trigger.15,+rule_compaction"] = rec_low.with_("rule_compaction")
+    out["rec,trigger.15,+compaction_read_ledger"] = rec_low.with_("compaction_read_ledger")
     return out
 
 
