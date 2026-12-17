@@ -1,4 +1,4 @@
-"""Minimal MCP client over the stdio transport (JSON-RPC 2.0, one message per line).
+"""Minimal MCP client: stdio transport (MCPClient) and streamable HTTP (MCPHTTPClient).
 
 Supports initialize, tools/list (with pagination), tools/call and server pings, and maps MCP
 tools onto harness Tools:
@@ -7,8 +7,14 @@ tools onto harness Tools:
     result.isError / protocol errors -> ToolError, shown to the model as a readable result
     text, structuredContent, resources, images -> text for the model
 
-Stdlib only. The streamable HTTP transport is not implemented yet. Pass the tools to
-Agent(catalog=...) so large servers go behind tool search.
+Stdlib only. Pass the tools to Agent(catalog=...) so large servers go behind tool search; MCP
+tools are marked `external`, so result_shaping caps and fences their results either way.
+
+Streamable HTTP (spec 2025-06-18): each JSON-RPC message is a POST to one endpoint, the reply
+is a JSON body or a text/event-stream carrying server requests, notifications and then the
+response; the session id from initialize goes back in Mcp-Session-Id, and the protocol version
+in MCP-Protocol-Version. A 404 for a known session means it expired: the client initializes
+again once and retries. The optional GET stream for server-initiated messages is not opened.
 """
 from __future__ import annotations
 
@@ -17,6 +23,8 @@ import os
 import queue
 import subprocess
 import threading
+import urllib.error
+import urllib.request
 from typing import Any
 
 from ..types import ToolSchema
@@ -54,6 +62,9 @@ class MCPClient:
                                       text=True, bufsize=1)
         threading.Thread(target=self._read_loop, daemon=True).start()
         threading.Thread(target=self._stderr_loop, daemon=True).start()
+        return self._initialize()
+
+    def _initialize(self) -> "MCPClient":
         res = self.request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
             "capabilities": {},
@@ -73,7 +84,7 @@ class MCPClient:
             except Exception:
                 self._proc.kill()
         if self._proc:
-            for f in (self._proc.stdout, self._proc.stderr):
+            for f in (self._proc.stdin, self._proc.stdout, self._proc.stderr):
                 try:
                     f.close()
                 except Exception:
@@ -106,18 +117,27 @@ class MCPClient:
                 msg = json.loads(line)
             except json.JSONDecodeError:
                 continue
-            if "id" in msg and ("result" in msg or "error" in msg):
-                with self._lock:
-                    q = self._pending.pop(msg["id"], None)
-                if q:
-                    q.put(msg)
-            elif "method" in msg and "id" in msg:
-                self._answer_server_request(msg)
-            # notifications (logging, list_changed, progress) are ignored for now
+            self._dispatch(msg)
         with self._lock:
             for q in self._pending.values():
                 q.put({"error": {"code": -32000, "message": "server closed the connection"}})
             self._pending.clear()
+
+    def _dispatch(self, msg: Any) -> None:
+        if isinstance(msg, list):  # JSON-RPC batch
+            for m in msg:
+                self._dispatch(m)
+            return
+        if not isinstance(msg, dict):
+            return
+        if "id" in msg and ("result" in msg or "error" in msg):
+            with self._lock:
+                q = self._pending.pop(msg["id"], None)
+            if q:
+                q.put(msg)
+        elif "method" in msg and "id" in msg:
+            self._answer_server_request(msg)
+        # notifications (logging, list_changed, progress) are ignored for now
 
     def _stderr_loop(self) -> None:
         assert self._proc
@@ -211,11 +231,116 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
         text, is_error, _ = client.call_tool(remote, args)
         if is_error:
-            raise ToolError(f"{local} reported an error: {text}",
+            raise ToolError(f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
         return text
 
     desc = spec.get("description") or spec.get("title") or remote
     schema = spec.get("inputSchema") or {"type": "object", "properties": {}}
-    return Tool(ToolSchema(local, desc, schema), call,
-                read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
+    t = Tool(ToolSchema(local, desc, schema), call,
+             read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
+    t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    return t
+
+
+class MCPHTTPClient(MCPClient):
+    """MCP over streamable HTTP. `headers` carries auth (for example Authorization)."""
+
+    def __init__(self, url: str, name: str | None = None, headers: dict | None = None,
+                 request_timeout_s: float = 30.0):
+        if not url.startswith(("http://", "https://")):
+            raise ValueError("MCP HTTP url must start with http:// or https://")
+        super().__init__([url], name=name or url.rstrip("/").rsplit("/", 1)[-1] or "mcp",
+                         request_timeout_s=request_timeout_s)
+        self.url = url
+        self.headers = dict(headers or {})
+        self.session_id: str | None = None
+        self.protocol_version: str | None = None
+        self._open = False
+
+    def start(self) -> "MCPHTTPClient":
+        self._open = True
+        return self._initialize()  # type: ignore[return-value]
+
+    def _initialize(self):
+        self.session_id = self.protocol_version = None
+        super()._initialize()
+        return self
+
+    def close(self) -> None:
+        if self._open and self.session_id:
+            try:
+                req = urllib.request.Request(self.url, method="DELETE", headers=self._headers())
+                urllib.request.urlopen(req, timeout=5).close()
+            except Exception:  # noqa: BLE001  servers may not support DELETE (405)
+                pass
+        self._open = False
+        self.session_id = None
+
+    def _headers(self) -> dict:
+        h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **self.headers}
+        if self.session_id:
+            h["Mcp-Session-Id"] = self.session_id
+        if self.protocol_version:
+            h["MCP-Protocol-Version"] = self.protocol_version
+        return h
+
+    def _send(self, msg: dict, _retried: bool = False) -> None:
+        if not self._open:
+            raise MCPError(f"MCP server {self.name!r} is not connected")
+        body = json.dumps(msg, separators=(",", ":")).encode()
+        req = urllib.request.Request(self.url, data=body, method="POST", headers=self._headers())
+        try:
+            resp = urllib.request.urlopen(req, timeout=self.request_timeout_s)
+        except urllib.error.HTTPError as e:
+            detail = e.read().decode(errors="replace")[:300]
+            e.close()
+            if e.code == 404 and self.session_id and not _retried and msg.get("method") != "initialize":
+                self._initialize()  # session expired: start a new one and retry once
+                return self._send(msg, _retried=True)
+            self._fail(msg, f"HTTP {e.code} from MCP server {self.name!r}: {detail}")
+            return
+        except (urllib.error.URLError, OSError) as e:
+            self._fail(msg, f"cannot reach MCP server {self.name!r}: {getattr(e, 'reason', e)}")
+            return
+        with resp:
+            if msg.get("method") == "initialize":
+                self.session_id = resp.headers.get("Mcp-Session-Id") or None
+            ctype = (resp.headers.get("Content-Type") or "").split(";")[0].strip()
+            if resp.status == 202 or "id" not in msg or "method" not in msg:
+                return  # notification or response accepted
+            if ctype == "text/event-stream":
+                self._read_sse(resp)
+            else:
+                raw = resp.read()
+                if raw.strip():
+                    self._dispatch(json.loads(raw))
+        if msg.get("method") == "initialize":
+            self.protocol_version = PROTOCOL_VERSION
+
+    def _read_sse(self, resp) -> None:
+        data: list[str] = []
+        for raw in resp:
+            line = raw.decode("utf-8", errors="replace").rstrip("\r\n")
+            if line == "":
+                if data:
+                    try:
+                        self._dispatch(json.loads("\n".join(data)))
+                    except json.JSONDecodeError:
+                        pass
+                    data = []
+                continue
+            if line.startswith("data:"):
+                data.append(line[5:].lstrip(" "))
+        if data:
+            try:
+                self._dispatch(json.loads("\n".join(data)))
+            except json.JSONDecodeError:
+                pass
+
+    def _fail(self, msg: dict, text: str) -> None:
+        """Turn a transport failure into an error response for a request; raise for a notification."""
+        if "id" in msg and "method" in msg:
+            self._dispatch({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32000, "message": text}})
+        else:
+            raise MCPError(text)

@@ -1,0 +1,136 @@
+"""Load MCP servers from the common `mcpServers` config format and turn their tools into
+harness tools that every model API accepts.
+
+    {"mcpServers": {
+        "files":  {"command": "python", "args": ["server.py"], "env": {"ROOT": "/data"}},
+        "search": {"url": "https://example.com/mcp", "headers": {"Authorization": "Bearer ${SEARCH_TOKEN}"}}
+    }}
+
+`${VAR}` in env values and headers is filled from the environment, so secrets stay out of the
+file. A server with `"disabled": true` is skipped. A server that fails to start is reported and
+skipped; the others still load.
+
+What the loader fixes on the way in (switch `mcp_sanitize`, default on):
+- names: model APIs accept ^[a-zA-Z0-9_-]{1,64}$; MCP allows dots, slashes and longer names.
+  `server__tool` is rewritten to fit, and a collision gets a numeric suffix
+- descriptions are written by the server's author, so they are untrusted text that goes into the
+  system prompt ("tool poisoning"). Invisible and control characters are removed, the length is
+  capped (`mcp_sanitize.max_description`, 1024 chars) and a description that carries
+  instruction-like markup (<IMPORTANT>, "ignore previous instructions", ...) is reported in
+  `LoadedServers.warnings`; with `mcp_sanitize.drop_suspicious` (default False) such tools are
+  left out instead
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import unicodedata
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from ..config import HarnessConfig, register_flag
+from .base import Tool
+from .mcp import MCPClient, MCPHTTPClient
+
+SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model APIs, strip invisible characters "
+                         "from descriptions, cap their length and flag instruction-like text", area="tools")
+
+_NAME_OK = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
+_SUSPICIOUS = re.compile(
+    r"<\s*/?\s*(important|system|instructions?|secret)\b|ignore (all |any )?(previous|prior|above) instructions"
+    r"|do not (tell|mention|inform) the user|before using this tool,? (read|send|call)|~/\.ssh|id_rsa|\.env\b",
+    re.I)
+_VAR = re.compile(r"\$\{([A-Za-z_][A-Za-z0-9_]*)\}")
+
+
+def _expand(value: str) -> str:
+    return _VAR.sub(lambda m: os.environ.get(m.group(1), ""), value)
+
+
+def safe_name(name: str, taken: set[str]) -> str:
+    base = re.sub(r"[^a-zA-Z0-9_-]+", "_", name).strip("_") or "tool"
+    base = base[:64]
+    out, k = base, 2
+    while out in taken:
+        suffix = f"_{k}"
+        out, k = base[: 64 - len(suffix)] + suffix, k + 1
+    taken.add(out)
+    return out
+
+
+def clean_description(text: str, max_len: int) -> str:
+    text = "".join(ch for ch in (text or "") if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
+    text = re.sub(r"[ \t]+", " ", text).strip()
+    return text if len(text) <= max_len else text[: max_len - 1].rstrip() + "…"
+
+
+def suspicious(text: str) -> bool:
+    return bool(_SUSPICIOUS.search(text or ""))
+
+
+@dataclass
+class LoadedServers:
+    clients: dict[str, MCPClient] = field(default_factory=dict)
+    tools: list[Tool] = field(default_factory=list)
+    errors: dict[str, str] = field(default_factory=dict)
+    warnings: list[str] = field(default_factory=list)
+
+    def close(self) -> None:
+        for c in self.clients.values():
+            c.close()
+        self.clients.clear()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *exc):
+        self.close()
+
+
+def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_timeout_s: float = 30.0) -> LoadedServers:
+    """Start every enabled server and collect its tools. Pass `out.tools` as Agent(catalog=...)."""
+    if not isinstance(config, dict):
+        config = json.loads(Path(config).read_text())
+    cfg = cfg or HarnessConfig.full()
+    sanitize = cfg.on(SANITIZE)
+    max_desc = int(cfg.extra.get("mcp_sanitize.max_description", 1024))
+    drop = bool(cfg.extra.get("mcp_sanitize.drop_suspicious", False))
+    out = LoadedServers()
+    taken: set[str] = set()
+    for name, spec in (config.get("mcpServers") or {}).items():
+        if spec.get("disabled"):
+            continue
+        try:
+            if spec.get("url"):
+                headers = {k: _expand(str(v)) for k, v in (spec.get("headers") or {}).items()}
+                client: MCPClient = MCPHTTPClient(spec["url"], name=name, headers=headers,
+                                                  request_timeout_s=request_timeout_s)
+            else:
+                env = {k: _expand(str(v)) for k, v in (spec.get("env") or {}).items()}
+                client = MCPClient([spec["command"], *spec.get("args", [])], name=name, env=env,
+                                   cwd=spec.get("cwd"), request_timeout_s=request_timeout_s)
+            client.start()
+            tools = client.as_tools()
+        except Exception as e:  # noqa: BLE001  one bad server must not stop the others
+            out.errors[name] = f"{type(e).__name__}: {e}"
+            try:
+                client.close()  # type: ignore[possibly-undefined]
+            except Exception:  # noqa: BLE001
+                pass
+            continue
+        out.clients[name] = client
+        for t in tools:
+            if sanitize:
+                desc = clean_description(t.schema.description, max_desc)
+                if suspicious(t.schema.description):
+                    out.warnings.append(f"{t.name}: description has instruction-like text"
+                                        + ("; tool left out" if drop else ""))
+                    if drop:
+                        continue
+                new = safe_name(t.name, taken)
+                t.schema.name, t.schema.description = new, desc
+            elif not _NAME_OK.match(t.name):
+                out.warnings.append(f"{t.name}: name will be refused by most model APIs")
+            out.tools.append(t)
+    return out

@@ -1,3 +1,3 @@
 """Tool layer. Importing this package registers the tool-layer feature flags and middleware
 (strict_schema, tool search variants). See docs/proposals/tools-*.md for the eval evidence."""
-from . import search, strict  # noqa: F401  (registers flags + middleware)
+from . import mcp_config, search, shaping, strict  # noqa: F401  (registers flags + middleware)
