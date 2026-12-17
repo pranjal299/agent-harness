@@ -153,3 +153,12 @@ declined request adds a note naming what the server asked. Bench: with the team'
 table the ticket lands in the right project on both server types; without it a "default" server filed it
 silently in INBOX. Ask: pass workspace= to mcp_config.load, wire the answerer to a prompt in interactive
 runs. Details: docs/proposals/tools-round47.md.
+
+## Round 48: one token budget for a turn's tool results (flag tool_batch_budget)
+
+Before the next model call, the results of one turn are held to a shared budget (default 10,000 tokens) by
+water filling: small results stay whole, the largest are cut with the full text in a spill file. Decided
+once, before the results are first sent, so the cache prefix holds. Bench (12 parallel reads): survey turn
+20,756 to 9,764 tokens, input over the next 20 turns 52% lower counting the extra grep the model needs in
+about half the trials. Evals unchanged (no simulated turn passes the budget). Details:
+docs/proposals/tools-round48.md.
