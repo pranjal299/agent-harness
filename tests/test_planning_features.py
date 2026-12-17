@@ -1,0 +1,201 @@
+"""Mechanics tests for the planning workstream's features (gates, critic, fan-out, backtrack)."""
+from __future__ import annotations
+
+import tempfile
+import unittest
+
+from harness.agent import Agent, SimClock
+from harness.config import HarnessConfig
+from harness.models.scripted import ScriptedModel, call
+from harness.planning.backtrack import LESSON_MARK
+from harness.planning.gates import CHECKLIST_MARK
+from harness.types import ModelResponse, Usage
+
+
+def ws():
+    return tempfile.mkdtemp(prefix="plan-test-")
+
+
+def tool_texts(res):
+    return [m.content for m in res.messages if m.role == "tool"]
+
+
+class RoutingModel:
+    """Answers review requests with `verdicts`, everything else from a ScriptedModel."""
+
+    def __init__(self, script, verdicts=()):
+        self.inner = ScriptedModel(script)
+        self.verdicts = list(verdicts)
+        self.reviews = []
+
+    def complete(self, req):
+        if req.purpose == "review":
+            self.reviews.append(req)
+            v = self.verdicts.pop(0) if self.verdicts else "APPROVE"
+            return ModelResponse(v, usage=Usage(output_tokens=5), latency_s=1.0)
+        return self.inner.complete(req)
+
+
+class TodoGateTest(unittest.TestCase):
+    def test_refuses_open_items_then_allows(self):
+        script = [[call("todo_write", items=[{"content": "a", "status": "done"},
+                                             {"content": "b", "status": "pending"}])],
+                  [call("finish", summary="done")],
+                  [call("todo_write", items=[{"content": "a", "status": "done"},
+                                             {"content": "b", "status": "done"}])],
+                  [call("finish", summary="done")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full(), clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertIn("still has open items", tool_texts(res)[1])
+        self.assertIn("[ ] b", tool_texts(res)[1])
+        self.assertEqual(res.stats["todo_gate_refusals"], 1)
+
+    def test_gives_up_after_limit(self):
+        script = [[call("todo_write", items=[{"content": "a", "status": "pending"}])]] + \
+                 [[call("finish", summary="x")]] * 4
+        cfg = HarnessConfig.full()
+        cfg.extra["todo_gate.max_refusals"] = 2
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertEqual(res.steps, 4)  # todo, refused, refused, accepted
+
+    def test_runs_without_verify_flag(self):
+        script = [[call("todo_write", items=[{"content": "a", "status": "pending"}])],
+                  [call("finish", summary="x")], [call("finish", summary="x")]]
+        cfg = HarnessConfig.full().without("verify_before_finish")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock(), verifier=lambda: (False, "nope")).run("t")
+        self.assertIn("open items", tool_texts(res)[1])
+        self.assertTrue(res.finished)  # the task verifier itself stays off
+
+    def test_off(self):
+        script = [[call("todo_write", items=[{"content": "a", "status": "pending"}])], [call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("todo_gate")).run("t")
+        self.assertEqual(res.steps, 2)
+
+
+class ChecklistTest(unittest.TestCase):
+    def test_asks_once_without_verifier(self):
+        script = [[call("finish", summary="x")], [call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("completion_checklist")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertIn(CHECKLIST_MARK, tool_texts(res)[0])
+        self.assertEqual(res.steps, 2)
+
+    def test_skipped_when_verifier_exists(self):
+        cfg = HarnessConfig.full().with_("completion_checklist")
+        res = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg,
+                    verifier=lambda: (True, "")).run("t")
+        self.assertEqual(res.steps, 1)
+        cfg.extra["completion_checklist.with_verifier"] = True
+        res = Agent(ScriptedModel([[call("finish", summary="x")]] * 2), ws(), cfg,
+                    verifier=lambda: (True, "")).run("t")
+        self.assertEqual(res.steps, 2)
+
+
+class CriticTest(unittest.TestCase):
+    def test_revise_then_approve(self):
+        script = [[call("write_file", path="a.txt", content="1")], [call("finish", summary="wrote a")],
+                  [call("write_file", path="b.txt", content="2")], [call("finish", summary="wrote a and b")]]
+        model = RoutingModel(script, ["REVISE: b.txt is missing", "APPROVE"])
+        cfg = HarnessConfig.full().with_("critic_review")
+        cfg.extra["critic_review.max_rounds"] = 2
+        res = Agent(model, ws(), cfg, clock=SimClock()).run("write a.txt and b.txt")
+        self.assertTrue(res.finished)
+        self.assertIn("b.txt is missing", tool_texts(res)[1])
+        self.assertEqual(len(model.reviews), 2)
+        body = model.reviews[0].messages[0].content
+        self.assertIn("write a.txt and b.txt", body)
+        self.assertIn("a.txt", body)  # evidence: files written
+        self.assertEqual(model.reviews[0].tools, [])
+        self.assertGreater(res.stats["sub_usage"].input_tokens, 0)
+
+    def test_round_limit(self):
+        model = RoutingModel([[call("finish", summary="x")]] * 3, ["REVISE: no"] * 3)
+        res = Agent(model, ws(), HarnessConfig.full().with_("critic_review"), clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertEqual(len(model.reviews), 1)
+
+    def test_off_by_default(self):
+        model = RoutingModel([[call("finish", summary="x")]], ["REVISE: no"])
+        Agent(model, ws(), HarnessConfig.full()).run("t")
+        self.assertEqual(model.reviews, [])
+
+
+class FanoutTest(unittest.TestCase):
+    def test_parallel_children_charged_max_time(self):
+        def child(answer, lat):
+            return ModelResponse("", [call("finish", summary=answer)], latency_s=lat)
+
+        script = [[call("spawn_subagents", tasks=["task one", "task two"])],
+                  child("A=1", 5.0), child("B=2", 3.0),
+                  ModelResponse("", [call("finish", summary="A=1 B=2")], latency_s=1.0)]
+        clock = SimClock()
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full(), clock=clock).run("t")
+        self.assertTrue(res.finished)
+        out = tool_texts(res)[0]
+        self.assertLess(out.index("A=1"), out.index("B=2"))
+        self.assertEqual(res.stats["subagents"], 2)
+        self.assertEqual(res.stats["fanouts"], 1)
+        self.assertTrue(6.0 <= clock.now() < 6.5, clock.now())  # max(5, 3) + 1 (+ tool latency), not 5 + 3 + 1
+
+    def test_children_cannot_fan_out(self):
+        seen = []
+
+        def child(req):
+            seen.append({t.name for t in req.tools})
+            return ModelResponse("", [call("finish", summary="ok")])
+
+        script = [[call("spawn_subagents", tasks=["x"])], child, [call("finish", summary="done")]]
+        Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("critic_review")).run("t")
+        self.assertNotIn("spawn_subagents", seen[0])
+        self.assertNotIn("spawn_subagent", seen[0])
+
+    def test_off(self):
+        agent = Agent(ScriptedModel([]), ws(), HarnessConfig.full().without("parallel_subagents"))
+        self.assertIsNone(agent.registry.get("spawn_subagents"))
+        agent = Agent(ScriptedModel([]), ws(), HarnessConfig.full().without("subagents"))
+        self.assertIsNone(agent.registry.get("spawn_subagents"))
+
+    def test_empty_tasks_error(self):
+        script = [[call("spawn_subagents", tasks=[])], [call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full()).run("t")
+        self.assertTrue(tool_texts(res)[0].startswith("Error"))
+
+
+class BacktrackTest(unittest.TestCase):
+    def test_rewinds_after_streak(self):
+        script = [[call("write_file", path="ok.txt", content="fine")]] + \
+                 [[call("read_file", path=f"missing{i}.txt")] for i in range(3)] + \
+                 [[call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("backtrack").without("loop_detection")
+        agent = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock())
+        res = agent.run("t")
+        self.assertTrue(res.finished)
+        self.assertEqual(res.stats["backtracks"], 1)
+        contents = [m.content for m in res.messages]
+        lesson = next(c for c in contents if LESSON_MARK in c)
+        for i in range(3):
+            self.assertIn(f"missing{i}.txt", lesson)
+        # the failed calls themselves are gone; the successful write is kept
+        self.assertFalse(any(m.role == "tool" and m.meta.get("error") for m in res.messages))
+        self.assertTrue(any(m.role == "tool" and m.name == "write_file" for m in res.messages))
+        # every remaining tool result still has its call
+        ids = {c.id for m in res.messages for c in m.tool_calls}
+        self.assertTrue(all(m.tool_call_id in ids for m in res.messages if m.role == "tool"))
+
+    def test_success_resets_streak(self):
+        script = [[call("read_file", path="m1")], [call("read_file", path="m2")],
+                  [call("write_file", path="a", content="1")], [call("read_file", path="m3")],
+                  [call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("backtrack")).run("t")
+        self.assertNotIn("backtracks", res.stats)
+
+    def test_off_by_default(self):
+        script = [[call("read_file", path=f"m{i}")] for i in range(4)] + [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("loop_detection")).run("t")
+        self.assertEqual(sum(1 for m in res.messages if m.meta.get("error")), 4)
+
+
+if __name__ == "__main__":
+    unittest.main()
