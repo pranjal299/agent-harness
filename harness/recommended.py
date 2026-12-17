@@ -11,23 +11,40 @@ Off, with the reason:
 - code_mode, code_chaining_hint: adds cost with no gain in the suite; ws/tools round 5 found the
   weakest model loses runs to script bugs. Worth turning on for strong models.
 - tool_search_direct: ws/tools round 1, about 30% more cost with no success gain.
-- memory_folder: helps only across sessions (evals/context_memory.py) and writes outside the
+- context_reset: helps only where compaction fires (ws/context round 8, one weak case); needs a
+  real small-window model to judge.
+- memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
   workspace, so it is opt-in.
 
 Left on without a significant result in the suite, because the suite cannot measure their
 purpose yet: checkpointing (crash resume), injection_guard (the simulated model ignores the
 label), mcp_sanitize, mcp_description_lint, tool_error_classes (observation only),
-episode_eviction and archive_cleared (gains on ws/context's own tasks, no harm in the suite),
 concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the suite),
 parallel_subagents (wall-clock, not success).
+
+Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
+archive_cleared, batched_clearing. ws/context round 12 measured them together across the suite:
++68 successes in 2,700 episodes, cost -7.8%, no task type worse. The lead's check is the
+leave-one-out from `recommended` in docs/EVAL_REPORT.md.
+
+Every flag that full() leaves off must be in one of the two lists; tests/test_recommended.py
+checks it, so this docstring cannot claim a flag is on when it is not.
 """
 RECOMMENDED_OFF: tuple[str, ...] = (
     "code_chaining_hint",
     "code_mode",
     "compaction_rehydrate",
     "completion_checklist",
+    "context_reset",
     "critic_review",
     "memory_folder",
+    "memory_journal",
     "stop_when_stuck",
     "tool_search_direct",
+)
+
+RECOMMENDED_ON: tuple[str, ...] = (
+    "archive_cleared",
+    "batched_clearing",
+    "episode_eviction",
 )

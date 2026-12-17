@@ -153,6 +153,6 @@ class HarnessConfig:
 
 def recommended() -> HarnessConfig:
     """Filled in from the eval report; see docs/EVAL_REPORT.md for the evidence."""
-    from .recommended import RECOMMENDED_OFF
+    from .recommended import RECOMMENDED_OFF, RECOMMENDED_ON
 
-    return HarnessConfig.full().without(*RECOMMENDED_OFF)
+    return HarnessConfig.full().with_(*RECOMMENDED_ON).without(*RECOMMENDED_OFF)
