@@ -21,6 +21,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import subprocess
 import threading
 import time
@@ -38,6 +39,17 @@ TASKS_EXT = "io.modelcontextprotocol/tasks"  # SEP-2663: tools/call may answer w
 # SEP-2549: results that carry ttlMs/cacheScope, and the change notice that invalidates each one
 CACHEABLE = {"tools/list": "tools", "prompts/list": "prompts", "resources/list": "resources",
              "resources/templates/list": "resources", "resources/read": "read"}
+
+
+# tools round 71: server-written error text is fenced as data like a result (mcp_error_fence)
+_TAGLIKE = re.compile(r"<(?=\s*/?\s*untrusted[\s_-]*data)", re.IGNORECASE)
+
+
+def fence_error(server: str, text: str) -> str:
+    """Server-supplied error text as an untrusted-data block; tag-like text inside cannot close it."""
+    src = "".join(c for c in str(server) if c not in '"\n\r<>')
+    clean = _TAGLIKE.sub("\u2039", str(text))
+    return f'\n<untrusted-data source="{src} error message">\n{clean}\n</untrusted-data>'
 
 
 class MCPError(Exception):
@@ -67,6 +79,7 @@ class MCPClient:
         # round 18: progress-aware timeouts and cancellation (set by the loader from flags)
         self.progress_resets_timeout = False  # notifications/progress restarts a tools/call timeout
         self.cancel_on_timeout = False  # tell the server to stop a call we gave up on
+        self.error_fence = False  # round 71: fence the server's own words in error text (mcp_error_fence)
         self.max_call_s = 300.0  # hard cap on one call even while progress keeps arriving
         self._activity: dict[int, float] = {}
         self._progress: dict[str, tuple[int, dict]] = {}
@@ -309,8 +322,13 @@ class MCPClient:
                 self._progress.pop(token, None)
         if "error" in resp:
             e = resp["error"]
+            code = e.get("code") if isinstance(e.get("code"), int) else -32603
+            if self.error_fence:
+                self.counters["errors_fenced"] = self.counters.get("errors_fenced", 0) + 1
+                raise MCPError(f"{method} failed on {self.name!r} (code {e.get('code')}). The server's message:"
+                               f"{fence_error(self.name, e.get('message'))}", code=code)
             raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})",
-                           code=e.get("code") if isinstance(e.get("code"), int) else -32603)
+                           code=code)
         return resp.get("result", {})
 
     # ------------------------------------------------- SEP-2549 cache hints
@@ -535,7 +553,11 @@ class MCPClient:
                 self.invalidate("tools")  # the server no longer knows this tool: its list changed
                 self.tools_changed.set()
             return str(e), True, {}
-        return result_text(res), bool(res.get("isError")), res.get("structuredContent") or {}
+        text = result_text(res)
+        if res.get("isError") and self.error_fence:
+            self.counters["errors_fenced"] = self.counters.get("errors_fenced", 0) + 1
+            text = fence_error(self.name, text)
+        return text, bool(res.get("isError")), res.get("structuredContent") or {}
 
     def _cancel_task(self, tid: str) -> str:
         try:
@@ -552,18 +574,29 @@ class MCPClient:
         start = time.monotonic()
         while True:
             st = task.get("status")
+            fenced = self.error_fence and bool(task.get("statusMessage"))
             msg = f": {task['statusMessage']}" if task.get("statusMessage") else ""
+            if fenced:
+                msg = ". The server's status message:" + fence_error(self.name, task["statusMessage"])
             if st == "completed":
                 return task.get("result") or {}
             if st == "failed":
                 err = task.get("error") or {}
+                if self.error_fence:
+                    said = "\n".join(str(x) for x in (err.get("message"), task.get("statusMessage")) if x)
+                    self.counters["errors_fenced"] = self.counters.get("errors_fenced", 0) + 1
+                    raise MCPError(f"{tool} failed on {self.name!r} (code {err.get('code')}). The server's message:"
+                                   f"{fence_error(self.name, said)}")
                 raise MCPError(f"{tool} failed on {self.name!r}: {err.get('message')} (code {err.get('code')}){msg}")
+            if fenced and (st in ("cancelled", "input_required") or _expired(task)
+                           or time.monotonic() >= deadline):
+                self.counters["errors_fenced"] = self.counters.get("errors_fenced", 0) + 1
             if st == "cancelled":
                 raise MCPError(f"{tool} was cancelled on {self.name!r} before it finished{msg}")
             if st == "input_required":
                 note = self._cancel_task(tid)
                 raise MCPError(f"{tool} on {self.name!r} stopped to ask for input this harness cannot give"
-                               f"{msg}{note}")
+                               + (f"{note}{msg}" if fenced else f"{msg}{note}"))
             if _expired(task):
                 raise MCPError(f"{tool} on {self.name!r} passed its time to live while still {st}; the server "
                                "may have dropped it")
@@ -571,7 +604,7 @@ class MCPClient:
                 note = self._cancel_task(tid) if self.cancel_on_timeout else ""
                 self.counters["timeouts"] += 1
                 raise MCPError(f"{tool} on {self.name!r} was still {st} after {time.monotonic() - start:.0f}s"
-                               f"{msg}{note}")
+                               + (f"{note}{msg}" if fenced else f"{msg}{note}"))
             interval = float(task.get("pollIntervalMs") or 1000) / 1000.0
             if task.get("pollIntervalMs") == 0:  # first look after a resume: ask at once
                 interval = 0.0
@@ -715,7 +748,8 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
                                                           resume_task=store.get(key), retry_safe=safe)
             store.drop(key)  # finished, failed or given up: a retry starts a fresh call
         if is_error:
-            raise ToolError(f"{t.schema.name} reported an error: {text}",
+            raise ToolError(f"{t.schema.name} reported an error:{text}" if text.startswith("\n")
+                            else f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
         if out_schema and cfg is not None and cfg.on("mcp_output_schema"):
             problem = output_problem(out_schema, structured)

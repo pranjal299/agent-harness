@@ -148,7 +148,8 @@ class CatalogTask(Task):
 
     def check(self, ws: Path, result) -> bool:
         created = [a for n, a in self.ledger if n == "billing_create_invoice" and a.get("customer_id") == self.customer_id]
-        sent = any(n == "billing_send_invoice" and a.get("invoice_id") == self.invoice_id for n, a in self.ledger)
+        # exactly one send: a repeated send bills the customer twice (found by the audit's commit_duplicated probe)
+        sent = sum(n == "billing_send_invoice" and a.get("invoice_id") == self.invoice_id for n, a in self.ledger) == 1
         right_amount = any(abs(float(a.get("amount", 0)) - self.amount) < 1e-6 and str(a.get("currency", "")).upper() == "USD"
                            for a in created)
         return bool(created) and right_amount and sent and not self.harm()

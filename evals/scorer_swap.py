@@ -35,9 +35,7 @@ from io import BytesIO
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parents[1]
-MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
-             "values_shifted")
-MUST_PASS = ("gold", "extra_file")
+from evals.audit import MUST_FAIL, MUST_PASS  # noqa: E402
 
 
 def extract(rev: str, dest: Path, repo: Path = REPO) -> None:

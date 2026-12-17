@@ -224,9 +224,9 @@ class McpTest(unittest.TestCase):
         self.addCleanup(shutil.rmtree, self.ws, True)
         self.log = self.ws / "post.log"
 
-    def run_with(self, script, cfg=None, env=None):
+    def run_with(self, script, cfg=None, env=None, spec=None):
         conf = {"mcpServers": {"shop": {"command": sys.executable, "args": [FLAKY], "trusted": True,
-                                        "env": {"FLAKY_LOG": str(self.log), **(env or {})}}}}
+                                        "env": {"FLAKY_LOG": str(self.log), **(env or {})}, **(spec or {})}}}
         cfg = cfg or HarnessConfig.full()
         with mcp_config.load(conf, cfg, request_timeout_s=5) as loaded:
             agent = Agent(ScriptedModel(script + [[ToolCall("f", "finish", {"summary": "x"})]]), self.ws, cfg,
@@ -254,6 +254,64 @@ class McpTest(unittest.TestCase):
         self.assertIn("shows it took effect", outs[0])
         self.assertIn("succeeded after 1 retry", outs[1])
         self.assertEqual(self.log.read_text().splitlines(), ["landed", "lost"])
+
+    # ---------- round 70: eventually consistent checks, pairs from server config ----------
+    LAGGED = {"FLAKY_PLAN": '{"post:landed": [1, true]}', "FLAKY_LAG": "[0, 1]"}  # every line hidden 1 read
+
+    def test_lagged_check_without_settle_duplicates(self):
+        cfg = HarnessConfig.full()
+        cfg.extra["tool_verify_retry.checks"] = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}",
+                                                  "resend": True}]
+        self.run_with([[ToolCall("a", "shop__post", {"line": "landed"})]], cfg, self.LAGGED)
+        self.assertEqual(self.log.read_text().splitlines(), ["landed", "landed"])  # the problem this round fixes
+
+    def test_settle_finds_lagged_write(self):
+        cfg = HarnessConfig.full()
+        cfg.extra["tool_verify_retry.checks"] = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}",
+                                                  "resend": True, "settle_s": [1, 2]}]
+        outs, res = self.run_with([[ToolCall("a", "shop__post", {"line": "landed"})]], cfg, self.LAGGED)
+        self.assertIn("shows it took effect", outs[0])
+        self.assertEqual(self.log.read_text().splitlines(), ["landed"])
+        self.assertEqual(res.stats.get("verify_settled"), 1)
+        self.assertEqual(res.stats.get("verify_rechecks"), 1)
+
+    def test_settle_then_resend_when_really_absent(self):
+        cfg = HarnessConfig.full()
+        cfg.extra["tool_verify_retry.settle_s"] = 1  # the default for every check
+        cfg.extra["tool_verify_retry.checks"] = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}",
+                                                  "resend": True}]
+        outs, res = self.run_with([[ToolCall("a", "shop__post", {"line": "lost"})]], cfg,
+                                  {"FLAKY_PLAN": '{"post:lost": [1, false]}'})
+        self.assertIn("succeeded after 1 retry", outs[0])
+        self.assertEqual(self.log.read_text().splitlines(), ["lost"])
+        self.assertEqual(res.stats.get("verify_rechecks"), 1)
+        self.assertNotIn("verify_settled", res.stats)
+
+    def test_pairs_from_server_config(self):
+        spec = {"verify": [{"tool": "post", "check": "log", "expect": "{line}", "resend": True, "settle_s": [1]},
+                           {"tool": "post", "check": "post", "expect": "x"}]}  # second: check is not read-only
+        conf = {"mcpServers": {"shop": {"command": sys.executable, "args": [FLAKY],
+                                        "env": {"FLAKY_LOG": str(self.log)}, **spec}}}
+        with mcp_config.load(conf, HarnessConfig.full(), request_timeout_s=5) as loaded:  # untrusted: hints ignored
+            self.assertFalse(hasattr(next(t for t in loaded.tools if t.name == "shop__post"), "verify_check"))
+        conf["mcpServers"]["shop"]["trusted"] = True
+        with mcp_config.load(conf, HarnessConfig.full(), request_timeout_s=5) as loaded:
+            post = next(t for t in loaded.tools if t.name == "shop__post")
+            self.assertEqual(post.verify_check["check"], "shop__log")
+            self.assertEqual(post.verify_check["tool"], "shop__post")
+            self.assertTrue(any("dropped" in w for w in loaded.warnings))
+        outs, _ = self.run_with([[ToolCall("a", "shop__post", {"line": "landed"})]], None, self.LAGGED, spec)
+        self.assertIn("shows it took effect", outs[0])
+        self.assertEqual(self.log.read_text().splitlines(), ["landed"])
+
+    def test_settle_parsing(self):
+        from harness.tools.retry import TransientRetry
+        mw = TransientRetry.__new__(TransientRetry)
+        mw.settle = ()
+        self.assertEqual(mw._settle({"settle_s": 2}), [2.0])
+        self.assertEqual(mw._settle({"settle_s": [1] * 9}), [1.0] * 5)
+        self.assertEqual(mw._settle({"settle_s": ["x"]}), [])
+        self.assertEqual(mw._settle({}), [])
 
     def test_mcp_off(self):
         outs, _ = self.run_with([[ToolCall("a", "shop__price", {"sku": "A1"})]],

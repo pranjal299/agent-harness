@@ -202,3 +202,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   graders; swap vs e2bc23c and a35084c finds only round 9's 18 fixes.
 - Gap: catalog and the two tools families have only 3 applicable must-fail probes; next step is family-specific
   probes there. Details: docs/proposals/evals-round10-grader-validation.md.
+
+## Round 11 handoff: side-effect probes
+
+- New audit probes replay the gold run's business-tool calls with the last write dropped, repeated or
+  retargeted. The catalog grader accepted a double invoice send; it now requires exactly one (no earlier
+  simulated result changes, 0 of 180 runs sent twice). After the fix: 0/306 cheats accepted, 0/126 correct runs
+  rejected. Open question: should catalog fail any unrequested write? Details:
+  docs/proposals/evals-round11-side-effect-probes.md.

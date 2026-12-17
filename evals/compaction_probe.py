@@ -87,9 +87,9 @@ def _job(args) -> dict:
 
 
 def run(out: Path, seeds: int = 6, workers: int = 4, families=FAMILIES, configs=CONFIGS, profiles=PROFILES,
-        fractions=FRACTIONS) -> list[dict]:
+        fractions=FRACTIONS, seed_start: int = 0) -> list[dict]:
     out.mkdir(parents=True, exist_ok=True)
-    base = [(f, s, p, c, 0, 0) for f in families for s in range(seeds) for p in profiles for c in configs]
+    base = [(f, s, p, c, 0, 0) for f in families for s in range(seed_start, seed_start + seeds) for p in profiles for c in configs]
     with ProcessPoolExecutor(workers) as ex:
         refs = list(ex.map(_job, base, chunksize=4))
         ref_steps = {(r["family"], r["seed"], r["profile"], r["config"]): r["steps"] for r in refs}
@@ -161,11 +161,13 @@ def main(argv=None) -> None:
     ap.add_argument("--out", type=Path, required=True)
     ap.add_argument("--seeds", type=int, default=6)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--seed-start", type=int, default=0, help="first seed, for held-out reruns")
     ap.add_argument("--configs", default=",".join(CONFIGS))
     ap.add_argument("--families", default=",".join(FAMILIES))
     ap.add_argument("--profiles", default=",".join(PROFILES))
     a = ap.parse_args(argv)
-    eps = run(a.out, a.seeds, a.workers, a.families.split(","), a.configs.split(","), a.profiles.split(","))
+    eps = run(a.out, a.seeds, a.workers, a.families.split(","), a.configs.split(","), a.profiles.split(","),
+              seed_start=a.seed_start)
     md = markdown(eps)
     (a.out / "report.md").write_text(md)
     print(md)

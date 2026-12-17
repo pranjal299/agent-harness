@@ -75,13 +75,14 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_folder",
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
+    "subagent_finish_gate",  # ws/planning round 9; lead held-out rerun (seeds 100-129): fallbacks and cost down, success gain did not replicate (round11-gate/child-gate-heldout.json)
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
-    "observational_memory",
-    "rule_compaction",  # ws/context rounds 25-26: about 5% cheaper, success even in the sim; live run C6
+    "observational_memory",  # ws/context round 26: no gain in the sim
+    "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
     "stop_when_stuck",
     "tool_search_direct",
 )

@@ -6,6 +6,7 @@ Tool `build`: {"seconds": float, "effect": str, "outcome": "ok"|"fail"|"input"|"
 - client did not: runs the job before answering, so the client's request timeout applies.
 On finishing a job (outcome ok), appends `effect` to the file in env FAKE_EFFECTS, so tests can count runs.
 Env FAKE_POLL_MS sets pollIntervalMs (default 100); FAKE_TTL_MS sets ttlMs (default none).
+FAKE_FAIL_MESSAGE (tools round 71) replaces the failure message and the input_required status message.
 """
 import json
 import os
@@ -19,6 +20,7 @@ lock = threading.Lock()
 EFFECTS = os.environ.get("FAKE_EFFECTS", "")
 POLL = int(os.environ.get("FAKE_POLL_MS", "100"))
 TTL = int(os.environ["FAKE_TTL_MS"]) if os.environ.get("FAKE_TTL_MS") else None
+FAIL = os.environ.get("FAKE_FAIL_MESSAGE", "")
 tasks: dict = {}
 counter = [0]
 
@@ -52,9 +54,9 @@ def task_view(tid):
     if t["status"] == "completed":
         v["result"] = {"content": [{"type": "text", "text": f"built {t['args'].get('effect', '')}"}]}
     elif t["status"] == "failed":
-        v["error"] = {"code": -32603, "message": "compiler crashed"}
+        v["error"] = {"code": -32603, "message": FAIL or "compiler crashed"}
     elif t["status"] == "input_required":
-        v["statusMessage"] = "which branch?"
+        v["statusMessage"] = FAIL or "which branch?"
         v["inputRequests"] = {"q1": {"method": "elicitation/create", "params": {"message": "Which branch?"}}}
     return v
 
@@ -69,7 +71,7 @@ def background(tid):
 def sync_call(msg):
     out = run_job(msg["params"].get("arguments") or {})
     if out == "fail":
-        send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32603, "message": "compiler crashed"}})
+        send({"jsonrpc": "2.0", "id": msg["id"], "error": {"code": -32603, "message": FAIL or "compiler crashed"}})
     else:
         send({"jsonrpc": "2.0", "id": msg["id"], "result": {"content": [{"type": "text", "text": "built"}]}})
 
