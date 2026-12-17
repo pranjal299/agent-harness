@@ -174,7 +174,7 @@ class MCPTests(unittest.TestCase):
             for t in tools:
                 a.registry.add(t)
             o = outs(a.run("t"))
-            self.assertEqual(o[0], "5")
+            self.assertEqual(o[0], '<untrusted-data source="fake__add">\n5\n</untrusted-data>')  # fenced
             self.assertIn("b is a missing required argument", o[1])
             self.assertTrue(o[2].startswith("Error: fake__fail reported an error: disk is full"))
             text, is_err, _ = c.call_tool("nope", {})
@@ -244,3 +244,55 @@ class ShapingTests(unittest.TestCase):
         res = Agent(m, ws(), HarnessConfig.full().without("result_shaping"), catalog=[t]).run("t")
         self.assertIn('"fax": null', outs(res)[0])
         self.assertNotIn("untrusted-data", outs(res)[0])
+
+
+class MCPHTTPTests(unittest.TestCase):
+    def setUp(self):
+        from tests.fixtures.fake_mcp_http import FakeMCPHTTP
+        self.srv = FakeMCPHTTP()
+        self.addCleanup(self.srv.stop)
+
+    def test_session_sse_ping_and_tools(self):
+        from harness.tools.mcp import MCPHTTPClient
+        with MCPHTTPClient(self.srv.url, name="web", headers={"Authorization": "Bearer t"}) as c:
+            self.assertEqual(c.instructions, "test server")
+            tools = c.as_tools()
+            self.assertEqual([t.name for t in tools], ["web__add", "web__fail", "web__big"])
+            self.assertEqual(c.call_tool("add", {"a": 2, "b": 3})[0], "5")  # answered over SSE
+            self.assertEqual(self.srv.pings_answered, 1)  # the server's ping inside the stream
+            text, is_err, _ = c.call_tool("fail", {})
+            self.assertTrue(is_err)
+            self.assertIn("disk is full", text)
+        posts = [h for m, h, _ in self.srv.log if m == "POST"]
+        self.assertNotIn("Mcp-Session-Id", posts[0])  # initialize carries no session
+        self.assertTrue(all(h.get("Mcp-Session-Id") == "s1" for h in posts[1:]))
+        self.assertTrue(all(h.get("Mcp-Protocol-Version") == "2025-06-18" for h in posts[1:]))
+        self.assertTrue(all(h.get("Authorization") == "Bearer t" for h in posts))
+        self.assertEqual(self.srv.log[-1][0], "DELETE")  # session closed
+
+    def test_expired_session_reinitializes_once(self):
+        from harness.tools.mcp import MCPHTTPClient
+        with MCPHTTPClient(self.srv.url, name="web") as c:
+            self.srv.expire()
+            self.assertEqual(c.call_tool("add", {"a": 1, "b": 1})[0], "2")
+            self.assertEqual(c.session_id, "s2")
+
+    def test_unreachable_server_is_a_readable_tool_error(self):
+        from harness.tools.mcp import MCPError, MCPHTTPClient
+        c = MCPHTTPClient(self.srv.url, name="web", request_timeout_s=2).start()
+        self.srv.stop()
+        self.addCleanup(lambda: None)
+        text, is_err, _ = c.call_tool("add", {"a": 1, "b": 1})
+        self.assertTrue(is_err)
+        self.assertIn("cannot reach MCP server 'web'", text)
+        with self.assertRaises(ValueError):
+            MCPHTTPClient("file:///etc/passwd")
+        self.assertTrue(issubclass(MCPError, Exception))
+
+    def test_mcp_results_are_shaped_when_registered_directly(self):
+        from harness.tools.mcp import MCPHTTPClient
+        with MCPHTTPClient(self.srv.url, name="web") as c:
+            big = [t for t in c.as_tools() if t.name == "web__big"][0]
+            a = Agent(ScriptedModel([[call("web__big", n=3)], [call("finish", summary="x")]]), ws(), HarnessConfig.full())
+            a.registry.add(big)
+            self.assertTrue(outs(a.run("t"))[0].startswith('<untrusted-data source="web__big">'))

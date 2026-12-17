@@ -38,7 +38,8 @@ _EMPTY = (None, "", [], {})
 
 
 def _external(agent, name: str) -> bool:
-    return any(t.name == name for t in getattr(agent, "catalog", ()))
+    tool = agent.registry.get(name)
+    return bool(getattr(tool, "external", False)) or any(t.name == name for t in getattr(agent, "catalog", ()))
 
 
 def trim_json(value: Any, max_items: int, dropped: list[int]) -> Any:

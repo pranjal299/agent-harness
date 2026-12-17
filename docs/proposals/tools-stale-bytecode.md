@@ -1,5 +1,9 @@
 # Stale .pyc after an edit: an eval bug and a harness bug
 
+Status: fixed on main in 0a03919 (edits delete cached bytecode, the verifier runs python -B,
+SimModel hides paths and timings). Kept as the record of the evidence. Point 3 (bugfix is now
+saturated) is still open.
+
 From the tools workstream (ws/tools). This needs a change in core (the edit tools) and in
 evals/runner.py, so it is the lead's and the evals workstream's call.
 
