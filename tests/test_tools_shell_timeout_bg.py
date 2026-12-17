@@ -49,8 +49,8 @@ class TimeoutBackgroundTest(unittest.TestCase):
 
     def test_cap_on_moved_jobs(self):
         a = self.agent(**{"bash_timeout_background.max_jobs": 1})
-        self.assertIn("moved", self.bash(a, "sleep 30", timeout=1))
-        self.assertIn("timed out", self.bash(a, "sleep 30", timeout=1))
+        self.assertIn("moved", self.bash(a, "sleep 30; true", timeout=1))
+        self.assertIn("timed out", self.bash(a, "sleep 30; true", timeout=1))
 
     def test_stop_background_ends_moved_jobs(self):
         a = self.agent()

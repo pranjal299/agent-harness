@@ -64,3 +64,11 @@ A command past its timeout becomes a background job (output kept, exit code repo
 killed; at most 2 at once. Bench: a slow test run starts once instead of twice, 4.0s vs 6.1s; a hung command
 costs 3 more waiting turns. Ablation unchanged (never fires). It is on because main's preset test requires every
 off flag to be in RECOMMENDED_OFF, which is yours; add it there if you prefer kill. Details: tools-round33.md.
+
+## Round 34: bare sleep wakes on job exit (`bash_sleep_wakes`, on)
+`sleep N` while bash background jobs run returns as soon as one exits (capped by the call timeout). Bench: a
+`sleep 20` wait for a 7s job takes 7.1s instead of 22.1s; short polls unchanged; ablation unchanged.
+Correction to my earlier ask about stopping background jobs at the end of a run: the ideas log now cites
+DeepSeek Harness, where killing jobs at task end broke 3 Terminal-Bench tasks whose service must outlive the
+turn. Keep stop-at-exit (current) unless an eval shows leaks; if you add stop-at-end, make it a flag.
+Details: tools-round34.md.

@@ -8,6 +8,7 @@ import signal
 import tempfile
 import subprocess
 import sys
+import time
 from typing import Any
 
 from ..config import register_flag
@@ -27,6 +28,10 @@ TIMEOUT_BG = register_flag("bash_timeout_background", "When a bash command passe
                            "call) instead of killing it, so a slow test run or build is not thrown away and run "
                            "again; at most bash_timeout_background.max_jobs (default 2) such jobs at once, the rest "
                            "are stopped as before. Needs bash_job_logs", area="tools")
+WAKE = register_flag("bash_sleep_wakes", "When the model runs a bare `sleep N` while background jobs from bash are "
+                     "running, end the sleep as soon as one of them exits and report it, instead of always waiting the "
+                     "full N seconds (OpenCode: wake on exit; FireFlash: sleep polling wastes turns). Needs "
+                     "bash_job_logs", area="tools")
 CLEAN = register_flag("bash_output_clean", "Clean bash output before the model sees it: drop ANSI colour and cursor "
                       "codes, keep only the final state of lines redrawn with carriage returns (progress bars), and "
                       "fold runs of identical lines into one line with a count", area="tools")
@@ -167,10 +172,12 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
                     {"n": n, "pgid": p.pid, "out": po, "err": pe, "pos": [fo.tell(), fe.tell()], "done": False,
                      "proc": p, "moved": True})
                 ctx.__dict__["bash_moved"] = ctx.__dict__.get("bash_moved", 0) + 1
+                wait = ("run `sleep 60` to wait (it ends as soon as the job exits)" if ctx.config.on(WAKE)
+                        else "run `sleep 20` to wait")
                 note = (f"[still running after {timeout}s, so it was moved to the background as job {n} (process "
                         f"group {p.pid}) instead of being stopped. Its output keeps going to {ctx.rel(po)}; later "
-                        f"bash calls report new output and its exit code when it ends (for example run `sleep 20` "
-                        f"to wait, or do other work). Stop it with `kill -- -{p.pid}`.]")
+                        f"bash calls report new output and its exit code when it ends ({wait}, or do other "
+                        f"work). Stop it with `kill -- -{p.pid}`.]")
                 return subprocess.CompletedProcess(cmd, 0, out, (err + "\n" if err else "") + note)
             try:
                 os.killpg(p.pid, signal.SIGKILL)
@@ -204,6 +211,37 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
     if not keep:
         _drop(named)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+_SLEEP = re.compile(r"\s*sleep\s+(\d+(?:\.\d+)?)s?\s*;?\s*")
+
+
+def _sleep_until_exit(cmd: str, ctx, timeout: float) -> str | None:
+    """A bare `sleep N` with tracked jobs running: wait until one exits or N seconds pass (at most the call's
+    timeout, where a real sleep would have been stopped). None means run it as is."""
+    m = _SLEEP.fullmatch(cmd)
+    if not m:
+        return None
+    jobs = [j for j in ctx.__dict__.get("bash_jobs", []) if not j["done"]]
+    if not jobs:
+        return None
+    asked = float(m.group(1))
+    total = min(asked, float(timeout))
+    t0 = time.monotonic()
+    while time.monotonic() - t0 < total:
+        if any(not _group_alive(j["pgid"]) for j in jobs):
+            break
+        time.sleep(min(0.1, max(0.0, total - (time.monotonic() - t0))))
+    took = time.monotonic() - t0
+    notes = job_notices(ctx)
+    ctx.__dict__["bash_sleep_saved_s"] = ctx.__dict__.get("bash_sleep_saved_s", 0.0) + max(0.0, total - took)
+    if took + 0.05 < total:
+        head = f"[slept {took:.1f}s of {asked:g}s; stopped early because a background job exited]"
+    elif total < asked:
+        head = f"[slept {total:g}s, the call's timeout, of {asked:g}s; no background job exited]"
+    else:
+        head = f"[slept {total:g}s; no background job exited]"
+    return f"{head}\n{notes}" if notes else head
 
 
 def _can_move(ctx) -> bool:
@@ -321,6 +359,10 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         "PYTHON": sys.executable,
     }
     if ctx.config.on(CLEANUP):
+        if ctx.config.on(BACKGROUND) and ctx.config.on(JOB_LOGS) and ctx.config.on(WAKE):
+            woke = _sleep_until_exit(cmd, ctx, timeout)
+            if woke is not None:
+                return woke
         if ctx.config.on(BACKGROUND):
             before = set(ctx.__dict__.get("bash_background", []))
             r = _run_files(cmd, ctx.workspace, env, timeout, ctx)
