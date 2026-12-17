@@ -52,6 +52,13 @@ def configs() -> dict[str, HarnessConfig]:
     out["+archive_cleared,+episode_eviction"] = full.with_("archive_cleared", "episode_eviction")
     out["+episode_eviction@8k"] = replace(full.with_("episode_eviction"),
                                           extra={**full.extra, "context.episode_trigger_tokens": 8_000})
+    # Round 5: batched clearing (only rewrite old messages when that frees enough tokens).
+    ev = full.with_("episode_eviction")
+    out["+episode_eviction,+batched_clearing"] = ev.with_("batched_clearing")
+    for k in (2_000, 8_000):
+        out[f"+episode_eviction,+batched_clearing@{k // 1000}k"] = replace(
+            ev.with_("batched_clearing"), extra={**full.extra, "context.clear_at_least": k})
+    out["+batched_clearing"] = full.with_("batched_clearing")
     return out
 
 

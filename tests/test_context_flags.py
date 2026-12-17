@@ -141,3 +141,41 @@ class ArchiveClearedTest(unittest.TestCase):
         first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
         self.assertIn("Re-run the call if you need it again.]", first.content)
         self.assertNotIn("archived", res.stats)
+
+
+class BatchedClearingTest(unittest.TestCase):
+    def _agent(self, script, at_least):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction", "batched_clearing")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.clear_at_least": at_least})
+        return Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+
+    def test_waits_until_enough_is_spent(self):
+        from harness import tokens
+        one = tokens.count((_workspace() / "f0.txt").read_text())
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="a"),
+                         call("read_file", path="f1.txt"), call("note", text="b"),
+                         call("read_file", path="f2.txt"), call("finish", summary="done")], at_least=int(one * 1.5))
+        res = a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))  # evicted together with f1
+        self.assertTrue(reads[1].content.startswith("[evicted after use"))
+        self.assertEqual(res.stats.get("evictions"), 1)
+        self.assertGreater(res.stats.get("clears_skipped", 0), 0)
+
+    def test_small_gain_is_skipped(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="a"),
+                         call("read_file", path="f1.txt"), call("finish", summary="done")], at_least=10**9)
+        res = a.run("read")
+        self.assertIn("MARKER-0", [m for m in a.messages if m.name == "read_file"][0].content)
+        self.assertNotIn("evictions", res.stats)
+
+    def test_clear_before_compact_is_never_skipped(self):
+        cfg = _cfg().with_("batched_clearing")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.clear_at_least": 10**9})
+        res = Agent(ScriptedModel(_reads(6)), _workspace(), cfg, clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["clears"], 0)
+        self.assertEqual(res.stats["compactions"], 0)
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("batched_clearing"))
