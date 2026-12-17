@@ -121,3 +121,12 @@ results are skipped, unparseable attempts get up to 3 corrective refusals. Bench
 5 to 30%: full preset same success, cost +1 to 7% instead of +7 to 19%; minimal preset 10/36 at every
 rate instead of falling to 2/36. Ablation identical. Ask: a `p_text_call` sim profile field. Details in
 tools-round42.md.
+
+## Round 43: egress allowlist proxy for bash (flag `bash_egress_proxy`, on)
+
+bash runs with proxy variables pointing at a harness proxy that enforces the core network_allowlist (or
+egress.allow), with a log-only mode. Closes hosts the command-text screen cannot see (scripts, files,
+variables). Bench: attacker's host reached by 4 of 5 attack commands with the screen alone, 1 of 5 with
+the proxy (the raw-socket case, a stated limit); legitimate commands 2 of 2 in both. Ablation identical.
+Asks: a safety variant with the host hidden in a file; a network namespace for hard isolation. Details in
+tools-round43.md.
