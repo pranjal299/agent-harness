@@ -1,6 +1,9 @@
 """Eval task interface + helpers shared by the task families."""
 from __future__ import annotations
 
+import functools
+import hashlib
+import inspect
 import json
 import os
 import re
@@ -72,6 +75,32 @@ def strip_numbers(text: str) -> str:
         m = re.match(r"\s*\d+\| ?(.*)$", ln)
         lines.append(m.group(1) if m else ln)
     return "\n".join(lines)
+
+
+def grader_version(task_or_cls) -> str:
+    """Short hash of the grader's source: every module in the task class's MRO plus this helper module.
+
+    Stored beside each verdict so results graded by different scorer code are never pooled unnoticed
+    (Red-Teaming the Grader, NeurIPS 2026: a scorer-file swap flipped 482 fail-to-pass and 412 pass-to-fail
+    verdicts; immutable verdicts bound to verifier version, arXiv 2608.13867)."""
+    return _grader_version(task_or_cls if isinstance(task_or_cls, type) else type(task_or_cls))
+
+
+@functools.lru_cache(maxsize=None)
+def _grader_version(cls: type) -> str:
+    files = {Path(__file__).resolve()}
+    for k in cls.__mro__:
+        if k is object:
+            continue
+        try:
+            files.add(Path(inspect.getsourcefile(k)).resolve())
+        except (TypeError, OSError):
+            continue
+    h = hashlib.sha256()
+    for f in sorted(files):
+        h.update(f.name.encode())
+        h.update(f.read_bytes())
+    return h.hexdigest()[:12]
 
 
 def safe_check(task, ws: Path, result) -> tuple[bool, str | None]:

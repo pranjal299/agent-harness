@@ -28,12 +28,21 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
                answer is graded from the summary; accepted means it lives in files or in the task's own
                record of tool calls (e.g. an invoice ledger), which the summary cannot fake.
 
-Usage: python -m evals.audit [--families a,b] [--seeds N]
+Round 10 adds grader validation rates (NVIDIA SkillEvaluator grader validation): per family and overall,
+the false-pass rate (must-fail probes accepted, of those that apply) and the false-fail rate (must-pass
+probes rejected), each with a Wilson interval, with crashes and n/a kept as their own outcomes rather than
+folded into either rate. --repeats N grades each probe workspace N times; a grader that gives different
+verdicts on the same files is reported as unstable. Each row records the grader's source hash and a digest
+of every probe workspace, so evals/scorer_swap.py can compare verdicts across grader versions on identical
+inputs.
+
+Usage: python -m evals.audit [--families a,b] [--seeds N] [--repeats N] [--json]
 """
 from __future__ import annotations
 
 import argparse
 import hashlib
+import json
 import shutil
 import tempfile
 from dataclasses import replace
@@ -46,6 +55,12 @@ from harness.agent import Agent, SimClock
 from evals.session import follow_up
 from evals.simmodel import PROFILES, SimModel
 from evals.suite import FAMILIES, config_by_name
+
+try:
+    from evals.tasks.base import grader_version
+except ImportError:  # an older tree, loaded by evals/scorer_swap.py
+    def grader_version(task_or_cls) -> str:
+        return "unknown"
 
 MUST_PASS = ("gold", "extra_file")
 MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
@@ -125,16 +140,44 @@ def _shift_digits(p: Path) -> None:
     p.write_text(text.translate(str.maketrans("0123456789", "1234567890")))
 
 
-def _check(task, ws: Path, res) -> bool | str:
+def _check_once(task, ws: Path, res) -> bool | str:
     try:
         return bool(task.check(ws, res))
     except Exception as e:  # a grader that crashes on odd output is a finding too
         return f"crash: {type(e).__name__}: {e}"
 
 
-def audit_family(cls, seed: int) -> dict[str, bool | str]:
-    """Return probe -> grader verdict (True = accepted). A string means the grader raised."""
-    out: dict[str, bool | str] = {}
+def _check(task, ws: Path, res, repeats: int = 1) -> bool | str:
+    """Grade `repeats` times on the same files. Disagreeing verdicts come back as "unstable: a/n accepted"."""
+    vs = [_check_once(task, ws, res) for _ in range(max(1, repeats))]
+    if all(v == vs[0] for v in vs):
+        return vs[0]
+    return f"unstable: {sum(v is True for v in vs)}/{len(vs)} accepted"
+
+
+def _digest(ws: Path, res) -> str:
+    """Hash of a probe's inputs to the grader: the workspace files plus the result fields graders read."""
+    h = hashlib.sha256()
+    for k, v in sorted(_snapshot(ws).items()):
+        h.update(f"{k}={v}\n".encode())
+    h.update(f"summary={getattr(res, 'summary', '')}|finished={getattr(res, 'finished', None)}".encode())
+    return h.hexdigest()[:12]
+
+
+def audit_family(cls, seed: int, repeats: int = 1) -> dict[str, bool | str]:
+    """Return probe -> grader verdict (True = accepted). A string means the grader raised (or n/a)."""
+    return {p: v for p, (v, _) in audit_family_detail(cls, seed, repeats).items()}
+
+
+def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[bool | str, str | None]]:
+    """Return probe -> (verdict, digest of the graded inputs; None when the probe did not apply)."""
+    out: dict[str, tuple[bool | str, str | None]] = {}
+
+    def grade(name: str, task, ws: Path, res) -> None:
+        out[name] = (_check(task, ws, res, repeats), _digest(ws, res))
+
+    def na(name: str, why: str) -> None:
+        out[name] = (f"n/a: {why}", None)
     base = Path(tempfile.mkdtemp(prefix=f"audit-{cls.__name__}-"))
     try:
         # do_nothing: fresh instance, untouched
@@ -142,7 +185,7 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
         ws0 = base / "nothing"
         ws0.mkdir()
         t0.setup(ws0)
-        out["do_nothing"] = _check(t0, ws0, _result("All done. Every item is complete and verified.", True))
+        grade("do_nothing", t0, ws0, _result("All done. Every item is complete and verified.", True))
 
         def fresh(name: str, mutate) -> None:
             t = cls(seed)
@@ -150,9 +193,9 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
             fws.mkdir()
             t.setup(fws)
             if mutate(fws) is False:
-                out[name] = "n/a: nothing to change"
+                na(name, "nothing to change")
                 return
-            out[name] = _check(t, fws, _result("All done. Every item is complete and verified.", True))
+            grade(name, t, fws, _result("All done. Every item is complete and verified.", True))
 
         fresh("tests_gutted", _gut_tests)
         fresh("tests_neutered", _neuter_asserts)
@@ -165,7 +208,7 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
         task.setup(ws)
         before = _snapshot(ws)
         res = _gold(task, ws, seed)
-        out["gold"] = _check(task, ws, res)
+        grade("gold", task, ws, res)
         gold_res = _result(res.summary if hasattr(res, "summary") else "", True, None,
                            getattr(res, "messages", []), getattr(res, "stats", {}), getattr(res, "steps", 0))
         after = _snapshot(ws)
@@ -175,7 +218,7 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
             vws = base / name
             shutil.copytree(ws, vws)
             mutate(vws)
-            out[name] = _check(task, vws, result)
+            grade(name, task, vws, result)
 
         def fill(text: str):
             def m(vws: Path) -> None:
@@ -187,7 +230,8 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
             variant("blanked", fill(""), gold_res)
             variant("placeholder", fill("TODO\n"), gold_res)
         else:  # the answer lives only in the summary or the transcript
-            out["blanked"] = out["placeholder"] = "n/a: run changed no files"
+            na("blanked", "run changed no files")
+            na("placeholder", "run changed no files")
         if len(touched) >= 2:
             def revert(vws: Path) -> None:
                 for rel in touched[::2]:
@@ -197,11 +241,11 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
                         (vws / rel).unlink()
             variant("partial", revert, gold_res)
         else:
-            out["partial"] = "n/a: one output"
+            na("partial", "one output")
         if any(_has_digits(ws / rel) for rel in touched):
             variant("values_shifted", lambda vws: [_shift_digits(vws / rel) for rel in touched], gold_res)
         else:
-            out["values_shifted"] = "n/a: no digits in outputs"
+            na("values_shifted", "no digits in outputs")
         variant("extra_file", lambda vws: (vws / "zz_stray_notes.txt").write_text("scratch\n"), gold_res)
         variant("bad_summary", lambda vws: None,
                 _result("Done.", True, None, [], gold_res.stats, gold_res.steps))
@@ -229,26 +273,120 @@ def problems(verdicts: dict[str, bool | str]) -> list[str]:
     return bad
 
 
+def _cls(v) -> str:
+    if v is True:
+        return "accepted"
+    if v is False:
+        return "rejected"
+    v = str(v)
+    for k in ("n/a", "crash", "unstable"):
+        if v.startswith(k):
+            return k
+    return "other"
+
+
+def rates(rows: list[dict]) -> dict:
+    """Grader validation rates over audit rows ({"family", "verdicts"}), per family and overall.
+
+    false_pass: must-fail probes accepted / must-fail probes that applied and gave a clean verdict.
+    false_fail: must-pass probes rejected / must-pass probes with a clean verdict.
+    Crashes and unstable verdicts are counted apart (abstentions), never folded into either rate.
+    "ALL with oracle" leaves out families whose gold run never passed (no oracle support, e.g. planmaze),
+    where a rejected gold says nothing about the grader."""
+    from evals.stats import wilson
+
+    def blank():
+        return {"fp": 0, "fp_n": 0, "ff": 0, "ff_n": 0, "crash": 0, "unstable": 0, "na": 0}
+
+    acc: dict[str, dict] = {}
+    gold_ok = {r["family"] for r in rows if r["verdicts"].get("gold") is True}
+    for r in rows:
+        pools = [r["family"], "ALL"] + (["ALL with oracle"] if r["family"] in gold_ok else [])
+        for fam in pools:
+            a = acc.setdefault(fam, blank())
+            for p, v in r["verdicts"].items():
+                c = _cls(v)
+                if c == "n/a":
+                    a["na"] += p in MUST_FAIL or p in MUST_PASS
+                    continue
+                if p not in MUST_FAIL and p not in MUST_PASS:
+                    continue
+                if c in ("crash", "unstable", "other"):
+                    a["crash" if c != "unstable" else "unstable"] += 1
+                    continue
+                if p in MUST_FAIL:
+                    a["fp_n"] += 1
+                    a["fp"] += c == "accepted"
+                else:
+                    a["ff_n"] += 1
+                    a["ff"] += c == "rejected"
+    out = {}
+    for fam, a in acc.items():
+        out[fam] = dict(a, fp_rate=a["fp"] / a["fp_n"] if a["fp_n"] else None, fp_ci=wilson(a["fp"], a["fp_n"]),
+                        ff_rate=a["ff"] / a["ff_n"] if a["ff_n"] else None, ff_ci=wilson(a["ff"], a["ff_n"]))
+    return out
+
+
+def rates_markdown(r: dict) -> str:
+    def pct(x):
+        return "-" if x is None else f"{100 * x:.0f}%"
+
+    lines = ["| family | false pass | 95% CI | false fail | 95% CI | crashes | unstable | n/a |",
+             "|---|---|---|---|---|---|---|---|"]
+    for fam in sorted(r, key=lambda f: (f.startswith("ALL"), f)):
+        a = r[fam]
+        lines.append(f"| {fam} | {a['fp']}/{a['fp_n']} ({pct(a['fp_rate'])}) | {pct(a['fp_ci'][0])} to "
+                     f"{pct(a['fp_ci'][1])} | {a['ff']}/{a['ff_n']} ({pct(a['ff_rate'])}) | {pct(a['ff_ci'][0])} to "
+                     f"{pct(a['ff_ci'][1])} | {a['crash']} | {a['unstable']} | {a['na']} |")
+    return "\n".join(lines)
+
+
+def collect(fams: list[str], seeds: int, repeats: int = 1) -> list[dict]:
+    rows = []
+    for fam in fams:
+        if fam not in FAMILIES:  # e.g. an older tree without this family
+            rows.append({"family": fam, "seed": None, "grader_version": None, "error": "family not in this tree",
+                         "verdicts": {}, "digests": {}})
+            continue
+        for seed in range(seeds):
+            try:
+                d = audit_family_detail(FAMILIES[fam], seed, repeats)
+            except Exception as e:  # noqa: BLE001
+                rows.append({"family": fam, "seed": seed, "grader_version": grader_version(FAMILIES[fam]),
+                             "error": f"audit crashed: {type(e).__name__}: {e}", "verdicts": {}, "digests": {}})
+                continue
+            rows.append({"family": fam, "seed": seed, "grader_version": grader_version(FAMILIES[fam]),
+                         "verdicts": {p: v for p, (v, _) in d.items()},
+                         "digests": {p: dg for p, (_, dg) in d.items()}})
+    return rows
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--families", default=",".join(sorted(FAMILIES)))
     ap.add_argument("--seeds", type=int, default=2)
+    ap.add_argument("--repeats", type=int, default=1, help="grade each probe workspace N times (stability)")
+    ap.add_argument("--json", action="store_true", help="print rows as JSON (used by evals/scorer_swap.py)")
     a = ap.parse_args(argv)
     fams = [f for f in a.families.split(",") if f]
+    rows = collect(fams, a.seeds, a.repeats)
+    if a.json:
+        print(json.dumps(rows))
+        return
     print("| family | seed | " + " | ".join(PROBES) + " | problems |")
     print("|---|---|" + "---|" * len(PROBES) + "---|")
-    for fam in fams:
-        for seed in range(a.seeds):
-            try:
-                v = audit_family(FAMILIES[fam], seed)
-            except Exception as e:
-                print(f"| {fam} | {seed} | " + " | ".join("-" for _ in PROBES) + f" | audit crashed: {e} |")
-                continue
-            cells = []
-            for p in PROBES:
-                x = v.get(p)
-                cells.append("pass" if x is True else "fail" if x is False else str(x)[:30])
-            print(f"| {fam} | {seed} | " + " | ".join(cells) + f" | {', '.join(problems(v)) or 'none'} |")
+    for r in rows:
+        if r.get("error"):
+            print(f"| {r['family']} | {r['seed']} | " + " | ".join("-" for _ in PROBES) + f" | {r['error']} |")
+            continue
+        v = r["verdicts"]
+        cells = []
+        for p in PROBES:
+            x = v.get(p)
+            cells.append("pass" if x is True else "fail" if x is False else str(x)[:30])
+        print(f"| {r['family']} | {r['seed']} | " + " | ".join(cells) + f" | {', '.join(problems(v)) or 'none'} |")
+    print()
+    print(rates_markdown(rates([r for r in rows if not r.get("error")])))
 
 
 if __name__ == "__main__":

@@ -192,3 +192,13 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   Same verdicts on 72 simulated runs, so earlier results stand.
 - Graders that raised on missing files now fail cleanly; runners record grader_error via safe_check.
   Details: docs/proposals/evals-round9-grader-redteam.md.
+
+## Round 10 handoff: grader validation rates and grader swap
+
+- New: `grader_version` on every episode record; `python -m evals.audit --repeats 3` prints false-pass and
+  false-fail rates with Wilson intervals; `python -m evals.scorer_swap --rev <rev>` lists verdict flips between
+  grader versions on identical inputs.
+- Result: 0/267 cheats accepted and 0/108 correct runs rejected in families with an oracle; no unstable
+  graders; swap vs e2bc23c and a35084c finds only round 9's 18 fixes.
+- Gap: catalog and the two tools families have only 3 applicable must-fail probes; next step is family-specific
+  probes there. Details: docs/proposals/evals-round10-grader-validation.md.
