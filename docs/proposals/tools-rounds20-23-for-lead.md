@@ -225,3 +225,7 @@ Shaped catalog/MCP results now write JSON lists of 3+ records as a header plus r
 ## Round 60: bash_timeout_tiers
 
 When the model omits a bash timeout, test runs default to 180 s and installs or builds to 300 s; everything else, including watch, serve and dev modes, keeps 60 s. An explicit timeout always wins. Commands sorted right 62/62 on a held-out corpus. In scaled episodes through the real bash tool, tiers cut thrown-away runs 7 to 3 (kill mode) and bash calls 41 to 32 (background mode) with the same time on commands that finish; the cost is a hung test run now holding the call up to 180 s. Inert in the scripted ablation (no command passes 60 s). Shell-only change, no core edits; needs `bash_timeout_tiers` left on in the preset. Details: tools-round60.md.
+
+## Round 61: lazy_edit_guard, edit_receipts
+
+A write_file, edit_file or apply_patch whose new text adds a "rest of the code unchanged"-style comment while deleting 5+ lines is refused once (the same call sent again goes through). Real lazy edits on stdlib functions are refused 86% with phrasings never tuned on and 100% with the tuned ones. False refusals: 0 of 2,273 replayed edits from this repo, and 11 of 7,403 (0.15%) from pallets/click's history. Successful writes now carry a receipt read back from disk (changed line ranges, "no change", whole-file overwrite counts), about 11 tokens, +0.3% cost in the scripted ablation with no change in success or steps. No core edits. Details: tools-round61.md.
