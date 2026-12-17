@@ -40,9 +40,10 @@ up to $1 per episode. Other workstreams can add their own sections.
 ### C4 (priority 2): how much does throwing away reasoning cost? (context-round14.md)
 - Question: on a preserved-thinking model, our recommended preset invalidates the thinking of ~51% of turns
   (sim count). Does that cost successes, and does a 60k clearing trigger or provider-side clearing win it back?
-- Needs first: the lead's adapter round-trips thinking blocks and strips (or `drop_block`s) the ones our edits
-  invalidate (context-round14.md, proposal items 1-2), plus an adapter switch that drops all thinking (today's
-  behaviour) for the baseline arm.
+- Needs first: done on main in b733ae5 (the adapter keeps thinking blocks and replays them only while the prefix is
+  unchanged, with a `drop_block` audit mode). Still missing: an adapter switch that replays no earlier thinking,
+  for the "thinking dropped" baseline arm. Without it, run the other three arms and compare against the
+  append-only arm.
 - Scope: model = the lead's default live model (Opus 5.5 is billed at $4/$20 per M, above `Usage.cost()`'s
   $3/$15); families `longread,benchreport,checklist`; configs: recommended with thinking dropped (today),
   recommended with thinking replayed, `recommended|clear_trigger_tokens=60000|context.clear_at_least=12000`,
@@ -51,6 +52,14 @@ up to $1 per episode. Other workstreams can add their own sections.
   not expect is a bug in item 2, so stop and report.
 - Decision it feeds: a model-specific clearing profile for preserved-thinking models, and whether to move
   clearing to the provider side.
+
+### C5 (priority 3): does a status footer help? (context-round17.md)
+- Question: Freehand reports gains from a numbers-only status line (turn, context used, cost). Our `status_footer`
+  is append-only and costs about 2% more in the sim, which cannot value it.
+- Scope: the lead's default live model; families `longread,benchreport,checklist`; configs `recommended` and
+  `recommended|+status_footer`; 5 seeds. 30 episodes.
+- Spend cap: **$30**. Report pass rate and cost per solved task.
+- Decision it feeds: whether `status_footer` goes into the recommended preset.
 
 ### C3 (priority 3): structured compaction summary (context-round6.md)
 - Question: does a goal / progress / remaining / files / failing-tests summary template beat the free-form one? The sim

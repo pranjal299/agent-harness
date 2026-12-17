@@ -14,6 +14,7 @@ Off, with the reason:
   calls it, so its schema tokens buy nothing in the suite. Judge it on a real model.
 - context_reset: helps only where compaction fires (ws/context round 8, one weak case); needs a
   real small-window model to judge.
+- status_footer: append-only status line; the simulator cannot value it (ws/context round 17), live-run arm.
 - memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
   workspace, so it is opt-in.
 
@@ -45,6 +46,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "critic_review",
     "memory_folder",
     "memory_journal",
+    "status_footer",
     "stop_when_stuck",
     "tool_search_direct",
 )

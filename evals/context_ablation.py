@@ -184,6 +184,8 @@ def main(argv=None):
                 "d_success": f"{100 * (sum(succ) - sum(bsucc)) / len(seeds):+.0f} [{100 * lo:+.0f},{100 * hi:+.0f}]",
                 "cost": round(sum(cost) / len(cost), 3),
                 "d_cost%": f"{100 * (sum(cost) / len(cost) - mean_b) / mean_b:+.0f} [{100 * clo / mean_b:+.0f},{100 * chi / mean_b:+.0f}]",
+                # HarnessTax: cost per solved task beside the pass rate ("-" when nothing was solved)
+                "$/solved": round(sum(cost) / sum(succ), 3) if sum(succ) else "-",
                 "steps": round(sum(cur[s]["steps"] for s in seeds) / len(seeds), 1),
                 "cache": round(sum(cur[s]["cache_ratio"] for s in seeds) / len(seeds), 2),
                 "peak": round(sum(cur[s]["peak"] for s in seeds) / len(seeds)),
@@ -192,7 +194,7 @@ def main(argv=None):
                                 if any(cur[s].get("parts") for s in seeds) else "-"),
                 "errors": sum(1 for s in seeds if cur[s]["error"] and cur[s]["error"].startswith(("context", "HARNESS"))),
             })
-    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "baseline_ok", "errors"]
+    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "$/solved", "steps", "cache", "peak", "compact", "baseline_ok", "errors"]
     w = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in cols}
     print(" | ".join(c.ljust(w[c]) for c in cols))
     for r in rows:

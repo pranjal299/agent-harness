@@ -29,6 +29,11 @@ BATCHED_CLEARING = register_flag(
     "is broken less often (Anthropic's clear_at_least)",
     area="context", default=False)
 
+STATUS_FOOTER = register_flag(
+    "status_footer",
+    "Append a numbers-only status line (turn, context used, cost so far) to the newest tool result each turn; "
+    "append-only, so the cache and preserved thinking are untouched (Freehand)",
+    area="context", default=False)  # off: the simulator cannot value it; live-run arm (context-round17.md)
 CONTEXT_RESET = register_flag(
     "context_reset",
     "When compaction triggers, drop the history without asking the model for a summary: keep the task, "

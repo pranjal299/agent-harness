@@ -59,11 +59,11 @@ def main(argv=None):
         for k, v in r.items():
             if k not in ("config", "family"):
                 by_cfg[r["config"]][k] += v
-    print(f"{'config':55s} {'turns':>7s} {'lost':>6s} {'lost%':>6s} {'edits':>6s} {'succ':>5s} {'cost$':>8s}")
+    print(f"{'config':55s} {'turns':>7s} {'lost':>6s} {'lost%':>6s} {'edits':>6s} {'succ':>5s} {'cost$':>8s} {'$/solved':>9s}")
     for name, t in by_cfg.items():
         pct = 100 * t["thinking_invalidated"] / max(1, t["thinking_turns"])
         print(f"{name:55s} {t['thinking_turns']:7.0f} {t['thinking_invalidated']:6.0f} {pct:5.1f}% "
-              f"{t['thinking_edit_requests']:6.0f} {t['success']:5.0f} {t['cost']:8.2f}")
+              f"{t['thinking_edit_requests']:6.0f} {t['success']:5.0f} {t['cost']:8.2f} {(t['cost'] / t['success'] if t['success'] else float('nan')):9.3f}")
     if a.json:
         with open(a.json, "w") as f:
             json.dump({"profile": a.profile, "seeds": a.seeds, "rows": rows}, f, indent=1)
