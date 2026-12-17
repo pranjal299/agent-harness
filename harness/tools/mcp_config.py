@@ -47,6 +47,11 @@ OUTPUT = register_flag("mcp_output_schema", "Check MCP results against the tool'
 LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
                      "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
 
+PROGRESS = register_flag("mcp_progress_timeout", "Ask MCP servers for progress on tool calls and restart the call's "
+                         "timeout whenever progress arrives (capped by mcp.max_call_s, default 300s), so long jobs "
+                         "that report progress are not cut off", area="tools")
+CANCEL = register_flag("mcp_cancel_on_timeout", "When an MCP call times out, send notifications/cancelled so the "
+                       "server stops it instead of finishing work the agent was told had failed", area="tools")
 TRUST = register_flag("mcp_annotations_need_trust", "Ignore MCP tool annotations (readOnlyHint and the like) unless "
                       "the server is marked \"trusted\": true in the config, as the MCP spec requires; untrusted "
                       "read-only tools then run one at a time and are never re-run", area="tools")
@@ -166,6 +171,9 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                 env = {k: _expand(str(v)) for k, v in (spec.get("env") or {}).items()}
                 client = MCPClient([spec["command"], *spec.get("args", [])], name=name, env=env,
                                    cwd=spec.get("cwd"), request_timeout_s=request_timeout_s)
+            client.progress_resets_timeout = cfg.on(PROGRESS)
+            client.cancel_on_timeout = cfg.on(CANCEL)
+            client.max_call_s = float(cfg.extra.get("mcp.max_call_s", spec.get("maxCallSeconds", 300)))
             client.start()
             tools = client.as_tools()
         except Exception as e:  # noqa: BLE001  one bad server must not stop the others

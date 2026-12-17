@@ -23,6 +23,7 @@ import os
 import queue
 import subprocess
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -55,6 +56,13 @@ class MCPClient:
         self.instructions: str = ""
         self.stderr_tail: list[str] = []
         self.tools_changed = threading.Event()
+        # round 18: progress-aware timeouts and cancellation (set by the loader from flags)
+        self.progress_resets_timeout = False  # notifications/progress restarts a tools/call timeout
+        self.cancel_on_timeout = False  # tell the server to stop a call we gave up on
+        self.max_call_s = 300.0  # hard cap on one call even while progress keeps arriving
+        self._activity: dict[int, float] = {}
+        self._progress: dict[str, tuple[int, dict]] = {}
+        self.counters = {"timeouts": 0, "cancels_sent": 0, "progress_notes": 0}
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -140,7 +148,15 @@ class MCPClient:
             self._answer_server_request(msg)
         elif msg.get("method") == "notifications/tools/list_changed":
             self.tools_changed.set()  # the mcp_list_changed middleware re-lists before the next turn
-        # other notifications (logging, progress) are ignored
+        elif msg.get("method") == "notifications/progress":
+            p = msg.get("params") or {}
+            with self._lock:
+                hit = self._progress.get(str(p.get("progressToken")))
+                if hit:
+                    self._progress[str(p.get("progressToken"))] = (hit[0], p)
+                    self._activity[hit[0]] = time.monotonic()
+                    self.counters["progress_notes"] += 1
+        # other notifications (logging) are ignored
 
     def _stderr_loop(self) -> None:
         assert self._proc
@@ -154,22 +170,60 @@ class MCPClient:
             self._send({"jsonrpc": "2.0", "id": msg["id"],
                         "error": {"code": -32601, "message": f"method {msg['method']} not supported"}})
 
-    def request(self, method: str, params: dict | None = None, timeout: float | None = None) -> dict:
+    def request(self, method: str, params: dict | None = None, timeout: float | None = None,
+                track_progress: bool = False) -> dict:
+        """track_progress: ask the server for progress notifications (MCP progressToken); with
+        progress_resets_timeout each one restarts the timeout, up to max_call_s in all."""
+        idle = timeout or self.request_timeout_s
+        track = track_progress and self.progress_resets_timeout
         with self._lock:
             rid = self._next_id
             self._next_id += 1
             q: queue.Queue = queue.Queue(maxsize=1)
             self._pending[rid] = q
+            start = self._activity[rid] = time.monotonic()
+            token = f"h{rid}"
+            if track:
+                self._progress[token] = (rid, {})
         msg = {"jsonrpc": "2.0", "id": rid, "method": method}
         if params is not None:
             msg["params"] = params
-        self._send(msg)
+        if track:
+            msg["params"] = {**(params or {}), "_meta": {**((params or {}).get("_meta") or {}), "progressToken": token}}
         try:
-            resp = q.get(timeout=timeout or self.request_timeout_s)
-        except queue.Empty:
+            self._send(msg)
+            while True:
+                with self._lock:
+                    last = self._activity.get(rid, start)
+                wait = min(last + idle, start + max(idle, self.max_call_s)) - time.monotonic()
+                try:
+                    resp = q.get(timeout=max(wait, 0.0))
+                    break
+                except queue.Empty:
+                    with self._lock:
+                        moved = self._activity.get(rid, start) > last
+                    if moved and time.monotonic() < start + self.max_call_s:
+                        continue
+                    with self._lock:
+                        self._pending.pop(rid, None)
+                        prog = self._progress.get(token, (0, {}))[1]
+                    self.counters["timeouts"] += 1
+                    note = ""
+                    if prog.get("progress") is not None:
+                        note = f" (last progress {prog.get('progress')}" + (f" of {prog['total']}" if prog.get("total") else "") + ")"
+                    if self.cancel_on_timeout and method != "initialize":
+                        try:
+                            self.notify("notifications/cancelled", {"requestId": rid, "reason": "client timed out"})
+                            self.counters["cancels_sent"] += 1
+                            note += "; asked the server to cancel it"
+                        except Exception:  # noqa: BLE001  the server may be gone
+                            pass
+                    took = time.monotonic() - start
+                    raise MCPError(f"{method} timed out on MCP server {self.name!r} after {took:.0f}s{note}")
+        finally:
             with self._lock:
-                self._pending.pop(rid, None)
-            raise MCPError(f"{method} timed out on MCP server {self.name!r}")
+                self._activity.pop(rid, None)
+                self._progress.pop(token, None)
         if "error" in resp:
             e = resp["error"]
             raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})")
@@ -197,7 +251,7 @@ class MCPClient:
         Protocol-level failures (unknown tool, bad params, timeouts) come back as
         is_error results too, so the model can recover (MCP SEP-1303)."""
         try:
-            res = self.request("tools/call", {"name": name, "arguments": arguments})
+            res = self.request("tools/call", {"name": name, "arguments": arguments}, track_progress=True)
         except MCPError as e:
             return str(e), True, {}
         return result_text(res), bool(res.get("isError")), res.get("structuredContent") or {}
