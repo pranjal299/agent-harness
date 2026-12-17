@@ -54,6 +54,24 @@ def _cut_line(line: str, n: int, rel: str) -> str:
             f"sed -n '{n}p' {rel} | cut -c{MAX_LINE + 1}-{2 * MAX_LINE}]")
 
 
+GREP_GUARD = register_flag(
+    "grep_guard", "grep skips binary files (and says how many matched), shows each hit as a window around the "
+    "match instead of the first 200 characters of the line, and when hits pass max_results lists the "
+    "remaining files with their counts so the model can narrow the search", area="tools")
+GREP_WINDOW = 200
+
+
+def _hit_text(line: str, m: re.Match) -> str:
+    line = line.strip()
+    if len(line) <= GREP_WINDOW:
+        return line
+    s = line.find(m.group(0)) if m.group(0) else -1
+    s = max(0, s) if s >= 0 else 0
+    start = max(0, s - (GREP_WINDOW - len(m.group(0))) // 2)
+    piece = line[start:start + GREP_WINDOW]
+    return ("..." if start > 0 else "") + piece + ("..." if start + GREP_WINDOW < len(line) else "")
+
+
 RELATIVE_INDENT = register_flag(
     "fuzzy_edit_relative_indent",
     "Fuzzy edits keep each line's indentation relative to old_string (tabs counted as 4 columns) and refuse "
@@ -335,21 +353,49 @@ def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
         Path(dp) / f for dp, dns, fs in os.walk(root) for f in fs if not (set(Path(dp).parts) & SKIP_DIRS)
     )
     total = 0
+    guard = ctx.config.on(GREP_GUARD)
+    binary_hits: list[str] = []
+    overflow: dict[str, int] = {}
     for f in files:
         if glob and not fnmatch.fnmatch(f.name, glob):
             continue
         try:
-            for i, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
-                if rx.search(line):
+            if guard:
+                data = f.read_bytes()
+                if b"\x00" in data[:8192]:
+                    if rx.search(data.decode("latin-1")):
+                        binary_hits.append(ctx.rel(f))
+                    continue
+                text = data.decode("utf-8", errors="replace")
+            else:
+                text = f.read_text(errors="replace")
+            for i, line in enumerate(text.splitlines(), 1):
+                m = rx.search(line)
+                if m:
                     total += 1
                     if len(hits) < max_hits:
-                        hits.append(f"{ctx.rel(f)}:{i}: {line.strip()[:200]}")
+                        shown = _hit_text(line, m) if guard else line.strip()[:200]
+                        hits.append(f"{ctx.rel(f)}:{i}: {shown}")
+                    elif guard:
+                        overflow[ctx.rel(f)] = overflow.get(ctx.rel(f), 0) + 1
         except (OSError, UnicodeDecodeError):
             continue
+    tail = ""
+    if binary_hits:
+        names = ", ".join(binary_hits[:5]) + (f" and {len(binary_hits) - 5} more" if len(binary_hits) > 5 else "")
+        tail = f"\n[binary files that match, not shown: {names}]"
     if not hits:
-        return f"No matches for {args['pattern']!r}."
-    more = f"\n[{total - len(hits)} more matches not shown; narrow the pattern or path]" if total > len(hits) else ""
-    return "\n".join(hits) + more
+        return f"No matches for {args['pattern']!r}." + (tail.replace("\n", " ", 1) if tail else "")
+    more = ""
+    if total > len(hits):
+        more = f"\n[{total - len(hits)} more matches not shown; narrow the pattern or path]"
+        if overflow:
+            top = sorted(overflow.items(), key=lambda kv: (-kv[1], kv[0]))
+            listed = ", ".join(f"{name} ({n})" for name, n in top[:20])
+            extra = f" and {len(top) - 20} more files" if len(top) > 20 else ""
+            more = (f"\n[{total - len(hits)} more matches not shown, in: {listed}{extra}. "
+                    f"Narrow the pattern, or pass path= one of these files]")
+    return "\n".join(hits) + more + tail
 
 
 def tools() -> list[Tool]:
