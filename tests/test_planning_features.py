@@ -321,3 +321,14 @@ class CriticRequirementsModeTest(unittest.TestCase):
             out = CriticReview(a).on_finish(a, "done")
             self.assertFalse(out[0]); self.assertIn("write b.txt", out[1]); self.assertNotIn("write a.txt", out[1].split("evidence yet:")[1])
             self.assertEqual(a.stats["critic_mech_rejections"], 1)
+
+
+class CriticalStepsTest(unittest.TestCase):
+    def test_stage_counts_longest_child(self):
+        from harness.planning.subagents import record_steps
+        class A: stats = {}
+        a = A()
+        record_steps(a, [3, 7, 5])
+        record_steps(a, [4])
+        record_steps(a, [])
+        self.assertEqual(a.stats, {"subagent_steps": 19, "critical_sub_steps": 11, "subagent_stages": 2})
