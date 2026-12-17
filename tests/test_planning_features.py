@@ -543,3 +543,79 @@ class DelegateBenchOracleTest(unittest.TestCase):
                 r = episode(0, "oracle", arm)
                 self.assertTrue(r["success"], r)
                 self.assertFalse(r["fallback"])
+
+
+class BudgetStopNoteTest(unittest.TestCase):
+    """budget_stop_note: a run that stops unfinished leaves .harness/PROGRESS.md; the next session reads it once."""
+
+    def _session(self, ws, task, cfg, sim):
+        task.state.clear()
+        agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), clock=SimClock(), seed=1)
+        return agent, agent.run(task.prompt())
+
+    def _setup(self, extra=None, steps=6, flags="recommended|-notes_memory|+budget_stop_note"):
+        from dataclasses import replace
+        from pathlib import Path
+
+        from evals.simmodel import PROFILES, SimModel
+        from evals.suite import config_by_name
+        from harness.planning.bench.tasks import BENCH_ONLY
+        ws = Path(tempfile.mkdtemp())
+        task = BENCH_ONLY["plangoal"](0)
+        task.setup(ws)
+        base = config_by_name(flags)
+        cfg = replace(base, max_steps=steps, extra={**base.extra, **(extra or {})})
+        sim = SimModel(task, PROFILES["oracle"], seed=0)
+        sim.workspace = str(ws)
+        return ws, task, cfg, sim
+
+    def test_unfinished_run_writes_note_with_saved_output(self):
+        ws, task, cfg, sim = self._setup()
+        agent, res = self._session(ws, task, cfg, sim)
+        self.assertFalse(res.finished)
+        note = (ws / ".harness" / "PROGRESS.md").read_text()
+        self.assertIn("`python3 bench.py` ran 1 time", note)
+        self.assertIn("Benchmark runs so far: 1", note)  # the model's own part
+        self.assertIn(f"BASELINE-P95={task.base}ms", (ws / ".harness" / "progress" / "out_1.txt").read_text())
+        self.assertEqual(res.stats.get("progress_notes"), 1)
+
+    def test_next_session_reads_note_once_and_keeps_the_baseline(self):
+        ws, task, cfg, sim = self._setup()
+        self._session(ws, task, cfg, sim)
+        agent, res = self._session(ws, task, cfg, sim)
+        self.assertIn("progress-from-earlier-session", res.messages[0].content)
+        self.assertTrue((ws / ".harness" / "PROGRESS.prev.md").exists())
+        first_calls = [c for m in res.messages if m.role == "assistant" for c in m.tool_calls]
+        self.assertNotEqual((first_calls[0].args or {}).get("command"), "python3 bench.py")  # not re-run
+        # the record carries on: a third session still learns of the first session's run
+        self.assertIn("`python3 bench.py` ran 1 time", (ws / ".harness" / "PROGRESS.md").read_text())
+
+    def test_harness_mode_makes_no_side_call_and_finished_run_writes_none(self):
+        ws, task, cfg, sim = self._setup({"budget_stop_note.mode": "harness"})
+        agent, res = self._session(ws, task, cfg, sim)
+        self.assertEqual(agent.stats.get("progress_note_calls", 0), 0)
+        self.assertNotIn("Benchmark runs so far", (ws / ".harness" / "PROGRESS.md").read_text())
+        ws2, task2, cfg2, sim2 = self._setup(steps=60)
+        agent2, res2 = self._session(ws2, task2, cfg2, sim2)
+        self.assertTrue(res2.finished)
+        self.assertFalse((ws2 / ".harness" / "PROGRESS.md").exists())
+
+    def test_off_by_default_writes_nothing(self):
+        ws, task, cfg, sim = self._setup(flags="recommended|-notes_memory")
+        self._session(ws, task, cfg, sim)
+        self.assertFalse((ws / ".harness" / "PROGRESS.md").exists())
+
+
+class GoalBenchOracleTest(unittest.TestCase):
+    def test_note_carries_the_task_across_sessions(self):
+        from harness.planning.bench.goal import ARMS, episode
+        for arm in ARMS:
+            if arm in ("no note, no context aids", "harness part only, no context aids"):
+                continue  # nothing carries the settings read, so each session starts the reading over
+            with self.subTest(arm=arm):
+                r = episode(0, "oracle", arm)
+                self.assertTrue(r["success"], r)
+                self.assertFalse(r["extra_runs"])
+        r = episode(0, "oracle", "no note, no context aids")
+        self.assertFalse(r["success"])
+        self.assertTrue(r["extra_runs"])  # a new session re-ran the one-time measurement

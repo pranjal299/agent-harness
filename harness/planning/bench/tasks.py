@@ -446,5 +446,119 @@ class PlanReportDelegateTask(_BenchReport):
         return acts + [Act("bash", {"command": "cat " + " ".join(f"config/part_{k}.txt" for k in range(n)) + " > config/tuning.txt"})]
 
 
+
+# ============================================================================ continuing across sessions
+_RUNS_HARNESS = re.compile(r"`python3 bench\.py` ran (\d+) time")
+_RUNS_MODEL = re.compile(r"Benchmark runs so far: (\d+)")
+_SAVED = re.compile(r"`python3 bench\.py` ran \d+ times?; output of run\(s\) saved at ([^\n]+)")
+
+
+class PlanGoalTask(_BenchReport):
+    """benchreport split across sessions (round 10, goal mode's budget-stop note).
+
+    Each session has a step budget too small for the whole task, so a run stops unfinished and a
+    fresh session on the same workspace continues it (the bench runs up to `max_sessions`). The
+    first benchmark run is a one-time measurement: a session that doesn't know it already ran
+    re-runs it, gets today's value instead of the baseline, and later takes the wrong run as the
+    "after" measurement, so the report is wrong.
+
+    What a new session knows of earlier ones comes only from its first message: the notes file
+    (notes_memory) and the progress note (budget_stop_note). The policy reads the count of
+    benchmark runs from the harness's record or the model's own note; with neither, a baseline in
+    the notes means one run. It reads a saved output when the note points to one and the baseline
+    isn't visible, skips notes whose settings it already knows, and skips files listed as written.
+    Answering the progress side call, it lists the facts it can still see (each dropped with the
+    profile's compaction drop rate, as a summary would) and the runs it knows of.
+    """
+    family = "plangoal"
+    session_steps = 20
+    max_sessions = 3
+
+    def _prior_runs(self, view: View) -> int:
+        first = view.first_user
+        m = _RUNS_HARNESS.search(first) or _RUNS_MODEL.search(first)
+        if m:
+            return int(m.group(1))
+        return 1 if "BASELINE-P95=" in first else 0
+
+    def _prior_writes(self, view: View) -> set:
+        m = re.search(r"Files written: ([^\n]+)", view.first_user)
+        return {x.strip() for x in m.group(1).split(",")} if m else set()
+
+    def _progress(self, view: View, runs: int) -> str:
+        facts = []
+        for pat in self.fact_patterns:
+            for f in view.find(pat):
+                if f not in facts and view.draw("pnote:" + f) >= view.profile.p_compact_drop:
+                    facts.append(f)
+        writes = {a.get("path") for a, r in call_results(view, "write_file") if ok(r)} | self._prior_writes(view)
+        known = {f.split("=")[0] for f in facts if f.startswith("TUNE-")}
+        left = [i for i in range(_BR_DOCS) if f"TUNE-{i}" not in known]
+        nxt = (f"read tuning notes {', '.join(str(i) for i in left)}" if left and "config/tuning.txt" not in writes
+               else "write the remaining outputs, run the benchmark again, write report.txt")
+        return (f"1) Done: Benchmark runs so far: {runs}. Values found: {', '.join(facts) or 'none'}. "
+                + (f"Files written: {', '.join(sorted(writes))}\n" if writes else "\n")
+                + f"2) Blockers: ran out of steps.\n3) Next step: {nxt}.")
+
+    def policy(self, view: View) -> list:
+        prior = self._prior_runs(view)
+        runs = call_results(view, "bash")
+        bench_runs = [(a, r) for a, r in runs if "bench.py" in str(a.get("command", ""))]
+        total = prior + len(bench_runs)
+        if view.req.purpose == "progress":
+            return [Finish(self._progress(view, total))]
+        st = self.state
+        acts: list = []
+        noted = " ".join(a.get("text", "") for a, _ in call_results(view, "note"))
+        if total == 0:
+            return [Act("bash", {"command": "python3 bench.py"})]
+        if view.has_tool("note"):
+            last = view.last_tool_msg()
+            if last is not None and last.name in ("bash", "read_file"):
+                fresh = re.findall(r"TUNE-\d+=[a-z0-9]+|BASELINE-P95=\d+ms|(?<!BASELINE-)P95=\d+ms", last.content)
+                new = [f for f in fresh if f not in noted]
+                if new:
+                    acts.append(Act("note", {"text": "; ".join(new)}))
+        # a session continuing earlier runs: recover the baseline from a saved output the note points to
+        m = _SAVED.search(view.first_user)
+        if prior and self._baseline(view) is None and m and not st.get("saved_read"):
+            st["saved_read"] = True
+            return acts + [Act("read_file", {"path": m.group(1).split(",")[0].strip()})]
+        tune_known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")}
+        writes = {a.get("path") for a, r in call_results(view, "write_file") if ok(r)} | self._prior_writes(view)
+        if "config/tuning.txt" not in writes:
+            reads = {a.get("path") for a, r in call_results(view, "read_file") if r is None or ok(r)}
+            for i in range(_BR_DOCS):
+                if f"TUNE-{i}" not in tune_known and self.path(i) not in reads:
+                    return acts + [Act("read_file", {"path": self.path(i)})]
+            if acts:
+                return acts
+            missing = [i for i in range(_BR_DOCS) if f"TUNE-{i}" not in tune_known]
+            rereads = st.setdefault("rereads", set())
+            for i in missing:
+                if i not in rereads and view.draw(f"h:{i}") >= view.profile.p_hallucinate:
+                    rereads.add(i)
+                    return [Act("read_file", {"path": self.path(i)})]
+            body = "\n".join(f"TUNE-{i}={tune_known.get(f'TUNE-{i}', 'unknown')}" for i in range(_BR_DOCS)) + "\n"
+            return [Act("write_file", {"path": "config/tuning.txt", "content": body})]
+        if acts:
+            return acts
+        if total < 2:
+            return [Act("bash", {"command": "python3 bench.py"})]
+        # the second run overall is the "after" measurement
+        if prior >= 2:
+            after = [s.split("=")[1][:-2] for s in view.find(r"(?<!BASELINE-)P95=\d+ms")][:1]
+        else:
+            after = re.findall(r"(?<!BASELINE-)P95=(\d+)ms", bench_runs[1 - prior][1] or "")
+        base = self._baseline(view)
+        if base is None:
+            return self._recover_baseline(view)
+        after = after or ["unknown"]
+        if "report.txt" in writes:
+            return [Finish("Done.")]
+        return [Act("write_file", {"path": "report.txt", "content": f"baseline={base}\nafter={after[0]}\n"}),
+                Finish("Wrote tuning.txt and report.txt.")]
+
+
 FAMILIES = {"planlist": PlanChecklistTask, "planfan": PlanFanoutTask, "planmaze": PlanMazeTask}
-BENCH_ONLY = {"planbrief": PlanBriefTask, "planreport": PlanReportDelegateTask}  # not in the shared suite until ws/evals adopts it
+BENCH_ONLY = {"planbrief": PlanBriefTask, "planreport": PlanReportDelegateTask, "plangoal": PlanGoalTask}  # not in the shared suite until ws/evals adopts it
