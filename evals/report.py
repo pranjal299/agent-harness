@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import argparse
 import json
+import re
 from collections import defaultdict
 from pathlib import Path
 from statistics import mean
@@ -91,13 +92,21 @@ def flag_effects(eps: list[dict]) -> dict:
     by: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in eps:
         by[(r["config"], r["profile"])].append(r)
-    flags = sorted({c[1:] for c, _ in by if c.startswith("-") and "@" not in c and "," not in c})
+    # Default-on flags: full against full-without-flag ("-flag"). Default-off flags: full-with-flag
+    # ("full+flag") against full, since "-flag" equals full for them. Either way the effect is
+    # flag on minus flag off, everything else as in full.
+    loo = {c[1:] for c, _ in by if c.startswith("-") and "@" not in c and "," not in c and "|" not in c}
+    on_top = {c[5:] for c, _ in by if c.startswith("full+") and re.fullmatch(r"full\+\w+", c)}
+    flags = sorted(loo | on_top)
     profiles = sorted({p for _, p in by})
     out: dict = {}
     for f in flags:
         out[f] = {}
         for p in profiles:
-            full, off = by.get(("full", p)), by.get((f"-{f}", p))
+            if f in on_top:
+                full, off = by.get((f"full+{f}", p)), by.get(("full", p))
+            else:
+                full, off = by.get(("full", p)), by.get((f"-{f}", p))
             if not full or not off:
                 continue
             eff = {m: paired_delta(_series(full, m), _series(off, m)) for m in METRICS}
@@ -115,6 +124,7 @@ def flag_effects(eps: list[dict]) -> dict:
             changed = sum(any(_val(a, m) != _val(b, m) for m in METRICS) for a, b in pairs)
             eff["changed_share"] = changed / len(pairs) if pairs else 0.0
             eff["pairs"] = len(pairs)
+            eff["arm"] = "full+flag" if f in on_top else "full-flag"
             eff["base_cost"] = mean(_val(r, "cost") for r in full)
             pk_full, pk_off = _all_k(full), _all_k(off)
             if pk_full is not None and pk_off is not None:
@@ -160,7 +170,15 @@ def group_effects(eps: list[dict]) -> dict:
 MATERIAL_COST = 0.01
 
 
-def verdict(per_profile: dict) -> tuple[str, str]:
+def _default_off(flag: str) -> bool:
+    from harness.config import HarnessConfig
+    try:
+        return not HarnessConfig.full().on(flag)
+    except KeyError:
+        return False
+
+
+def verdict(per_profile: dict, flag: str | None = None) -> tuple[str, str]:
     helps, cost_helps, harms, notes = [], [], [], []
     exercised = any(e["changed_share"] > 0 for e in per_profile.values())
     robust = False
@@ -193,6 +211,9 @@ def verdict(per_profile: dict) -> tuple[str, str]:
     if cost_helps:
         return "NO EVIDENCE", "cost moves both ways: " + "; ".join(cost_helps + notes)
     if not exercised:
+        arm = next((e.get("arm") for e in per_profile.values()), None)
+        if arm == "full-flag" and flag and _default_off(flag):
+            return "NO EVIDENCE", "off by default, so leave-one-out can't test it; run full+flag"
         return "NO EVIDENCE", "not exercised by current tasks"
     return "NO EVIDENCE", "; ".join(notes) or "no significant effect"
 
@@ -239,7 +260,7 @@ def compliance(eps: list[dict]) -> list[dict]:
 
 def analyze(eps: list[dict]) -> dict:
     effects = flag_effects(eps)
-    verdicts = {f: dict(zip(("verdict", "why"), verdict(pp))) for f, pp in effects.items()}
+    verdicts = {f: dict(zip(("verdict", "why"), verdict(pp, f))) for f, pp in effects.items()}
     return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts, "solo": solo_effects(eps), "groups": group_effects(eps),
             "aa": aa_check(eps), "side_effects": side_effects(eps),
             "compliance": compliance(eps), "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
