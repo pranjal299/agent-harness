@@ -240,6 +240,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t = Tool(ToolSchema(local, desc, schema), call,
              read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     return t
 
 
