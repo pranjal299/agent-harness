@@ -27,7 +27,7 @@ Then an ablation driver (profiles x seeds, multiprocessing over 4 cores, iterate
 
 ## ws/context (owns harness/context/, harness/cache.py)
 Existing: `context.manage`, `clear_old_results`, `compact` (moved out of agent.py, same behaviour), spill-to-file, notes memory, cache accounting.
-Candidates: tool-result clearing that keeps the call and a pointer (exists), compaction that preserves recent file reads, memory folder, KV-cache-friendly append-only context. Needs a matching eval task (coordinate with ws/evals through docs/proposals/).
+Candidates from research (see research/ideas-backlog.md): typed-episode eviction (exploration vs action) as an alternative to summary compaction; distilling skills or notes from successful and failed episodes. Also: tool-result clearing that keeps the call and a pointer (exists), compaction that preserves recent file reads, memory folder, KV-cache-friendly append-only context. Needs a matching eval task (coordinate with ws/evals through docs/proposals/).
 
 ## ws/tools (owns harness/tools/, repair.py, codemode.py, harness/safety/, permissions.py)
 Backlog candidates for you:
