@@ -19,6 +19,14 @@ from ..config import register_flag
 from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
 
+BLANK_EDGE = register_flag(
+    "edit_anchor_blank_edge",
+    "An old_string that starts with a blank line only matches where that blank line is a real line, not the "
+    "end of the line before it (a plain substring match let such edits land beside the line they meant to "
+    "replace)",
+    area="tools",
+)
+
 RELATIVE_INDENT = register_flag(
     "fuzzy_edit_relative_indent",
     "Fuzzy edits keep each line's indentation relative to old_string (tabs counted as 4 columns) and refuse "
@@ -200,6 +208,28 @@ def _closest(text: str, old: str) -> str:
     return f"Closest match near line {idx + 1}:\n{window}"
 
 
+def _find_all(text: str, old: str, anchor_blank_edge: bool) -> list[int]:
+    """Non-overlapping match positions, as str.count/replace see them. With anchor_blank_edge, an
+    old_string that starts with a newline must start at a line boundary, so its leading blank line
+    is a real blank line."""
+    out, i = [], text.find(old)
+    while i != -1:
+        if not (anchor_blank_edge and old.startswith("\n") and i > 0 and text[i - 1] != "\n"):
+            out.append(i)
+            i = text.find(old, i + len(old))
+        else:
+            i = text.find(old, i + 1)
+    return out
+
+
+def _replace_at(text: str, hits: list[int], n: int, new: str) -> str:
+    parts, last = [], 0
+    for i in hits:
+        parts += [text[last:i], new]
+        last = i + n
+    return "".join(parts) + text[last:]
+
+
 def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     p = ctx.resolve(args["path"], for_write=True)
     if not p.exists():
@@ -207,9 +237,10 @@ def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     _check_stale(ctx, p)
     text = p.read_text()
     old, new = args["old_string"], args["new_string"]
-    count = text.count(old) if old else 0
+    hits = _find_all(text, old, ctx.config.on(BLANK_EDGE)) if old else []
+    count = len(hits)
     if count == 1 or (count > 1 and args.get("replace_all")):
-        new_text = text.replace(old, new) if args.get("replace_all") else text.replace(old, new, 1)
+        new_text = _replace_at(text, hits if args.get("replace_all") else hits[:1], len(old), new)
     elif count > 1:
         raise ToolError(
             f"old_string matches {count} places in {ctx.rel(p)}.",
@@ -218,8 +249,10 @@ def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     else:
         fuzzy = None
         if ctx.config.fuzzy_edit:
-            fix = _fuzzy_replace_relative if ctx.config.on(RELATIVE_INDENT) else _fuzzy_replace
-            fuzzy = fix(text, old, new)
+            if ctx.config.on(RELATIVE_INDENT):
+                fuzzy = _fuzzy_replace_relative(text, old, new, keep_blank_edges=ctx.config.on(BLANK_EDGE))
+            else:
+                fuzzy = _fuzzy_replace(text, old, new)
         if fuzzy is None:
             hint = _closest(text, old) if ctx.config.actionable_errors else ""
             raise ToolError(

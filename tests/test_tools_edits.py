@@ -71,3 +71,38 @@ class EditLeniencyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BlankEdgeAnchorTest(unittest.TestCase):
+    """edit_anchor_blank_edge (tools round 17)."""
+    TEXT = "a = 1\nb = 2\nc = 3\n\nd = 4\n"
+
+    def setUp(self):
+        self.ws = Path(tempfile.mkdtemp())
+        (self.ws / "m.py").write_text(self.TEXT)
+
+    def tearDown(self):
+        shutil.rmtree(self.ws, ignore_errors=True)
+
+    def edit(self, cfg, old, new, **kw):
+        a = Agent(ScriptedModel([]), self.ws, cfg)
+        a._execute_call(ToolCall("r", "read_file", {"path": "m.py"}))
+        a._execute_call(ToolCall("e", "edit_file", {"path": "m.py", "old_string": old, "new_string": new, **kw}))
+        return (self.ws / "m.py").read_text()
+
+    def test_leading_blank_must_be_a_real_line(self):
+        # the model meant "\nb = 2\nc = 3" with b's line dropped: "\nc = 3" only matches the end of "b = 2"
+        self.assertEqual(self.edit(HarnessConfig.full(), "\nc = 3", "\nc = 30"), self.TEXT)
+
+    def test_without_flag_lands_mid_line(self):
+        cfg = HarnessConfig.full().without("edit_anchor_blank_edge")
+        self.assertEqual(self.edit(cfg, "\nc = 3", "\nc = 30"), self.TEXT.replace("c = 3", "c = 30"))
+
+    def test_real_blank_line_still_matches(self):
+        self.assertEqual(self.edit(HarnessConfig.full(), "\nd = 4", "\nd = 40"), self.TEXT.replace("d = 4", "d = 40"))
+
+    def test_mid_line_substring_still_allowed(self):
+        self.assertEqual(self.edit(HarnessConfig.full(), "= 2", "= 20"), self.TEXT.replace("= 2", "= 20"))
+
+    def test_replace_all_uses_same_positions(self):
+        self.assertEqual(self.edit(HarnessConfig.full(), " = ", "=", replace_all=True), self.TEXT.replace(" = ", "="))

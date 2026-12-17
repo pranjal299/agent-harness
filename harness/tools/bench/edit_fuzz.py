@@ -111,10 +111,12 @@ def run(cfg: HarnessConfig, n: int = 200) -> dict[str, Counter]:
 
 def main(n: int = 200) -> str:
     configs = {
-        "strict": HarnessConfig.full(fuzzy_edit=False).without("edit_strip_line_numbers"),
-        "fuzzy (main)": HarnessConfig.full().without("edit_strip_line_numbers", "fuzzy_edit_relative_indent"),
-        "fuzzy, relative indent": HarnessConfig.full().without("edit_strip_line_numbers"),
-        "relative indent + strip numbers": HarnessConfig.full(),
+        "strict": HarnessConfig.full(fuzzy_edit=False).without("edit_strip_line_numbers", "edit_anchor_blank_edge"),
+        "strict + blank-edge anchor": HarnessConfig.full(fuzzy_edit=False).without("edit_strip_line_numbers"),
+        "fuzzy (main)": HarnessConfig.full().without("edit_strip_line_numbers", "fuzzy_edit_relative_indent",
+                                                     "edit_anchor_blank_edge"),
+        "relative indent + strip numbers": HarnessConfig.full().without("edit_anchor_blank_edge"),
+        "all (+ blank-edge anchor)": HarnessConfig.full(),
     }
     lines = ["| mistake | " + " | ".join(configs) + " |", "|---" * (len(configs) + 1) + "|"]
     results = {name: run(cfg, n) for name, cfg in configs.items()}
