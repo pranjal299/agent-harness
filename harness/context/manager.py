@@ -13,7 +13,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
+from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -215,7 +215,21 @@ def compact(agent: "Agent") -> None:
     agent.stats["compactions"] += 1
     if agent.config.on(CONTEXT_RESET):
         return _reset(agent)
-    history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in agent.messages)
+    keep = agent.config.compaction_keep_last
+    tail_start = max(1, len(agent.messages) - keep)
+    while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
+        tail_start += 1
+    # Anchored (Factory): the earlier summary is kept word for word and only what was cut since is summarized,
+    # so facts already summarized are not re-summarized (and possibly lost) at every compaction.
+    anchor = agent.messages[0].meta.get("summary") if agent.messages else None
+    if not (anchor and agent.config.on(ANCHORED_COMPACTION)
+            and tokens.count(anchor) <= int(param(agent.config, "anchor_max_tokens"))):
+        anchor = None
+    span = agent.messages[1:tail_start] if anchor else agent.messages
+    history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in span)
+    if anchor:
+        history = ("[harness] An earlier summary already covers the work before this point. Summarize only "
+                   "the newer history below.\n\n" + history)
     req = ModelRequest(system=prompts.COMPACT_SYSTEM, messages=[Message("user", history)], tools=[],
                        purpose="compact", max_tokens=4000)
     # The summary call itself can be too large; keep its input to the window.
@@ -227,14 +241,13 @@ def compact(agent: "Agent") -> None:
     u.output_tokens = resp.usage.output_tokens
     agent.usage.add(u)
     agent.cache.reset()
-    keep = agent.config.compaction_keep_last
-    tail_start = max(1, len(agent.messages) - keep)
-    while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
-        tail_start += 1
     tail = agent.messages[tail_start:]
+    summary = (anchor + "\n\nLater work:\n" + resp.text) if anchor else resp.text
+    if anchor:
+        agent.stats["anchored_compactions"] = agent.stats.get("anchored_compactions", 0) + 1
     recent_files = list(dict.fromkeys(reversed([m.meta.get("args", {}).get("path") for m in agent.messages
                                                 if m.name == "read_file" and m.meta.get("args")])))[:5]
-    parts = [agent._initial_user_message(agent.task_prompt), "[harness] Earlier context was compacted. Summary of work so far:", resp.text]
+    parts = [agent._initial_user_message(agent.task_prompt), "[harness] Earlier context was compacted. Summary of work so far:", summary]
     if agent.ctx.todos:
         parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
     if agent.config.notes_memory and agent.ctx.notes_path.exists():
@@ -243,7 +256,7 @@ def compact(agent: "Agent") -> None:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
-    agent.messages = [Message("user", "\n\n".join(parts))] + tail
+    agent.messages = [Message("user", "\n\n".join(parts), meta={"summary": summary})] + tail
 
 
 def _reset(agent: "Agent") -> None:

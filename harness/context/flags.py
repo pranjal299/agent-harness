@@ -34,6 +34,12 @@ STATUS_FOOTER = register_flag(
     "Append a numbers-only status line (turn, context used, cost so far) to the newest tool result each turn; "
     "append-only, so the cache and preserved thinking are untouched (Freehand)",
     area="context", default=False)  # off: the simulator cannot value it; live-run arm (context-round17.md)
+ANCHORED_COMPACTION = register_flag(
+    "anchored_compaction",
+    "On the second and later compactions, keep the earlier summary word for word and summarize only the span "
+    "cut since then, then append (Factory's anchored summaries); falls back to a full summary when the "
+    "anchor grows past a cap",
+    area="context", default=False)
 REPO_MAP = register_flag(
     "repo_map",
     "Give the model a map of where things are defined: a token-capped symbol map in the first message, and, "
@@ -52,6 +58,7 @@ DEFAULTS = {
     "rehydrate_tokens": 6_000,
     "episode_trigger_tokens": 8_000,  # was 16k; 8k = 4k with batched_clearing on, cheaper suite-wide (context-round13.md)
     "clear_at_least": 4_000,
+    "anchor_max_tokens": 6_000,  # anchored_compaction: past this, re-summarize everything once
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined
     "repo_map_live_max": 6,    # repo_map: most definition sites per note
