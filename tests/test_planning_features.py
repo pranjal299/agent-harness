@@ -403,3 +403,84 @@ class ParallelLocateTest(unittest.TestCase):
             self._call(agent, {"queries": ["x"]})
             with self.assertRaises(ToolError):
                 self._call(agent, {"queries": ["x"]})
+
+
+class PlannerModel:
+    """Answers the planning call with `plan` (after `fail` transient errors), then finishes."""
+
+    def __init__(self, plan, fail=0):
+        self.plan, self.fail, self.plan_reqs = plan, fail, []
+
+    def complete(self, req):
+        from harness.types import TransientModelError
+        if req.purpose == "plan":
+            self.plan_reqs.append(req)
+            if self.fail:
+                self.fail -= 1
+                raise TransientModelError("529")
+            return ModelResponse(self.plan, usage=Usage(output_tokens=20), latency_s=1.0)
+        return ModelResponse("done", [])
+
+
+class PlannerPassTest(unittest.TestCase):
+    PROMPT = "Please write out/a.txt and out/b.txt, then summarise."
+
+    def _run(self, model, cfg=None, depth=0):
+        cfg = cfg or HarnessConfig.minimal().with_("planner_pass")
+        agent = Agent(model, ws(), cfg, clock=SimClock())
+        agent.depth = depth
+        res = agent.run(self.PROMPT)
+        return agent, res
+
+    def test_parse_plan(self):
+        from harness.planning.planner import parse_plan
+        text = "Plan:\n- write a\n* write b\n1. write c\n2) Write A\nnot an item\n- write d"
+        self.assertEqual(parse_plan(text, 3), ["write a", "write b", "write c"])
+        self.assertEqual(parse_plan(text, 20), ["write a", "write b", "write c", "write d"])
+        self.assertEqual(parse_plan("", 5), [])
+
+    def test_seeds_todos_from_fresh_context(self):
+        m = PlannerModel("- write out/a.txt\n- write out/b.txt\n- summarise")
+        agent, res = self._run(m)
+        self.assertEqual([t["content"] for t in agent.ctx.todos], ["write out/a.txt", "write out/b.txt", "summarise"])
+        self.assertTrue(all(t["status"] == "pending" for t in agent.ctx.todos))
+        self.assertIn("A planning pass wrote this to-do list", res.messages[0].content)
+        req = m.plan_reqs[0]
+        self.assertEqual(req.tools, [])
+        self.assertEqual(len(req.messages), 1)
+        self.assertIn(self.PROMPT, req.messages[0].content)
+        self.assertEqual(res.stats["planner_calls"], 1)
+        self.assertGreater(agent.sub_usage.input_tokens, 0)
+
+    def test_one_item_plan_is_dropped(self):
+        agent, res = self._run(PlannerModel("- do it"))
+        self.assertEqual(agent.ctx.todos, [])
+        self.assertNotIn("planning pass", res.messages[0].content)
+
+    def test_retries_then_gives_up_quietly(self):
+        cfg = HarnessConfig.minimal().with_("planner_pass")
+        cfg.retry_backoff, cfg.retry_max = True, 3
+        m = PlannerModel("- a\n- b", fail=2)
+        agent, res = self._run(m, cfg)
+        self.assertEqual(len(m.plan_reqs), 3)
+        self.assertEqual(len(agent.ctx.todos), 2)
+        m = PlannerModel("- a\n- b", fail=5)
+        agent, res = self._run(m, cfg)
+        self.assertEqual(agent.ctx.todos, [])
+        self.assertEqual(res.stats["side_call_failures"], 1)
+        self.assertTrue(res.finished)
+
+    def test_skips_children_and_off_by_default(self):
+        m = PlannerModel("- a\n- b")
+        self._run(m, depth=1)
+        self._run(m, HarnessConfig.minimal())
+        self.assertEqual(m.plan_reqs, [])
+
+    def test_separate_planner_model(self):
+        main, planner = PlannerModel("- x\n- y"), PlannerModel("- a\n- b\n- c")
+        cfg = HarnessConfig.minimal().with_("planner_pass")
+        agent = Agent(main, ws(), cfg, clock=SimClock())
+        agent.planner_model = planner
+        agent.run(self.PROMPT)
+        self.assertEqual(main.plan_reqs, [])
+        self.assertEqual(len(agent.ctx.todos), 3)

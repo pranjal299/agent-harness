@@ -104,6 +104,9 @@ class PlanChecklistTask(Task):
         return sorted(found)
 
     def policy(self, view: View) -> list:
+        if view.req.purpose == "plan":  # planner_pass: list the deliverables it can still see
+            seen = [n for n in self.items if view.sees(f"write out/item_{n}.txt")]
+            return [Finish("\n".join(f"- write out/item_{n}.txt" for n in seen) or "- do the task")]
         if view.req.purpose == "review":
             written = set(re.findall(r"out/item_(\d+)\.txt", view.text.split("<evidence>")[-1]))
             asked = re.findall(r"write out/item_(\d+)\.txt", view.text.split("</task>")[0])
@@ -133,6 +136,26 @@ class PlanChecklistTask(Task):
                 {"content": f"write out/item_{k}.txt", "status": "done" if (k in done or k == n) else "pending"}
                 for k in sorted(todo_items)]}))
         return acts
+
+
+class PlanBriefTask(PlanChecklistTask):
+    """The same ten deliverables, but stated as sentences scattered through a long project brief
+    instead of a list at the top, so the request itself is exposed to context rot from the first
+    turn (the first to-do list can already miss items).
+
+    Tests: planner_pass (a fresh, short context extracts the plan) against request_checklist and
+    critic_review (which need a list) and the to-do list alone.
+    """
+    family = "planbrief"
+    brief_lines = 300
+
+    def prompt(self) -> str:
+        r = random.Random(self.seed * 31 + 7)
+        lines = filler(r, self.brief_lines)
+        for n in self.items:
+            lines.insert(r.randrange(0, len(lines)),
+                         f"Deliverable: write out/item_{n}.txt containing the value for item {n} from specs/item_{n}.md .")
+        return "Project brief. Read it and deliver everything it asks for.\n\n" + "\n".join(lines)
 
 
 # ============================================================================ fan-out research
@@ -283,3 +306,4 @@ class PlanMazeTask(Task):
 
 
 FAMILIES = {"planlist": PlanChecklistTask, "planfan": PlanFanoutTask, "planmaze": PlanMazeTask}
+BENCH_ONLY = {"planbrief": PlanBriefTask}  # not in the shared suite until ws/evals adopts it
