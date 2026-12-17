@@ -44,13 +44,26 @@ class BashCleanTest(unittest.TestCase):
         self.assertIn("\x1b[32m", bash(ctx, {"command": "printf '\\033[32mok\\033[0m\\n'"}))
 
     def test_timeout_tail_cleaned(self):
-        ctx = ToolContext(workspace=self.ws, config=HarnessConfig.full())
+        ctx = ToolContext(workspace=self.ws, config=HarnessConfig.full().without("bash_timeout_background"))
         cmd = (f"{sys.executable} -u -c \"import sys,time\nfor i in range(50): sys.stdout.write('\\r%d%%' % i)\n"
                f"sys.stdout.flush(); time.sleep(5)\"")
         with self.assertRaises(ToolError) as e:
             bash(ctx, {"command": cmd, "timeout": 1})
         self.assertIn("49%", str(e.exception))
         self.assertNotIn("\r", str(e.exception))
+
+    def test_moved_command_output_cleaned(self):
+        from harness.tools.shell import stop_background
+        ctx = ToolContext(workspace=self.ws, config=HarnessConfig.full())
+        cmd = (f"{sys.executable} -u -c \"import sys,time\nfor i in range(50): sys.stdout.write('\\r%d%%' % i)\n"
+               f"sys.stdout.flush(); time.sleep(5)\"")
+        try:
+            out = bash(ctx, {"command": cmd, "timeout": 1})
+        finally:
+            stop_background()
+        self.assertIn("49%", out)
+        self.assertIn("moved to the background", out)
+        self.assertNotIn("\r", out)
 
 
 if __name__ == "__main__":

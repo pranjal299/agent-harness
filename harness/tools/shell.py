@@ -22,6 +22,11 @@ BACKGROUND = register_flag("bash_background_ok", "Let a bash command start a bac
                            "when the shell exits, instead of waiting for the job to close the output pipe and timing "
                            "out; say which jobs are still running, and stop them at exit. Needs bash_timeout_cleanup",
                            area="tools")
+TIMEOUT_BG = register_flag("bash_timeout_background", "When a bash command passes its timeout, move it to the "
+                           "background as a job (output kept in .harness/jobs/, exit code reported on a later bash "
+                           "call) instead of killing it, so a slow test run or build is not thrown away and run "
+                           "again; at most bash_timeout_background.max_jobs (default 2) such jobs at once, the rest "
+                           "are stopped as before. Needs bash_job_logs", area="tools")
 CLEAN = register_flag("bash_output_clean", "Clean bash output before the model sees it: drop ANSI colour and cursor "
                       "codes, keep only the final state of lines redrawn with carriage returns (progress bars), and "
                       "fold runs of identical lines into one line with a count", area="tools")
@@ -64,6 +69,7 @@ def clean_output(text: str, min_run: int = 3) -> str:
         i = j + 1
     return "\n".join(out)
 _LIVE_GROUPS: set[int] = set()  # background process groups started by bash, stopped at interpreter exit
+_MOVED: dict[int, subprocess.Popen] = {}  # shells moved to the background on timeout, reaped when stopped
 
 
 def _group_alive(pgid: int) -> bool:
@@ -100,6 +106,12 @@ def stop_background(groups=None) -> int:
             except ProcessLookupError:
                 pass
         _LIVE_GROUPS.discard(pgid)
+        proc = _MOVED.pop(pgid, None)
+        if proc is not None:
+            try:
+                proc.wait(timeout=2)
+            except subprocess.TimeoutExpired:
+                pass
     return n
 
 
@@ -145,6 +157,21 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
         try:
             p.wait(timeout=timeout)
         except subprocess.TimeoutExpired:
+            if named and _can_move(ctx):
+                out, err = read()
+                n, (po, pe) = named
+                _LIVE_GROUPS.add(p.pid)
+                _MOVED[p.pid] = p
+                ctx.__dict__.setdefault("bash_background", []).append(p.pid)
+                ctx.__dict__.setdefault("bash_jobs", []).append(
+                    {"n": n, "pgid": p.pid, "out": po, "err": pe, "pos": [fo.tell(), fe.tell()], "done": False,
+                     "proc": p, "moved": True})
+                ctx.__dict__["bash_moved"] = ctx.__dict__.get("bash_moved", 0) + 1
+                note = (f"[still running after {timeout}s, so it was moved to the background as job {n} (process "
+                        f"group {p.pid}) instead of being stopped. Its output keeps going to {ctx.rel(po)}; later "
+                        f"bash calls report new output and its exit code when it ends (for example run `sleep 20` "
+                        f"to wait, or do other work). Stop it with `kill -- -{p.pid}`.]")
+                return subprocess.CompletedProcess(cmd, 0, out, (err + "\n" if err else "") + note)
             try:
                 os.killpg(p.pid, signal.SIGKILL)
             except ProcessLookupError:
@@ -177,6 +204,16 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
     if not keep:
         _drop(named)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+def _can_move(ctx) -> bool:
+    """bash_timeout_background is on and fewer than max_jobs moved jobs are still running."""
+    if not ctx.config.on(TIMEOUT_BG):
+        return False
+    cap = int(ctx.config.extra.get("bash_timeout_background.max_jobs", 2))
+    live = [j for j in ctx.__dict__.get("bash_jobs", []) if j.get("moved") and not j["done"]
+            and _group_alive(j["pgid"])]
+    return len(live) < cap
 
 
 def _drop(named) -> None:
@@ -215,6 +252,17 @@ def job_notices(ctx, skip_pgids=()) -> str:
         if not alive:
             job["done"] = True
             head += " has exited"
+            proc = job.get("proc")
+            if proc is not None:  # a command moved here on timeout: its shell is ours, so its exit code is known
+                code = proc.poll()
+                if code is None:
+                    try:
+                        code = proc.wait(timeout=1)
+                    except subprocess.TimeoutExpired:
+                        code = None
+                if code is not None:
+                    head += f" with exit code {code}"
+                    _MOVED.pop(job["pgid"], None)
         if lines:
             more = len(lines) - JOB_NOTE_LINES
             shown = "\n".join(lines[-JOB_NOTE_LINES:])

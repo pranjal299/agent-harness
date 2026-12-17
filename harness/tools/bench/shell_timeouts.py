@@ -70,8 +70,9 @@ def case_results(cfg: HarnessConfig) -> dict:
 def main() -> str:
     lines = ["| config | timeout result names the hung test | file written after timeout | orphans left | "
              "seconds to return |", "|---|---|---|---|---|"]
-    for name, cfg in {"bash_timeout_cleanup on": HarnessConfig.full(),
-                      "bash_timeout_cleanup off": HarnessConfig.full().without("bash_timeout_cleanup")}.items():
+    kill = HarnessConfig.full().without("bash_timeout_background")  # round 33 moves timed-out commands instead
+    for name, cfg in {"bash_timeout_cleanup on": kill,
+                      "bash_timeout_cleanup off": kill.without("bash_timeout_cleanup")}.items():
         r = case_results(cfg)
         lines.append(f"| {name} | {'yes' if r['names_hung_test'] else 'no'} | {'yes' if r['ghost_write'] else 'no'} | "
                      f"{r['orphans']} | {r['seconds']} |")

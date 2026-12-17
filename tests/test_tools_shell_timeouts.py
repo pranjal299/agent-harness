@@ -17,7 +17,8 @@ PY = sys.executable
 class ShellTimeoutTest(unittest.TestCase):
     def setUp(self):
         self.ws = Path(tempfile.mkdtemp())
-        self.on = ToolContext(workspace=self.ws, config=HarnessConfig.full())
+        # these cover the kill path; round 33's bash_timeout_background moves timed-out commands instead
+        self.on = ToolContext(workspace=self.ws, config=HarnessConfig.full().without("bash_timeout_background"))
         self.off = ToolContext(workspace=self.ws, config=HarnessConfig.full().without("bash_timeout_cleanup"))
 
     def tearDown(self):
@@ -51,7 +52,7 @@ class ShellTimeoutTest(unittest.TestCase):
         self.assertNotIn("child processes", str(e.exception))
 
     def test_bench(self):
-        r = shell_timeouts.case_results(HarnessConfig.full())
+        r = shell_timeouts.case_results(HarnessConfig.full().without("bash_timeout_background"))
         self.assertTrue(r["names_hung_test"])
         self.assertFalse(r["ghost_write"])
         self.assertEqual(r["orphans"], 0)

@@ -58,3 +58,9 @@ Tool calls offer SEP-2663 tasks; a task handle is polled at the server's interva
 and explained, ttl and the call cap are honoured, and task ids are persisted so a restart resumes instead of
 re-running. Bench: long job result reaches the model (off: timed out while the job still ran); restart runs the
 job once instead of twice; quick task-backed jobs pay one poll interval. Details: tools-round32.md.
+
+## Round 33: timed-out bash commands move to the background (`bash_timeout_background`, on)
+A command past its timeout becomes a background job (output kept, exit code reported later) instead of being
+killed; at most 2 at once. Bench: a slow test run starts once instead of twice, 4.0s vs 6.1s; a hung command
+costs 3 more waiting turns. Ablation unchanged (never fires). It is on because main's preset test requires every
+off flag to be in RECOMMENDED_OFF, which is yours; add it there if you prefer kill. Details: tools-round33.md.
