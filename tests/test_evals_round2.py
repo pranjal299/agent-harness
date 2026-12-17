@@ -99,5 +99,27 @@ class AATests(unittest.TestCase):
         self.assertEqual(config_by_name("-compaction~x"), config_by_name("-compaction"))
 
 
+class ChecklistTests(unittest.TestCase):
+    def test_check_needs_all_items(self):
+        from evals.tasks.checklist import ChecklistTask
+        t = ChecklistTask(0)
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            t.setup(ws)
+            self.assertTrue(t.verifier(ws)()[0])
+            self.assertFalse(t.check(ws, None))
+            text = (ws / "settings.ini").read_text()
+            for sec, key, val in t.items:
+                text = text.replace(f"[{sec}]\n", f"[{sec}]\n{key} = {val}\n", 1)
+            (ws / "settings.ini").write_text(text)
+            self.assertTrue(t.check(ws, None))
+            self.assertEqual(t.metrics(ws)["items_missing"], 0)
+
+    def test_full_strong_runs(self):
+        from evals.tasks.checklist import ChecklistTask
+        r = run_episode(ChecklistTask, 0, config_by_name("full"), "strong")
+        self.assertNotIn("HARNESS BUG", str(r["error"]))
+
+
 if __name__ == "__main__":
     unittest.main()

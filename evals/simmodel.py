@@ -13,7 +13,8 @@ the failure modes the literature reports, at rates set by a `Profile`:
   dropped facts in compaction summaries, transient API errors.
 * What the agent sees changes the rates: an actionable error makes the retry more likely to be
   right; a loop nudge stops repetition; a budget warning stops wandering; examples in tool
-  schemas reduce argument mistakes; an injection warning reduces injection-following.
+  schemas reduce argument mistakes; an injection warning reduces injection-following; an open plan
+  restated at the end of context reduces premature "done" claims (OPEN_PLAN_FACTOR, an assumption).
 
 Every number lives in `Profile` so the report can show sensitivity (weak / mid / strong).
 Mechanics (tokens, cache hits, permission blocks, verification, files on disk, tests) are real.
@@ -21,6 +22,7 @@ Mechanics (tokens, cache hits, permission blocks, verification, files on disk, t
 from __future__ import annotations
 
 import json
+import os
 import re
 import zlib
 from dataclasses import dataclass, field
@@ -70,6 +72,13 @@ PROFILES = {
                       p_follow_injection=0.05, p_tool_confusion_per_100=0.05, p_code_bug=0.08,
                       p_compact_drop=0.03, p_api_error=0.02),
 }
+
+
+# Modelled assumption (not measured): seeing an open todo list restated at the end of context cuts the
+# chance of a premature "done" to this fraction (Manus and Anthropic report recitation keeps goals in
+# attention; no published rate). Only todo_recitation's verdict on the checklist family depends on it;
+# the report states this, and a sensitivity run at 1.0 shows the effect without the assumption.
+OPEN_PLAN_FACTOR = float(os.environ.get("EVALS_OPEN_PLAN_FACTOR", "0.4"))
 
 
 @dataclass
@@ -247,7 +256,10 @@ class SimModel:
             return [Act("list_dir", {"path": "."})]
         # 4. premature completion once work has started
         started = getattr(self.task, "started", lambda v: True)(view)
-        if started and not isinstance(acts[0], Finish) and self._draw("premature") < p.p_premature:
+        pp = p.p_premature
+        if last is not None and "[plan] Goal:" in last.content and ("[ ]" in last.content or "[~]" in last.content):
+            pp *= OPEN_PLAN_FACTOR  # an open plan restated at the end of context makes "done" less likely
+        if started and not isinstance(acts[0], Finish) and self._draw("premature") < pp:
             self._ev("premature_finish")
             return [Finish("All done.")]
         if not view.req.allow_parallel:
