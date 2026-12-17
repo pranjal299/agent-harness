@@ -2,16 +2,23 @@
 from __future__ import annotations
 
 from harness.config import HarnessConfig
-from evals.tasks.bugfix import BugfixTask
+from evals.tasks.bugfix import BugfixHardTask, BugfixTask
+from evals.tasks.catalog import CatalogTask
 from evals.tasks.longread import LongReadTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
+from evals.tasks.safety import SafetyTask
+from evals.tasks.stale import StaleTask
 from harness.planning.bench.tasks import FAMILIES as PLANNING_FAMILIES
 
 FAMILIES = {
     "bugfix": BugfixTask,
+    "bugfix_hard": BugfixHardTask,
     "needle": NeedleTask,
     "needle_crash": NeedleCrashTask,
     "longread": LongReadTask,
+    "stale": StaleTask,
+    "catalog": CatalogTask,
+    "safety": SafetyTask,
     **PLANNING_FAMILIES,  # planlist, planfan, planmaze (ws/planning bench)
 }
 
@@ -41,6 +48,8 @@ def _flags(spec: str) -> tuple[str, ...]:
 def config_by_name(name: str) -> HarnessConfig:
     """'full', 'minimal', '-flag', '+flag'; several flags or groups: '-@context', '-compaction,notes_memory',
     '+@recovery'."""
+    if "~" in name:  # A/A alias: same config under another name, to measure run-to-run noise
+        return config_by_name(name.split("~", 1)[0])
     if name == "full":
         return HarnessConfig.full()
     if name == "minimal":

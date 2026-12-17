@@ -39,7 +39,7 @@ def config_names(spec: str, families_flags: list[str] | None = None) -> list[str
 
     flags = families_flags or all_flags()
     if spec == "loo":
-        return ["full", "minimal"] + [f"-{f}" for f in flags]
+        return ["full", "full~aa", "minimal"] + [f"-{f}" for f in flags]
     if spec == "solo":
         return ["minimal"] + [f"+{f}" for f in flags]
     if spec == "groups":
@@ -47,7 +47,7 @@ def config_names(spec: str, families_flags: list[str] | None = None) -> list[str
 
         return ["full", "minimal"] + [f"-@{g}" for g in GROUPS] + [f"+@{g}" for g in GROUPS]
     if spec == "all":
-        return ["full", "minimal"] + [f"-{f}" for f in flags] + [f"+{f}" for f in flags]
+        return ["full", "full~aa", "minimal"] + [f"-{f}" for f in flags] + [f"+{f}" for f in flags]
     return [s.strip() for s in spec.split(",") if s.strip()]
 
 

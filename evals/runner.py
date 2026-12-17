@@ -1,6 +1,7 @@
 """Run one (task, seed, config, profile) episode with the simulated model and return metrics."""
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import traceback
@@ -11,6 +12,10 @@ from harness.agent import Agent, SimClock
 from harness.config import HarnessConfig
 from harness.types import Usage
 from evals.simmodel import PROFILES, SimModel
+
+
+# Repeatable runs: no bytecode caches anywhere in an episode (see run_tests in evals/tasks/base.py).
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
 class SimulatedCrash(Exception):
@@ -75,6 +80,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             _merge(stats_sum, {k: v for k, v in res.stats.items() if isinstance(v, (int, float))})
             break
         success = bool(res and task.check(ws, res))
+        task_metrics = task.metrics(ws) if hasattr(task, "metrics") else {}
         return {
             "family": task.family, "seed": seed, "repeat": repeat, "profile": profile,
             "success": success, "finished": bool(res and res.finished),
@@ -84,7 +90,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             "output_tokens": usage.output_tokens, "cost": usage.cost(),
             "cache_ratio": usage.cache_read_tokens / max(1, usage.total_input),
             "sim_time": clock.now(),
-            "stats": stats_sum, "events": dict(sim.events),
+            "stats": stats_sum, "events": dict(sim.events), "task": task_metrics,
         }
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
