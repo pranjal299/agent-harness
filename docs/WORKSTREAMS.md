@@ -73,7 +73,7 @@ On main now:
 - `evals/runner.py`: `run_episode(task_cls, seed, config, profile)`; crash wrapper that resumes from a checkpoint when `checkpointing` is on (a task sets `crash_at`).
 - `evals/suite.py`: `FAMILIES`, `config_by_name` ("full", "minimal", "-flag", "+flag"). Debug with `python -m evals.trace bugfix 0 full strong`.
 
-- `evals/run_live.py` (added by the lead): same tasks against a real model; dry run unless `--yes`; keys only from HARNESS_* variables. Tested end to end against a fake OpenAI-compatible server. Keep it working when you change the Task interface.
+- `evals/run_live.py` (added by the lead): same tasks against a real model; dry run unless `--yes`, and a paid run needs `--max-cost USD` (it stops before an episode that could pass the cap; seed-major order so a stopped run stays balanced); keys only from HARNESS_* variables. Tested end to end against a fake OpenAI-compatible server. Keep it working when you change the Task interface.
 
 Planned families, each aimed at specific flags:
 - needle: 10 long logs with one fact each, answer in answer.txt (clearing, spill, notes, compaction); crash variant for checkpointing.

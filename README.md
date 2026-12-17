@@ -31,7 +31,7 @@ print(res.finished, res.summary, res.cost)
 ```bash
 python -m unittest discover -s tests -t .          # mechanics, adapters (fake HTTP), efficiency guard
 python -m evals.trace bugfix 0 full strong         # watch one simulated episode
-python -m evals.run_live --model claude-sonnet-5-5 --configs full,minimal --seeds 3 --yes   # needs a key
+python -m evals.run_live --model claude-sonnet-5-5 --configs full,minimal --seeds 3 --max-cost 20 --yes   # needs a key; stops before passing $20
 ```
 
 No model API key was available while building this, so the ablations use a simulated agent

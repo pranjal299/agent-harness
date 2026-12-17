@@ -59,6 +59,24 @@ def run_one(model, task_cls, seed: int, cfg) -> dict:
         shutil.rmtree(ws, ignore_errors=True)
 
 
+def run_capped(jobs, run, cap: float) -> tuple[int, float, bool]:
+    """Run jobs in order, stopping before one that could take spending past cap.
+
+    The estimate for the next episode is the most expensive episode so far, so a run never
+    starts an episode it expects to break the cap. Returns (episodes run, total cost, stopped early).
+    """
+    spent, worst, done = 0.0, 0.0, 0
+    for job in jobs:
+        if done and spent + worst > cap:
+            return done, spent, True
+        r = run(job)
+        c = float(r.get("cost") or 0.0)
+        spent += c
+        worst = max(worst, c)
+        done += 1
+    return done, spent, False
+
+
 def main(argv=None) -> None:
     from evals.suite import FAMILIES, config_by_name
 
@@ -70,6 +88,7 @@ def main(argv=None) -> None:
     ap.add_argument("--families", default=",".join(FAMILIES))
     ap.add_argument("--configs", default="full,minimal")
     ap.add_argument("--seeds", type=int, default=3)
+    ap.add_argument("--max-cost", type=float, help="spend cap in USD; required with --yes")
     ap.add_argument("--yes", action="store_true", help="start the paid run")
     a = ap.parse_args(argv)
     fams = [f for f in a.families.split(",") if f]
@@ -77,20 +96,28 @@ def main(argv=None) -> None:
     n = len(fams) * len(cfgs) * a.seeds
     print(f"{n} episodes: families={fams} configs={cfgs} seeds={a.seeds} model={a.model}")
     if not a.yes:
-        print("Dry run. Add --yes to start (this calls the model API and costs money).")
+        print("Dry run. Add --yes and --max-cost USD to start (this calls the model API and costs money).")
         return
+    if a.max_cost is None or a.max_cost <= 0:
+        sys.exit("--max-cost USD is required for a paid run.")
     model = build_model(a.provider, a.model, a.api_key, a.base_url)
     out = Path(__file__).parent / "runs" / f"live-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
     out.parent.mkdir(parents=True, exist_ok=True)
+    # Seed-major order: if the cap stops the run early, every family and config has the same seeds.
+    jobs = [(fam, cname, seed) for seed in range(a.seeds) for fam in fams for cname in cfgs]
     with out.open("w") as f:
-        for fam in fams:
-            for cname in cfgs:
-                for seed in range(a.seeds):
-                    r = run_one(model, FAMILIES[fam], seed, config_by_name(cname))
-                    r.update(config=cname, model=a.model)
-                    f.write(json.dumps(r) + "\n")
-                    f.flush()
-                    print(f"{fam:10s} {cname:24s} seed={seed} success={r['success']} steps={r['steps']} cost=${r['cost']:.3f}")
+        def one(job):
+            fam, cname, seed = job
+            r = run_one(model, FAMILIES[fam], seed, config_by_name(cname))
+            r.update(config=cname, model=a.model)
+            f.write(json.dumps(r) + "\n")
+            f.flush()
+            print(f"{fam:10s} {cname:24s} seed={seed} success={r['success']} steps={r['steps']} cost=${r['cost']:.3f}")
+            return r
+        done, spent, stopped = run_capped(jobs, one, a.max_cost)
+    print(f"Spent ${spent:.2f} of ${a.max_cost:.2f} on {done} of {len(jobs)} episodes.")
+    if stopped:
+        print("Stopped early: the next episode could have passed the spend cap.")
     print(f"Wrote {out}")
 
 
