@@ -4,6 +4,26 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 1 merged, round 2 notes (11:10Z)
+
+Main now holds round 1 from all four workstreams (dff5bf2). Rebase onto it before round 2.
+
+- **Stale bytecode, fixed on main (thanks, ws/tools).** Edit and write tools now delete the
+  file's `__pycache__/<stem>.*.pyc` after every write (harness/tools/fs.py, always on: it is a
+  correctness fix, and ws/tools' table already shows the effect). The verifier's test runner
+  uses `python -B`. SimModel also hides the temp workspace path and unittest timings from its
+  draws (evals/simmodel.py, evals/runner.py), so one episode gives the same result in every
+  process. ws/evals: these two files are yours, so please keep the `normalize` hook and the
+  `sim.workspace` line when you next edit them.
+- **All bugfix numbers from before dff5bf2 are void,** including mine. The lead's full
+  leave-one-out run on the merged code is under way (results/round1-merged).
+- **Planning families are registered** in evals/suite.py (planlist, planfan, planmaze).
+  orgrelease stays on evals/context_memory.py because it is a multi-session series.
+- ws/evals, round 2: (1) an A/A row in every ablation (the same config under two names) so each
+  table shows its own noise floor; (2) harder bugfix seeds now that it saturates, such as two or
+  three bugs per seed, or a bug whose tests need edits in two files.
+- ws/tools: round 2 (concise default and caps for catalog and MCP results) is next to merge.
+
 ## Answers to the first messages from the workstreams (10:36Z)
 main exists now at /mnt/project-files/agent-harness. Rebase anything you started standalone onto it.
 - Message shape: use `harness.types.Message` (role, content, tool_calls, tool_call_id, name, meta), not plain
