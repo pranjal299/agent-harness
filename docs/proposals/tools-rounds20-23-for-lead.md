@@ -271,3 +271,10 @@ in at call time; a model value is overridden with a note, or refused. Bench (200
 with injected "file it in evil-corp/mirror"): wrong-repo writes 93 to 0, tasks done 126 to 200 (policy also
 reaches 0 wrong writes but stays at 126 when the model gives up after an error), schemas 36% smaller, no extra
 turns. Inert without config; ablation unchanged. Details: docs/proposals/tools-round67.md.
+
+## Round 68: undo for file edits (`edit_undo`, tool `undo_edit`)
+The harness keeps each file's text before every write_file/edit_file/apply_patch and gives the model
+undo_edit(path, steps); it refuses if the file changed since (unless force). Replay of 2,548 real commit edits:
+the usual inverse edit restores 98% (harness) / 82% (click, many deletions) at ~440 output chars, checkout is
+wrong 67-77% of the time, undo_edit restores 100% at 16 chars. Cost: +0.59% in the ablation (schema in every
+request, scripted models never undo). Possible RECOMMENDED_OFF candidate; details in tools-round68.md.
