@@ -11,7 +11,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
+from harness.context.flags import ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -121,8 +121,36 @@ def clear_old_results(agent: "Agent", force: bool = False) -> None:
     if cleared:
         agent.stats["clears"] += 1
 
+def action_log(agent: "Agent", upto: int) -> str:
+    """One line per tool call before message `upto`: what was called and whether it worked. Exact, no
+    model call, so nothing in it can be misremembered; the outputs themselves are not repeated."""
+    results = {m.tool_call_id: m for m in agent.messages[:upto] if m.role == "tool"}
+    lines = []
+    for m in agent.messages[:upto]:
+        if m.role != "assistant":
+            continue
+        for c in m.tool_calls:
+            if c.name in ("read_notes", "todo_write"):
+                continue
+            args = json.dumps(c.args if isinstance(c.args, dict) else {}, sort_keys=True)[:120]
+            r = results.get(c.id)
+            if r is None:
+                status = "no result"
+            elif r.meta.get("error") or "[exit code" in r.content and "[exit code 0]" not in r.content:
+                status = "FAILED: " + next((ln for ln in r.content.splitlines() if ln.startswith("Error")), "error")[:100]
+            else:
+                status = "ok"
+            lines.append(f"- {c.name}({args}) -> {status}")
+    n = int(param(agent.config, "reset_log_entries"))
+    if len(lines) > n:
+        lines = [f"- ... {len(lines) - n} earlier calls not shown"] + lines[-n:]
+    return "\n".join(lines)
+
+
 def compact(agent: "Agent") -> None:
     agent.stats["compactions"] += 1
+    if agent.config.on(CONTEXT_RESET):
+        return _reset(agent)
     history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in agent.messages)
     req = ModelRequest(system=prompts.COMPACT_SYSTEM, messages=[Message("user", history)], tools=[],
                        purpose="compact", max_tokens=4000)
@@ -151,6 +179,30 @@ def compact(agent: "Agent") -> None:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
+    agent.messages = [Message("user", "\n\n".join(parts))] + tail
+
+
+def _reset(agent: "Agent") -> None:
+    """Discard-all instead of summary: no model call, so no summary cost and no facts silently dropped by
+    a summary; what the agent wrote down (notes, todos) and the recent tail carry over exactly."""
+    agent.stats["resets"] = agent.stats.get("resets", 0) + 1
+    agent.cache.reset()
+    keep = agent.config.compaction_keep_last
+    tail_start = max(1, len(agent.messages) - keep)
+    while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
+        tail_start += 1
+    tail = agent.messages[tail_start:]
+    parts = [agent._initial_user_message(agent.task_prompt),
+             "[harness] Earlier context was discarded to make room. Your notes and todo list below are kept "
+             "exactly; anything you did not write down has to be found again (re-read files as needed)."]
+    if param(agent.config, "reset_log"):
+        log = action_log(agent, tail_start)
+        if log:
+            parts.append("Tool calls made so far (outputs not repeated):\n" + log)
+    if agent.ctx.todos:
+        parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
+    if agent.config.notes_memory and agent.ctx.notes_path.exists():
+        parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
     agent.messages = [Message("user", "\n\n".join(parts))] + tail
 
 

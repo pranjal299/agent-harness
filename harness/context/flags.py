@@ -29,12 +29,20 @@ BATCHED_CLEARING = register_flag(
     "is broken less often (Anthropic's clear_at_least)",
     area="context", default=False)
 
+CONTEXT_RESET = register_flag(
+    "context_reset",
+    "When compaction triggers, drop the history without asking the model for a summary: keep the task, "
+    "notes, todos, a mechanical log of the actions taken and the recent tail (discard-all, Kimi K2.5)",
+    area="context", default=False)
+
 # Parameters live in HarnessConfig.extra["context.<name>"]; defaults here.
 DEFAULTS = {
     "rehydrate_files": 3,
     "rehydrate_tokens": 6_000,
     "episode_trigger_tokens": 16_000,
-    "clear_at_least": 4_000,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
+    "clear_at_least": 4_000,
+    "reset_log": True,       # context_reset: include the action log (False = pure discard)
+    "reset_log_entries": 40,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
 }
 
 

@@ -202,3 +202,37 @@ class CacheBreakAttributionTest(unittest.TestCase):
         c.account(self._req([("user", "x " * 50)]))
         c.account(self._req([("user", "x " * 50)], system="S2"))
         self.assertIn("system", c.breaks)
+
+
+class ContextResetTest(unittest.TestCase):
+    def _cfg(self, **extra):
+        cfg = _cfg().without("clear_old_tool_results").with_("context_reset")
+        return dataclasses.replace(cfg, extra={**cfg.extra, **extra})
+
+    def test_no_summary_call_and_log_kept(self):
+        model = ScriptedModel([call("note", text="f0 has MARKER-0")] + _reads(6), compact_text="SUMMARY")
+        a = Agent(model, _workspace(), self._cfg(), clock=SimClock())
+        res = a.run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+        self.assertGreater(res.stats.get("resets", 0), 0)
+        self.assertFalse([r for r in model.requests if r.purpose == "compact"])  # no model summary
+        head = a.messages[0].content
+        self.assertIn("Earlier context was discarded", head)
+        self.assertIn('read_file({"path": "f0.txt"}) -> ok', head)
+        self.assertIn("MARKER-0", head)  # from the notes, kept exactly
+        self.assertNotIn("SUMMARY", head)
+
+    def test_nolog_variant(self):
+        a = Agent(ScriptedModel(_reads(6)), _workspace(), self._cfg(**{"context.reset_log": False}), clock=SimClock())
+        a.run("read all")
+        self.assertNotIn("Tool calls made so far", a.messages[0].content)
+
+    def test_failed_calls_are_marked(self):
+        from harness.context.manager import action_log
+        a = Agent(ScriptedModel([call("read_file", path="nope.txt"), call("finish", summary="x")]),
+                  _workspace(), self._cfg(), clock=SimClock())
+        a.run("x")
+        self.assertIn("FAILED", action_log(a, len(a.messages)))
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("context_reset"))

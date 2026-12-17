@@ -59,6 +59,12 @@ def configs() -> dict[str, HarnessConfig]:
         out[f"+episode_eviction,+batched_clearing@{k // 1000}k"] = replace(
             ev.with_("batched_clearing"), extra={**full.extra, "context.clear_at_least": k})
     out["+batched_clearing"] = full.with_("batched_clearing")
+    # Round 8: discard-all reset instead of a model summary, where compaction fires (late clearing).
+    for base_name, base in (("clear@100k", late), ("clear@100k,-clear_before_compact", late.without("clear_before_compact")),
+                            ("clear@100k,-notes_memory", late.without("notes_memory"))):
+        out[f"{base_name},+context_reset"] = base.with_("context_reset")
+        out[f"{base_name},+context_reset,nolog"] = replace(base.with_("context_reset"),
+                                                         extra={**base.extra, "context.reset_log": False})
     return out
 
 
