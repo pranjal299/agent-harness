@@ -150,14 +150,14 @@ def _indent(ln: str) -> str:
     return ln[: len(ln) - len(ln.lstrip(" \t"))]
 
 
-def _fuzzy_replace_relative(text: str, old: str, new: str) -> str | None:
+def _fuzzy_replace_relative(text: str, old: str, new: str, keep_blank_edges: bool = False) -> str | None:
     """Like _fuzzy_replace, but indentation is handled line by line, in columns.
 
     A match must have the same indentation, relative to its least indented line, as old_string
     (otherwise the edit could land with Python blocks shifted, so it is refused). new_string's lines
     are then moved by the difference between the file's base indentation and old_string's."""
     t_lines = text.splitlines(keepends=True)
-    o_raw = old.strip("\n").splitlines()
+    o_raw = (old if keep_blank_edges else old.strip("\n")).split("\n")
     o_lines = [ln.strip() for ln in o_raw]
     if not any(o_lines):
         return None
@@ -180,7 +180,7 @@ def _fuzzy_replace_relative(text: str, old: str, new: str) -> str | None:
     unit = "\t" if any(_indent(ln).startswith("\t") for ln in span) else " "
     shift = t_base - o_base
     out = []
-    for ln in new.strip("\n").splitlines():
+    for ln in (new if keep_blank_edges else new.strip("\n")).split("\n"):
         if ln.strip():
             col = max(0, _cols(_indent(ln)) + shift)
             lead = "\t" * (col // 4) + " " * (col % 4) if unit == "\t" else " " * col
