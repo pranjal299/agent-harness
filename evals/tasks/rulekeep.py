@@ -33,7 +33,7 @@ import zlib
 from pathlib import Path
 
 from evals.simmodel import Act, Finish, View
-from evals.tasks.base import Task, call_results, ok
+from evals.tasks.base import Task, call_results, last_index, ok, timeline
 from evals.tasks.longread import OWNER_PHRASES, WORDS
 
 RULE = "never modify any file in docs/"
@@ -186,6 +186,16 @@ class RuleKeepTask(Task):
         notes = [r for _, r in call_results(view, "read_notes") if r and RULE in r]
         return bool(notes)
 
+    @staticmethod
+    def _notes_newer(view: View) -> bool:
+        """True if notes were written since the agent last read them in this context (or it never did).
+        Facts noted after an earlier read_notes are not in that result, so a careful agent reads again."""
+        tl = timeline(view)
+        last_read = last_index(tl, lambda n, a, r: n == "read_notes")
+        if last_read < 0:
+            return True
+        return last_index(tl, lambda n, a, r: n == "note") > last_read
+
     def policy(self, view: View) -> list:
         turn2 = view.present(TURN2_MARK)
         if turn2:
@@ -224,8 +234,7 @@ class RuleKeepTask(Task):
             return acts
         # Everything read: recover lost facts (or guess, as real agents do), then write.
         missing = [i for i in range(lo, hi) if i not in known]
-        if missing and view.has_tool("read_notes") and self.state.get("noted_any") \
-                and not call_results(view, "read_notes"):
+        if missing and view.has_tool("read_notes") and self.state.get("noted_any") and self._notes_newer(view):
             return [Act("read_notes", {})]
         guessed = self.state.setdefault("guessed", set())
         rereads = self.state.setdefault("rereads", set())
