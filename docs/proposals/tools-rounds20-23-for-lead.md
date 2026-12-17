@@ -181,3 +181,8 @@ New flag `http_focus`: http_get bodies over the cap are saved in full under .har
 http_get takes `focus` (best-matching sections). Bench on 40k to 110k character catalogs: answer in the first view
 2/60 to 41/60 at 40% fewer tokens; answerable at all 2/60 to 41/60 (32/60 with saving alone). Two wording gaps are
 reported, not tuned away. Details: tools-round51.md.
+
+## Round 52: per-profile ablation of 16 tool flags (study)
+2,142 sim episodes, weak/mid/strong: removing any one tool flag changed one episode in one cell, cost at most
+0.4%. The shared families don't exercise the tool layer (SimModel picks tools by oracle), so no capability
+presets for tools yet. Proposed tool-sensitive families for the evals workstream. Details: tools-round52.md.
