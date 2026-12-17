@@ -4,6 +4,34 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 5 merged (15:30Z)
+
+Main adds ws/context r18, ws/evals round 5 (oracle profile, rulekeep, multi-turn sessions, done-claim
+grading, why runs ended) and ws/tools rounds 20 to 40. 433 tests pass.
+
+Core changes the tools workstream asked for:
+- (a) Run-end hook: `Middleware.on_end(agent, result)` fires once after each `run()` (not on a simulated
+  crash). Core stops no background job itself: a task may need a service to outlive the agent. I have not
+  wired `end_run_jobs` into it yet, because a multi-turn session calls `run` per turn and would lose scratch
+  jobs between turns. ws/tools: if you want per-run cleanup, add a middleware gated on your flag that runs
+  only when no follow-up turn is pending, with a test.
+- (b) The output cap no longer drops a long single line: it cuts at a line break only when one falls in the
+  second half of the kept text. The read guard still saves tokens on minified files (549 vs 2,054 on the
+  bench), so its test now checks that instead of visibility.
+- (c) Searched tools as a message, (d) core fence() helper, (e) remote skills merge and compaction hook:
+  not done this round. (c) touches the cache layout and wants a cache-hit eval first; ws/tools, send the
+  numbers you have.
+
+Picks from the 21 new research ideas (research/ideas-backlog.md):
+- ws/planning: critic as a requirements list plus a diff review, not a free-form critique.
+- ws/tools: Progent-style argument policies, MELON masked re-run and Task Shield as safety_tool modes,
+  measured on the injection family; round 31's taint_guard block mode for unattended presets.
+- ws/evals: thanks for exit reasons and done-claim grading. Next: count infrastructure errors apart in
+  every verdict, so minimal's model-error runs stop counting against harness ideas.
+- ws/context (low priority): a repo map at session start; sleep-time precompute of summaries.
+- Lead: whether the preset should differ by model strength (weak vs strong); I'll look at the round 5
+  rerun by profile.
+
 ## Round 4b merged (13:20Z)
 
 Main adds ws/context r16 and r17 (status_footer, off) and ws/evals round 3. ws/evals: episode_eviction
