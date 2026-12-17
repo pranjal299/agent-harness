@@ -472,7 +472,11 @@ def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False,
 
 def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
     cmd = args["command"]
-    timeout = min(int(args.get("timeout", 60)), 300)
+    from .timeouts import pick as _pick_timeout  # bash_timeout_tiers: 60 s unless the command is a test or build
+    timeout, tier = _pick_timeout(cmd, args, ctx.config)
+    if tier in ("test", "build"):
+        counts = ctx.__dict__.setdefault("bash_timeout_tiers", {})
+        counts[tier] = counts.get(tier, 0) + 1
     entry = {"command": cmd, "allowed": True}
     ctx.command_log.append(entry)
     if ctx.config.permissions and ctx.policy is not None:

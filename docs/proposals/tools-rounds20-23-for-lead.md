@@ -221,3 +221,7 @@ A bash result now says when a pipe hid a failure (`pytest | tail` reports tail's
 ## Round 59: result_tables
 
 Shaped catalog/MCP results now write JSON lists of 3+ records as a header plus rows (keys once, nested objects flattened one level), only when that saves 10%+ and the rows are at least half filled. Lossless (round-trip tested). On ten API-shaped payloads: 36% fewer tokens by chars/4, 31% beyond minifying, 45% by a word-and-symbol proxy. Reading accuracy with a real model is unmeasured; the source study saw mixed effects by model, so consider RECOMMENDED_OFF until a real-model check. Inert in the scripted ablation. Details: tools-round59.md.
+
+## Round 60: bash_timeout_tiers
+
+When the model omits a bash timeout, test runs default to 180 s and installs or builds to 300 s; everything else, including watch, serve and dev modes, keeps 60 s. An explicit timeout always wins. Commands sorted right 62/62 on a held-out corpus. In scaled episodes through the real bash tool, tiers cut thrown-away runs 7 to 3 (kill mode) and bash calls 41 to 32 (background mode) with the same time on commands that finish; the cost is a hung test run now holding the call up to 180 s. Inert in the scripted ablation (no command passes 60 s). Shell-only change, no core edits; needs `bash_timeout_tiers` left on in the preset. Details: tools-round60.md.
