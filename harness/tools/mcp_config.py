@@ -52,6 +52,10 @@ PROGRESS = register_flag("mcp_progress_timeout", "Ask MCP servers for progress o
                          "that report progress are not cut off", area="tools")
 CANCEL = register_flag("mcp_cancel_on_timeout", "When an MCP call times out, send notifications/cancelled so the "
                        "server stops it instead of finishing work the agent was told had failed", area="tools")
+TASKS = register_flag("mcp_tasks", "Offer the MCP Tasks extension (SEP-2663) on tool calls: a server may answer a long "
+                      "call with a task handle, which the client polls at the server's pace (tasks/get) instead of "
+                      "holding one request open; task ids are kept in .harness/mcp-tasks.json so a restarted run "
+                      "resumes the same task instead of running the work twice", area="tools")
 TRUST = register_flag("mcp_annotations_need_trust", "Ignore MCP tool annotations (readOnlyHint and the like) unless "
                       "the server is marked \"trusted\": true in the config, as the MCP spec requires; untrusted "
                       "read-only tools then run one at a time and are never re-run", area="tools")
@@ -179,6 +183,7 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                                    cwd=spec.get("cwd"), request_timeout_s=request_timeout_s)
             client.progress_resets_timeout = cfg.on(PROGRESS)
             client.cancel_on_timeout = cfg.on(CANCEL)
+            client.tasks_enabled = cfg.on(TASKS)
             client.max_call_s = float(cfg.extra.get("mcp.max_call_s", spec.get("maxCallSeconds", 300)))
             client.start()
             tools = client.as_tools()

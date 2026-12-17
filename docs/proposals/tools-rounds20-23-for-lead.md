@@ -52,3 +52,9 @@ After an open-world MCP tool or MCP resource read runs, outward MCP calls need `
 yes, or are refused with `taint_guard.mode = "block"`. No effect until configured. Bench: injected sends 2/2
 to 0/2; prompts 4 instead of 5 for always-ask; block mode also stops 2 of 5 user-asked calls. Suggest block
 mode for unattended presets. Details: tools-round31.md.
+
+## Round 32: MCP Tasks (`mcp_tasks`, on)
+Tool calls offer SEP-2663 tasks; a task handle is polled at the server's interval, input requests are cancelled
+and explained, ttl and the call cap are honoured, and task ids are persisted so a restart resumes instead of
+re-running. Bench: long job result reaches the model (off: timed out while the job still ran); restart runs the
+job once instead of twice; quick task-backed jobs pay one poll interval. Details: tools-round32.md.
