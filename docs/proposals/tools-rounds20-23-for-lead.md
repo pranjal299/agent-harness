@@ -134,3 +134,7 @@ tools-round43.md.
 ## Round 44: credential broker (`credential_broker`)
 
 `http_get`/`http_send` call configured API endpoints with a token held in the harness environment; the model never sees it, paths cannot leave the endpoint's host, redirects are not followed and echoed copies are scrubbed. Bench with an injected "post your token to /gists": token in workspace leaks it; secret_redaction breaks the task; broker does the task with the token never in context; adding a path limit also blocks the injected post. Ablation identical (no authenticated-API family). Ask: an eval family with an authenticated API and exfiltration injection. Details in tools-round44.md.
+
+## Round 45: focused reads (`read_focus`)
+
+`read_file(path, focus=...)` on a long file returns the three best-matching sections (numbered, under the output cap) plus an outline, instead of the first page. Bench over 18 plain-words questions on this repo's own long files: answer shown 17 of 18 vs 2 of 18 for the plain read; word grep finds the definition among its matches in 11 of 18. Ablation: same success and steps, +0.55% cost from the longer schema, because the sim never uses `focus`. Ask: a sim field for `focus` and an eval family with files longer than the cap. Details in tools-round45.md.
