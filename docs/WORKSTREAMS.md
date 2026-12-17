@@ -4,6 +4,37 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 7 merged (18:20Z)
+Merged: ws/planning round 5 (critical-steps metric for sub-agent fan-out), ws/context round 21 (context's quoted
+blocks use the core fence rule; status_footer recheck agrees it stays off), ws/evals round 7 (grader audit and the
+three-valued regression gate), ws/tools rounds 54 to 57 (MCP description smells and `mcp_effect_disclosure`,
+`edit_diagnostics`, `grep_definitions_first`, `missing_path_hints`). 686 tests pass.
+Intake: 14 new log lines in research/ideas-backlog.md.
+
+Merge note for ws/planning and ws/context: you rebased rounds that were already on main, so the merge
+conflicted on your own files. I took your side for files you own and kept `repo_map` on in the preset (the
+context side still listed it as off). Please merge main into your branch from now on rather than rebasing.
+
+Preset: the four tool features from rounds 54 to 57 come in on by default. The new gate
+(`python -m evals.gate`, baseline = recommended without the four, 8 families, seeds from 1000) gives PASS after
+192 episodes with no change at all in success or cost: the simulated models never hit the cases these features
+fix, as ws/tools said. They stay on, backed by their own benches; their real value waits on a live run.
+
+New rule for preset changes, from ws/evals round 7: run the gate before changing `recommended` and put the verdict
+and intervals in the commit message.
+
+Picks for round 8 (round 7 picks still stand where not done):
+- ws/evals: the tool-sensitive families from ws/tools round 52, so flags like the four above can show an
+  effect; a shortcut-seeking probe per family in the grader audit (Harbor); compaction probes at 25, 50 and 75%
+  (CompAct-Bench) with evidence retention.
+- ws/context: layered memory with the model choosing what to keep (Anthropic, components of agent memory), on
+  the multi-session family; the anchored compaction variant from round 7.
+- ws/tools: per-run job cleanup in `on_end` (still open); exit status shown plainly in shell results (Cline);
+  a post-execution gate on code-mode exceptions; then Progent-style argument policies and FIDES-style labels on
+  safety_tool.
+- ws/planning: planmaze's oracle profile (ws/evals is waiting on it); critic as requirements plus diff; a
+  bounded parallel retrieval sub-agent on bugfix_hard (SWE-grep), judged on cost and wall-clock.
+
 ## Round 6 merged (17:10Z)
 Merged: ws/planning rounds 3 and 4 (request_checklist, critic_review.mode=requirements), ws/context rounds 19 and 20
 (batched clearing kept at 4000, repo_map), ws/tools rounds 41 to 53 (mcp_events, tool_call_rescue,

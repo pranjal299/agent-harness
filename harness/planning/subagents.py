@@ -22,7 +22,25 @@ def child_config(parent: "Agent"):
     return cfg
 
 
+def record_steps(parent: "Agent", child_steps: list[int]) -> None:
+    """Critical-steps accounting (Kimi K2.5's metric for fan-out): a stage of children that run
+    together costs the caller's latency its longest child, not the sum. `critical_sub_steps` adds
+    max(steps) per stage; critical steps = orchestrator steps + critical_sub_steps."""
+    if not child_steps:
+        return
+    parent.stats["subagent_steps"] = parent.stats.get("subagent_steps", 0) + sum(child_steps)
+    parent.stats["critical_sub_steps"] = parent.stats.get("critical_sub_steps", 0) + max(child_steps)
+    parent.stats["subagent_stages"] = parent.stats.get("subagent_stages", 0) + 1
+
+
 def spawn(parent: "Agent", task: str, clock=None) -> str:
+    """One child as its own stage (the sequential spawn_subagent tool)."""
+    summary, steps = run_child(parent, task, clock)
+    record_steps(parent, [steps])
+    return summary
+
+
+def run_child(parent: "Agent", task: str, clock=None) -> tuple[str, int]:
     """Run one child agent to completion and return its (bounded) summary.
 
     `clock` lets the fan-out tool give each child its own simulated clock so parallel children
@@ -41,4 +59,4 @@ def spawn(parent: "Agent", task: str, clock=None) -> str:
     parent.ctx.read_state.update(child.ctx.read_state)
     summary = res.summary if res.finished else f"[sub-agent did not finish: {res.error}] {res.summary}"
     max_chars = parent.config.subagent_summary_tokens * 4
-    return summary[:max_chars] + (" [summary truncated]" if len(summary) > max_chars else "")
+    return summary[:max_chars] + (" [summary truncated]" if len(summary) > max_chars else ""), res.steps

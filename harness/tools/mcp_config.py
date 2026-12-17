@@ -46,7 +46,8 @@ REFRESH = register_flag("mcp_list_changed", "When an MCP server says its tool li
 OUTPUT = register_flag("mcp_output_schema", "Check MCP results against the tool's declared outputSchema and tell "
                        "the model when they do not match (mcp_output_schema.strict makes it an error)", area="tools")
 LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
-                     "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
+                     "tool search or the model to pick them well, and write every MCP tool's smells to .harness/mcp-lint.json "
+                     "(reports only; nothing is changed)", area="tools")
 
 PROGRESS = register_flag("mcp_progress_timeout", "Ask MCP servers for progress on tool calls and restart the call's "
                          "timeout whenever progress arrives (capped by mcp.max_call_s, default 300s), so long jobs "
@@ -166,7 +167,14 @@ def prepare_tool(t: Tool, trusted: bool, cfg: HarnessConfig, taken: set[str], wa
         t.schema.name, t.schema.description = new, desc
     elif not _NAME_OK.match(t.name):
         warnings.append(f"{t.name}: name will be refused by most model APIs")
+    _disclose(t, cfg)
     return t
+
+
+def _disclose(t: Tool, cfg: HarnessConfig) -> None:
+    from .mcp_lint import DISCLOSE, disclose  # mcp_lint imports this module
+    if cfg.on(DISCLOSE):
+        disclose(t)
 
 
 def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_timeout_s: float = 30.0,
@@ -250,8 +258,10 @@ def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None
                 added.append(old.name)
             desc = clean_description(t.schema.description, int(cfg.extra.get("mcp_sanitize.max_description", 1024))) \
                 if cfg.on(SANITIZE) else t.schema.description
-            if (desc, t.schema.parameters) != (old.schema.description, old.schema.parameters):
+            from .mcp_lint import strip_harness_lines  # the harness's own appended line is not the server's text
+            if (desc, t.schema.parameters) != (strip_harness_lines(old.schema.description), old.schema.parameters):
                 old.schema.description, old.schema.parameters = desc, t.schema.parameters
+                _disclose(old, cfg)
                 changed.append(old.name)
             continue
         t = prepare_tool(t, trusted, cfg, taken, warnings)

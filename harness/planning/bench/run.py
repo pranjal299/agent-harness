@@ -124,7 +124,10 @@ def _job(args):
     d = {k: r[k] for k in ("success", "steps", "cost", "sim_time", "input_tokens", "error")}
     st = r.get("stats") or {}
     d.update({k: st.get(k, 0) for k in ("critic_calls", "critic_rejections", "critic_approvals",
-                                        "critic_mech_rejections", "critic_uncited")})
+                                        "critic_mech_rejections", "critic_uncited", "subagent_steps",
+                                        "critical_sub_steps")})
+    # critical steps (Kimi K2.5): orchestrator turns plus the longest child of each fan-out stage
+    d["critical_steps"] = d["steps"] - d["subagent_steps"] + d["critical_sub_steps"]
     return exp, vname, profile, seed, d
 
 
@@ -162,7 +165,7 @@ def summarize(rows: dict, seeds: list[int]) -> dict:
                 out[(exp, vname, profile)] = {
                     "success": k / n, "ci": wilson(k, n), "wins": wins, "losses": losses,
                     "p": sign_test(wins, losses),
-                    "steps": mean("steps", rs), "cost": mean("cost", rs), "time": mean("sim_time", rs),
+                    "steps": mean("steps", rs), "crit": mean("critical_steps", rs), "cost": mean("cost", rs), "time": mean("sim_time", rs),
                     "d_cost": mean("cost", rs) - mean("cost", base), "d_time": mean("sim_time", rs) - mean("sim_time", base),
                     "bugs": sum(1 for r in rs.values() if (r["error"] or "").startswith("HARNESS BUG")),
                     "per_solved": sum(r["cost"] for r in rs.values()) / k if k else float("inf"),
@@ -183,13 +186,13 @@ def report(summary: dict, seeds: list[int], secs: float) -> str:
         "Success is the share of seeds where the task check passed, with a 95% Wilson interval. "
         "W/L counts seeds the variant won or lost against the reference config of that experiment; "
         "p is an exact sign test on those. Cost is simulated dollars per episode; time is simulated "
-        "wall-clock seconds; $/solved is total cost over solved episodes. Reviewer: episodes where the reviewer "
+        "wall-clock seconds; $/solved is total cost over solved episodes. Crit. steps counts the orchestrator's model turns plus, for each group of sub-agents run together, only the longest child (Kimi K2.5's critical-steps metric): it tracks latency in model turns, where steps tracks total work. Reviewer: episodes where the reviewer "
         "approved and the task still failed, and episodes it rejected that ended solved. "
         "These are mechanism checks under stated assumptions, not real-model effect sizes.", ""]
     for exp, (task_cls, ref, variants) in EXPERIMENTS.items():
         lines += [f"## {exp} (task `{task_cls.family}`, reference `{ref}`)", "",
-                  "| variant | profile | success | 95% CI | W/L vs ref | p | steps | cost $ | Δcost | $/solved | time s | Δtime | reviewer |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "| variant | profile | success | 95% CI | W/L vs ref | p | steps | crit. steps | cost $ | Δcost | $/solved | time s | Δtime | reviewer |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for vname, _ in variants:
             for profile in PROFILES:
                 s = summary[(exp, vname, profile)]
@@ -197,7 +200,7 @@ def report(summary: dict, seeds: list[int], secs: float) -> str:
                 rev = (f"false pass {s['false_pass']}/{s['approved']}, repaired {s['repaired']}/{s['rejected']}"
                        if s["approved"] or s["rejected"] else "")
                 lines.append(f"| {vname}{bug} | {profile} | {s['success']:.0%} | {s['ci'][0]:.0%}–{s['ci'][1]:.0%} | "
-                             f"{s['wins']}/{s['losses']} | {s['p']:.3f} | {s['steps']:.1f} | {s['cost']:.3f} | "
+                             f"{s['wins']}/{s['losses']} | {s['p']:.3f} | {s['steps']:.1f} | {s['crit']:.1f} | {s['cost']:.3f} | "
                              f"{s['d_cost']:+.3f} | {s['per_solved']:.3f} | {s['time']:.0f} | {s['d_time']:+.0f} | {rev} |")
         lines.append("")
     return "\n".join(lines)
