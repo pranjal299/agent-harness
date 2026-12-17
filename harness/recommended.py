@@ -78,6 +78,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
+    "anchored_compaction",
     "stop_when_stuck",
     "tool_search_direct",
 )
