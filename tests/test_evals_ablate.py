@@ -13,7 +13,7 @@ class AblateTests(unittest.TestCase):
 
         names = ablate.config_names("loo")
         self.assertEqual(names[:3], ["full", "full~aa", "minimal"])
-        self.assertEqual(len(names), 2 + len(all_flags()))
+        self.assertEqual(len(names), 3 + len(all_flags()))
         self.assertIn("+edit_lint", ablate.config_names("solo"))
         self.assertEqual(ablate.config_names("full,-edit_lint"), ["full", "-edit_lint"])
 
