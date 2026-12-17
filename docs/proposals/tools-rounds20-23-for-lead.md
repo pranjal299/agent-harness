@@ -250,3 +250,11 @@ introduced. Bench: 98–100% of seven kinds of seeded API misuse caught (edit_di
 0 alarms on clean edits, 0 false alarms replaying 269 real commits (914 files), one real historical bug found.
 Ablation and efficiency unchanged. No core-file change; xref is imported before jsonsql. Details:
 docs/proposals/tools-round64.md.
+
+## Round 65: `tool_transient_retry` (commit on ws/tools)
+The harness resends external tool calls that fail temporarily (rate limit, 5xx, unavailable, connection reset)
+when the tool is read-only or trusted-idempotent: 2 retries, 1 s then 2 s or the server's retry-after, 8 s cap,
+on agent.clock. Writes are never resent; their error names the call to repeat. Bench (200 tasks, real stdio MCP
+server): tasks done 55→146 for a model that gives up, 115→167 for one that retries once, with no repeated posts
+from the harness (resending everything adds 30). Ablation and efficiency unchanged. No core change; retry is
+imported after result shaping so its note sits outside the fence. Details: docs/proposals/tools-round65.md.
