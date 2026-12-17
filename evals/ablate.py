@@ -4,7 +4,8 @@
         --configs loo --out results/run1
 
 Config sets ("--configs"):
-  loo    full, minimal, and full-without-each-flag ("-flag")   <- the keep/drop evidence
+  loo    full, minimal, full-without-each-flag ("-flag"), and full-with-each-default-off-flag ("full+flag")
+         <- the keep/drop evidence
   solo   minimal, and minimal-with-each-flag ("+flag")
   all    loo + solo
   groups full and minimal with each idea group (evals/suite.py GROUPS) removed / added alone
@@ -37,9 +38,14 @@ def _import_packages() -> None:
 def config_names(spec: str, families_flags: list[str] | None = None) -> list[str]:
     from harness.config import all_flags
 
+    from harness.config import HarnessConfig
+
     flags = families_flags or all_flags()
+    full = HarnessConfig.full()
+    # "-flag" for a flag that is off in full is just full again, so test default-off flags as "full+flag"
+    ablate = [f"-{f}" if full.on(f) else f"full+{f}" for f in flags]
     if spec == "loo":
-        return ["full", "full~aa", "minimal"] + [f"-{f}" for f in flags]
+        return ["full", "full~aa", "minimal"] + ablate
     if spec == "solo":
         return ["minimal"] + [f"+{f}" for f in flags]
     if spec == "groups":
@@ -47,7 +53,7 @@ def config_names(spec: str, families_flags: list[str] | None = None) -> list[str
 
         return ["full", "minimal"] + [f"-@{g}" for g in GROUPS] + [f"+@{g}" for g in GROUPS]
     if spec == "all":
-        return ["full", "full~aa", "minimal"] + [f"-{f}" for f in flags] + [f"+{f}" for f in flags]
+        return ["full", "full~aa", "minimal"] + ablate + [f"+{f}" for f in flags]
     return [s.strip() for s in spec.split(",") if s.strip()]
 
 

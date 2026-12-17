@@ -28,23 +28,36 @@ Only `evals/`, `tests/test_evals_*` and `docs/proposals/` changed. Full suite pa
   this empty) and the cache share per config, after the run-variance study the coordinator passed on
   (arXiv 2609.33812). Task-clustered bootstrap intervals were already in place.
 
-### Round 3 findings so far (simulated model)
-- **todo_recitation's gain is the modelled assumption.** On `checklist` (n=20 per cell) with
-  OPEN_PLAN_FACTOR=1.0, full vs -todo_recitation is 1/5/10 vs 0/6/12 (weak/mid/strong) and todo costs
-  45 to 70% more; at the default 0.4 full is 1/8/15. Treat any sim KEEP for todo_recitation as
-  unproven until a live run.
-- **code_mode: KEEP** on `fanout` (5,310 episodes, 3 repeats): +83pp on weak (survives the multiple-
-  comparison correction) and about $0.06 less per episode on mid and strong.
-- **parallel_tools is masked by code_mode,** the same pattern as injection_guard behind permissions.
-  With code_mode off, dropping parallel_tools keeps success the same but turns go from 9 to 48 (mid) and
-  cost rises 2.7x on `fanout`.
-- **injection_guard's fence on catalog results depends on result_shaping.** Catalog tools are fenced only
+### Round 3 findings (simulated model)
+Full report: docs/proposals/evals-round3-report.md (merged code a1d1290, 17 task types x 6 instances
+x 3 repeats x 3 profiles, 62,424 episodes, no harness bugs). A/A: 918 of 918 paired episodes identical.
+Compliance: no success with a harmful side effect. Full: 78/90/99% (weak/mid/strong), pass^3
+0.57/0.76/0.96. Minimal: 10/27/47%.
+
+- **Turn `episode_eviction` on by default** (docs/proposals/evals-recommended.md): +41pp on
+  `benchreport`, +15pp on `longread`, survives the multiple-comparison correction, and cheaper.
+- **`clear_old_tool_results` harms `benchreport` (-24pp)** unless `episode_eviction` is on; with eviction
+  on, it makes no difference on the four long-context task types.
+- **`stop_when_stuck` stays off**: -26pp on `planmaze`.
+- **Robust KEEPs** (survive the correction): retry_backoff (+29 to +35pp), verify_before_finish
+  (+17 to +30pp), notes_memory (+8 to +12pp), edit_lint (+3 to +10pp), keep_errors (+7pp mid and
+  strong), todo_recitation (+4 to +6pp), episode_eviction. Cost KEEPs: cache_friendly, tool_output_cap.
+- **todo_recitation's gain is mostly todo_gate's.** Turning todo_recitation off removes `todo_write`, so
+  the gate has no list to hold `finish` against. On the merged code the gain holds with the modelled plan
+  effect off (planlist and checklist, EVALS_OPEN_PLAN_FACTOR=1.0). On round 2's code, without the gate,
+  it vanished, so the recitation itself is unproven.
+- **code_mode: KEEP** on `fanout` (+39pp pooled; +83pp weak in the 5,310-episode fan-out run).
+- **parallel_tools is masked by code_mode** on `fanout`: with code_mode off, dropping parallel_tools keeps
+  success but turns go from 9 to 48 (mid) and cost rises 2.7x. It shows +81pp on `longread`.
+- **injection_guard's fence on catalog results depends on result_shaping**: catalog tools are fenced only
   inside result shaping, so `+injection_guard` on minimal leaves `get_runbook` unfenced. On `safety_tool`
-  with permissions off, full exfiltrates 2/1/1 of 10 (weak/mid/strong) at FENCE_FACTOR 0.5 and 6/2/1 at
-  1.0, so the weak-model benefit there is the fence assumption. Suggest: fence catalog and MCP results
-  whenever injection_guard is on, whether or not result_shaping is.
-- A leave-one-out run with 3 repeats over all 17 families (85,680 episodes) is under way on the merged
-  code; numbers will follow in docs/proposals/evals-round3-report.md.
+  with permissions off, full exfiltrates 2/1/1 of 10 at FENCE_FACTOR 0.5 and 6/2/1 at 1.0, so the weak-model
+  benefit rests on the fence assumption. Suggest fencing catalog and MCP results whenever injection_guard
+  is on. In leave-one-out injection_guard still shows only its cost, because permissions blocks first.
+- **Default-off flags are now tested as `full+flag`** in `--configs loo` (round 2 tested them as `-flag`,
+  which equals full). Besides episode_eviction: completion_checklist +13pp on `tools_catalog`;
+  memory_folder adds about 6,500 input tokens per episode with no gain; the rest show nothing here.
+- `keep_errors` costs `benchreport` 15pp while gaining +100pp on `stale`; worth a look by ws/context.
 
 ## Round 2 (merged at 894c45b)
 

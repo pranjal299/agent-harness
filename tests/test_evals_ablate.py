@@ -14,6 +14,11 @@ class AblateTests(unittest.TestCase):
         names = ablate.config_names("loo")
         self.assertEqual(names[:3], ["full", "full~aa", "minimal"])
         self.assertEqual(len(names), 3 + len(all_flags()))
+        from harness.config import HarnessConfig
+        off = [f for f in all_flags() if not HarnessConfig.full().on(f)]
+        for f in off:
+            self.assertIn(f"full+{f}", names)
+            self.assertNotIn(f"-{f}", names)
         self.assertIn("+edit_lint", ablate.config_names("solo"))
         self.assertEqual(ablate.config_names("full,-edit_lint"), ["full", "-edit_lint"])
 
