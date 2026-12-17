@@ -302,3 +302,12 @@ closing tags. Bench (5 error paths x 5 payloads through the real client): instru
 25/25 to 0/25; error classes and retry behavior unchanged 12/12; about 84 characters per MCP error. Ablation
 unchanged (no MCP in the eval families). No core change needed: the http broker returns error bodies as
 fenced results. Details: docs/proposals/tools-round71.md.
+
+## Round 72: next steps on MCP sign-in and access errors (`mcp_error_next_step`)
+When an MCP tool fails because its sign-in expired or access is missing, the note names the same server's
+sign-in or access tool ("Call shop__login first, then call shop__orders again"), or says there is none and to
+report it; when the server's error asks for a command, page or setting, it says not to run or open it. Per
+arXiv 2609.35381 these are the errors where wording moves recovery (credentials with a command 45% vs 84%
+naming the login tool; missing permission 0% vs 53%). Bench: 74 tuning messages all right; 23 held-out 18/23
+right with 0 false notes; tool names 18/18 picked, 0/22 look-alikes. Ablation unchanged (no MCP in the eval
+families). Details: docs/proposals/tools-round72.md.
