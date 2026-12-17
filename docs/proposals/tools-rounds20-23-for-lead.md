@@ -18,3 +18,7 @@ always-run `on_end` middleware hook. Today they are stopped only at interpreter 
 Two findings that touch the core layout (round 21): tools render before the system prompt, so
 any added or loaded tool re-bills the system prompt and every message. Loading searched tools as
 a message instead of into the tool block would avoid that; it needs a core change.
+
+Round 24 (`read_file_guard`, on): read_file reports binary files by type and cuts lines over 2000
+characters. Second core change proposed there: `Agent._postprocess` drops a whole long line when it
+cuts the capped head back to the last newline, so a minified file read showed only its header.
