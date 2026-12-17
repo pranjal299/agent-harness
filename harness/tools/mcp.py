@@ -91,9 +91,16 @@ class MCPClient:
         self.roots: list[dict] = []  # the answer to roots/list when "roots" is declared
         self.on_elicit = None  # callable(params) -> result; None declines every elicitation/create
         self.counters.update({"roots_listed": 0, "elicitations": 0})
+        # round 62: restart a stdio server that crashed (set by the loader from mcp_restart_crashed)
+        self.restart_on_crash = False
+        self.max_restarts = 3  # per run, so a server that crashes at once is not restarted forever
+        self.restarts = 0
+        self._closed = False
+        self.counters.update({"restarts": 0, "crash_retries": 0, "crash_unsure": 0})
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
+        self._closed = False
         self._proc = subprocess.Popen(self.command, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.PIPE, env=self._env, cwd=self._cwd,
                                       text=True, bufsize=1)
@@ -114,6 +121,7 @@ class MCPClient:
         return self
 
     def close(self) -> None:
+        self._closed = True
         if self._proc and self._proc.poll() is None:
             try:
                 self._proc.stdin.close()
@@ -146,7 +154,8 @@ class MCPClient:
 
     def _read_loop(self) -> None:
         assert self._proc
-        for line in self._proc.stdout:
+        proc = self._proc
+        for line in proc.stdout:
             line = line.strip()
             if not line:
                 continue
@@ -155,6 +164,8 @@ class MCPClient:
             except json.JSONDecodeError:
                 continue
             self._dispatch(msg)
+        if self._proc is not None and self._proc is not proc:
+            return  # this process was replaced by a restart: its pending calls were already answered
         with self._lock:
             for q in self._pending.values():
                 q.put({"error": {"code": -32000, "message": "server closed the connection"}})
@@ -425,8 +436,76 @@ class MCPClient:
     def read_resource(self, uri: str) -> list[dict]:
         return self.cached_request("resources/read", {"uri": uri}, track_progress=True).get("contents", []) or []
 
-    def call_tool(self, name: str, arguments: dict, on_task=None, resume_task: str | None = None
-                  ) -> tuple[str, bool, dict]:
+    # ------------------------------------------------------------ round 62: crashed servers
+    def dead(self) -> bool:
+        """The server process has exited (not closed by us)."""
+        return not self._closed and (self._proc is None or self._proc.poll() is not None)
+
+    def _wait_dead(self, s: float = 1.0) -> bool:
+        end = time.monotonic() + s
+        while time.monotonic() < end:
+            if self.dead():
+                return True
+            time.sleep(0.02)
+        return self.dead()
+
+    def _why(self) -> str:
+        code = self._proc.poll() if self._proc is not None else None
+        tail = " | ".join(x for x in self.stderr_tail[-2:] if x)
+        return (f"exit code {code}" if code is not None else "it exited") + (f"; stderr: {tail[:200]}" if tail else "")
+
+    def _try_restart(self) -> str | None:
+        """Restart a crashed server. None on success, else why its tools are unavailable."""
+        why = self._why()
+        if self.restarts >= self.max_restarts:
+            return (f"MCP server {self.name!r} stopped ({why}) and was already restarted {self.restarts} "
+                    f"time{'s' if self.restarts != 1 else ''} in this run, so it is not restarted again; "
+                    f"its tools are unavailable. Do the task another way or tell the user.")
+        self.restarts += 1
+        self.counters["restarts"] += 1
+        self.close()
+        try:
+            self.start()
+        except Exception as e:  # noqa: BLE001  it may crash again while starting
+            return (f"MCP server {self.name!r} stopped ({why}) and could not be restarted "
+                    f"({type(e).__name__}: {str(e)[:200]}); its tools are unavailable.")
+        self._last_crash = why
+        return None
+
+    def call_tool(self, name: str, arguments: dict, on_task=None, resume_task: str | None = None,
+                  retry_safe: bool = False) -> tuple[str, bool, dict]:
+        """call_tool with restarts (mcp_restart_crashed): a server found dead before the call is restarted
+        and the call sent; a server that dies during the call is restarted, and the call is sent again only
+        when retry_safe (the tool is read-only or idempotent), since it may already have taken effect."""
+        if not self.restart_on_crash:
+            return self._call_tool(name, arguments, on_task, resume_task)
+        note = ""
+        if self.dead():
+            err = self._try_restart()
+            if err:
+                return err, True, {}
+            note = (f"\n[harness] MCP server {self.name!r} had stopped ({self._last_crash}); it was restarted "
+                    f"before this call, so anything it kept in memory is gone.")
+        text, is_error, structured = self._call_tool(name, arguments, on_task, resume_task)
+        if is_error and ("server closed the connection" in text or "is not running" in text) and self._wait_dead():
+            err = self._try_restart()
+            if err:
+                return f"{text}\n{err}", True, {}
+            crash = self._last_crash
+            if retry_safe:
+                self.counters["crash_retries"] += 1
+                text, is_error, structured = self._call_tool(name, arguments, on_task, None)
+                return (text + f"\n[harness] MCP server {self.name!r} crashed during this call ({crash}); it was "
+                        f"restarted and the call sent again, since {name} only reads or is safe to repeat."), \
+                    is_error, structured
+            self.counters["crash_unsure"] += 1
+            return (f"MCP server {self.name!r} crashed during this call ({crash}) and has been restarted. "
+                    f"{name} may or may not have taken effect before the crash: check its result another way "
+                    f"(read the state it changes) before sending it again."), True, {}
+        return text + (note if not is_error else ""), is_error, structured
+
+    def _call_tool(self, name: str, arguments: dict, on_task=None, resume_task: str | None = None
+                   ) -> tuple[str, bool, dict]:
         """Returns (text for the model, is_error, structuredContent or {}).
 
         Protocol-level failures (unknown tool, bad params, timeouts) come back as
@@ -625,12 +704,15 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
                 raise
         store = TaskStore(ctx.state_dir) if (getattr(client, "tasks_enabled", False) and cfg is not None
                                              and cfg.on("mcp_tasks")) else None
+        trust_needed = cfg is not None and cfg.on("mcp_annotations_need_trust")
+        safe = bool(getattr(t, "read_only", False)) or (bool(getattr(t, "idempotent", False)) and (
+            getattr(t, "trusted_server", False) or not trust_needed))
         if store is None:
-            text, is_error, structured = client.call_tool(remote, args)
+            text, is_error, structured = client.call_tool(remote, args, retry_safe=safe)
         else:
             key = store.key(client.name, remote, args)
             text, is_error, structured = client.call_tool(remote, args, on_task=lambda tid: store.put(key, tid),
-                                                          resume_task=store.get(key))
+                                                          resume_task=store.get(key), retry_safe=safe)
             store.drop(key)  # finished, failed or given up: a retry starts a fresh call
         if is_error:
             raise ToolError(f"{t.schema.name} reported an error: {text}",

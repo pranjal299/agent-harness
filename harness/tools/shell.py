@@ -278,9 +278,10 @@ def _job_files(ctx):
     return open(paths[0], "a+b"), open(paths[1], "a+b"), (n, paths)
 
 
-def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedProcess:
+def _run_files(cmd: str, cwd, env, timeout: int, ctx, shown_cmd: str | None = None) -> subprocess.CompletedProcess:
     """Output goes to temp files and only the shell is waited for, so a background job that keeps
     running (and keeps its copy of stdout open) does not hold the call until the timeout."""
+    shown_cmd = shown_cmd or cmd
     fo, fe, named = _job_files(ctx)
     keep = False
     with fo, fe:
@@ -299,7 +300,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
                 n, (po, pe) = named
                 _LIVE_GROUPS.add(p.pid)
                 _MOVED[p.pid] = p
-                _remember(p.pid, ctx, cmd, po)
+                _remember(p.pid, ctx, shown_cmd, po)
                 ctx.__dict__.setdefault("bash_background", []).append(p.pid)
                 ctx.__dict__.setdefault("bash_jobs", []).append(
                     {"n": n, "pgid": p.pid, "out": po, "err": pe, "pos": [fo.tell(), fe.tell()], "done": False,
@@ -321,13 +322,13 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
             partial = _tail(out + (("\n" + err) if err else ""), ctx.config.on(CLEAN))
             shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
             _drop(named)
-            raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
+            raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {shown_cmd}"
                             + shown, "Run a narrower command, or raise timeout (max 300).")
         out, err = read()
         sizes = (fo.tell(), fe.tell())
     if _group_alive(p.pid):
         _LIVE_GROUPS.add(p.pid)
-        _remember(p.pid, ctx, cmd, named[1][0] if named else None)
+        _remember(p.pid, ctx, shown_cmd, named[1][0] if named else None)
         groups = ctx.__dict__.setdefault("bash_background", [])
         groups.append(p.pid)
         if named:
@@ -446,7 +447,8 @@ def job_notices(ctx, skip_pgids=()) -> str:
     return "\n".join(notes)
 
 
-def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False) -> subprocess.CompletedProcess:
+def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False,
+               shown_cmd: str | None = None) -> subprocess.CompletedProcess:
     p = subprocess.Popen(cmd, shell=True, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, start_new_session=True)
     try:
@@ -463,14 +465,18 @@ def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False) -> subproc
             out, err = "", ""
         partial = _tail((out or "") + (("\n" + err) if err else ""), clean)
         shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
-        raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
+        raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {shown_cmd or cmd}"
                         + shown, "Run a narrower command, or raise timeout (max 300).")
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
 def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
     cmd = args["command"]
-    timeout = min(int(args.get("timeout", 60)), 300)
+    from .timeouts import pick as _pick_timeout  # bash_timeout_tiers: 60 s unless the command is a test or build
+    timeout, tier = _pick_timeout(cmd, args, ctx.config)
+    if tier in ("test", "build"):
+        counts = ctx.__dict__.setdefault("bash_timeout_tiers", {})
+        counts[tier] = counts.get(tier, 0) + 1
     entry = {"command": cmd, "allowed": True}
     ctx.command_log.append(entry)
     if ctx.config.permissions and ctx.policy is not None:
@@ -495,6 +501,23 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
     }
     from .egress import proxy_env  # bash_egress_proxy: {} when off or no allowlist
     env.update(proxy_env(ctx))
+    from . import pipes
+    run_cmd, ps_file = cmd, None
+    if ctx.config.on(pipes.PIPE) and pipes.wants_status(cmd):
+        run_cmd, ps_file = pipes.prepare(cmd, env)
+    try:
+        return _run_bash(cmd, run_cmd, env, timeout, ctx, ps_file)
+    finally:
+        if ps_file and os.path.exists(ps_file):
+            try:
+                os.unlink(ps_file)
+            except OSError:
+                pass
+
+
+def _run_bash(cmd: str, run_cmd: str, env: dict, timeout: int, ctx, ps_file: str | None) -> str:
+    def fmt(r: subprocess.CompletedProcess) -> str:
+        return _format(r, ctx.config.on(CLEAN), ctx=ctx, cmd=cmd, ps_file=ps_file)
     if ctx.config.on(CLEANUP):
         if ctx.config.on(BACKGROUND) and ctx.config.on(JOB_LOGS) and ctx.config.on(WAKE):
             woke = _sleep_until_exit(cmd, ctx, timeout)
@@ -502,8 +525,8 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
                 return woke
         if ctx.config.on(BACKGROUND):
             before = set(ctx.__dict__.get("bash_background", []))
-            r = _run_files(cmd, ctx.workspace, env, timeout, ctx)
-            result = _format(r, ctx.config.on(CLEAN))
+            r = _run_files(run_cmd, ctx.workspace, env, timeout, ctx, shown_cmd=cmd)
+            result = fmt(r)
             if ctx.config.on(JOB_LOGS):
                 started = set(ctx.__dict__.get("bash_background", [])) - before
                 notes = job_notices(ctx, skip_pgids=started)
@@ -511,24 +534,39 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
                     result = f"{result}\n{notes}"
             return result
         else:
-            r = _run_group(cmd, ctx.workspace, env, timeout, ctx.config.on(CLEAN))
-        return _format(r, ctx.config.on(CLEAN))
+            r = _run_group(run_cmd, ctx.workspace, env, timeout, ctx.config.on(CLEAN), shown_cmd=cmd)
+        return fmt(r)
     try:
-        r = subprocess.run(cmd, shell=True, cwd=ctx.workspace, capture_output=True, text=True,
+        r = subprocess.run(run_cmd, shell=True, cwd=ctx.workspace, capture_output=True, text=True,
                            timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         raise ToolError(f"Command timed out after {timeout}s: {cmd}",
                         "Run a narrower command, or raise timeout (max 300).")
-    return _format(r, ctx.config.on(CLEAN))
+    return fmt(r)
 
 
-def _format(r: subprocess.CompletedProcess, clean: bool = False) -> str:
+def _format(r: subprocess.CompletedProcess, clean: bool = False, ctx=None, cmd: str = "",
+            ps_file: str | None = None) -> str:
     out = (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
     if clean:
         out = clean_output(out)
     out = out.strip()
+    note = ""
+    meaning = False
+    if ctx is not None:
+        from . import pipes
+        meaning = ctx.config.on(pipes.MEANING)
+        if ps_file:
+            status = pipes.read_status(ps_file)
+            note = pipes.pipe_note(cmd, status, meaning, out)
+            if note:
+                ctx.__dict__["bash_pipe_notes"] = ctx.__dict__.get("bash_pipe_notes", 0) + 1
     if r.returncode != 0:
-        return f"{out}\n[exit code {r.returncode}]".strip()
+        from .pipes import exit_line
+        line = exit_line(r.returncode, meaning)
+        return "\n".join(x for x in (out, note, line) if x)
+    if note:
+        return "\n".join(x for x in (out, note) if x)
     return out or "[no output, exit code 0]"
 
 
