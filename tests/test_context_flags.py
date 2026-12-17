@@ -84,3 +84,29 @@ class LongReadTaskTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EpisodeEvictionTest(unittest.TestCase):
+    def _agent(self, script):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000})
+        return Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+
+    def test_evicts_reads_once_an_action_used_them(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="f0 has MARKER-0"),
+                         call("read_file", path="f1.txt"), call("finish", summary="done")])
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))
+        self.assertIn("MARKER-1", reads[1].content)  # still the open exploration run
+        self.assertIn("Noted", [m for m in a.messages if m.name == "note"][0].content)
+
+    def test_failed_action_does_not_consume(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note"),  # missing text: error
+                         call("read_file", path="f1.txt"), call("finish", summary="done")])
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertIn("MARKER-0", reads[0].content)
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("episode_eviction"))

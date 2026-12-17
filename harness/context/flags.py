@@ -12,10 +12,16 @@ COMPACTION_REHYDRATE = register_flag(
     "After compaction, re-attach the most recently read file windows (fresh from disk)",
     area="context", default=False)  # off: on longread it cut weak success 30% -> 10% (docs/proposals/context-round1.md)
 
+EPISODE_EVICTION = register_flag(
+    "episode_eviction",
+    "Clear exploration results (reads, greps, listings) once a later action has used them; keep action results",
+    area="context", default=False)
+
 # Parameters live in HarnessConfig.extra["context.<name>"]; defaults here.
 DEFAULTS = {
     "rehydrate_files": 3,
     "rehydrate_tokens": 6_000,
+    "episode_trigger_tokens": 8_000,
 }
 
 

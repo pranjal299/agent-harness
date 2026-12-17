@@ -11,7 +11,10 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import CLEAR_BEFORE_COMPACT, COMPACTION_REHYDRATE, param
+from harness.context.flags import CLEAR_BEFORE_COMPACT, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
+
+# Tools whose results are exploration: their content is only an input to a later decision.
+EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
 
 if TYPE_CHECKING:  # pragma: no cover
     from harness.agent import Agent
@@ -20,6 +23,10 @@ if TYPE_CHECKING:  # pragma: no cover
 def manage(agent: "Agent") -> None:
     cfg = agent.config
     n = agent.context_tokens()
+    if cfg.on(EPISODE_EVICTION) and n > int(param(cfg, "episode_trigger_tokens")):
+        # Typed episodes: an exploration result whose findings a later action has used is spent.
+        evict_episodes(agent)
+        n = agent.context_tokens()
     if cfg.compaction and n > cfg.compaction_trigger * cfg.context_window:
         if cfg.clear_old_tool_results and cfg.on(CLEAR_BEFORE_COMPACT):
             # Hybrid: clearing is free and lossless for re-runnable reads, so try it first and
@@ -31,6 +38,34 @@ def manage(agent: "Agent") -> None:
         return
     if cfg.clear_old_tool_results and n > cfg.clear_trigger_tokens:
         clear_old_results(agent)
+
+def evict_episodes(agent: "Agent") -> int:
+    """Clear exploration results that precede the latest action (a call that is not exploration).
+    Results of actions (edits, writes, commands, notes) and the current, still open exploration run
+    stay. Returns how many results were cleared."""
+    msgs = agent.messages
+    failed = {m.tool_call_id for m in msgs if m.role == "tool" and m.meta.get("error")}
+    last_action = -1
+    for i, m in enumerate(msgs):
+        # Only a successful action consumes what was explored before it: a malformed or failed
+        # note/edit did not record anything, so the reads it was based on are still needed.
+        if m.role == "assistant" and any(c.name not in EXPLORE and c.id not in failed for c in m.tool_calls):
+            last_action = i
+    n = 0
+    for i in range(last_action):
+        m = msgs[i]
+        if m.role != "tool" or m.name not in EXPLORE or m.meta.get("cleared") or tokens.count(m.content) < 100:
+            continue
+        args = json.dumps(m.meta.get("args", {}), sort_keys=True)[:160]
+        m.content = (f"[evicted after use: output of {m.name}({args}). Later steps already acted on it; "
+                     "re-run the call if you need it again.]")
+        m.meta["cleared"] = True
+        n += 1
+    if n:
+        agent.stats["evictions"] = agent.stats.get("evictions", 0) + 1
+        agent.stats["evicted_results"] = agent.stats.get("evicted_results", 0) + n
+    return n
+
 
 def clear_old_results(agent: "Agent") -> None:
     tool_idx = [i for i, m in enumerate(agent.messages) if m.role == "tool"]
