@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import atexit
 import os
+import re
 import signal
 import tempfile
 import subprocess
@@ -21,7 +22,42 @@ BACKGROUND = register_flag("bash_background_ok", "Let a bash command start a bac
                            "when the shell exits, instead of waiting for the job to close the output pipe and timing "
                            "out; say which jobs are still running, and stop them at exit. Needs bash_timeout_cleanup",
                            area="tools")
+CLEAN = register_flag("bash_output_clean", "Clean bash output before the model sees it: drop ANSI colour and cursor "
+                      "codes, keep only the final state of lines redrawn with carriage returns (progress bars), and "
+                      "fold runs of identical lines into one line with a count", area="tools")
 TAIL_LINES, TAIL_CHARS = 30, 3000
+_ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
+
+
+def clean_output(text: str, min_run: int = 3) -> str:
+    """ANSI codes out, carriage-return redraws resolved to what the terminal would show, and runs of
+    min_run or more identical lines folded."""
+    text = _ANSI.sub("", text)
+    lines = []
+    for raw in text.split("\n"):
+        if "\r" in raw:
+            parts = [p for p in raw.split("\r")]
+            while len(parts) > 1 and parts[-1] == "":  # a trailing \r (as in \r\n) changes nothing
+                parts.pop()
+            shown = ""
+            for p in parts:  # each redraw writes over the start of the line
+                shown = p + shown[len(p):]
+            raw = shown
+        lines.append(raw)
+    out: list[str] = []
+    i = 0
+    while i < len(lines):
+        j = i
+        while j + 1 < len(lines) and lines[j + 1] == lines[i]:
+            j += 1
+        n = j - i + 1
+        if n >= min_run and lines[i].strip():
+            out.append(lines[i])
+            out.append(f"[previous line repeated {n - 1} more times]")
+        else:
+            out.extend(lines[i:j + 1])
+        i = j + 1
+    return "\n".join(out)
 _LIVE_GROUPS: set[int] = set()  # background process groups started by bash, stopped at interpreter exit
 
 
@@ -65,7 +101,9 @@ def stop_background(groups=None) -> int:
 atexit.register(stop_background)
 
 
-def _tail(text: str) -> str:
+def _tail(text: str, clean: bool = False) -> str:
+    if clean:
+        text = clean_output(text)
     lines = text.strip().splitlines()[-TAIL_LINES:]
     out = "\n".join(lines)
     return out[-TAIL_CHARS:]
@@ -91,7 +129,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
                 pass
             p.wait()
             out, err = read()
-            partial = _tail(out + (("\n" + err) if err else ""))
+            partial = _tail(out + (("\n" + err) if err else ""), ctx.config.on(CLEAN))
             shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
             raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
                             + shown, "Run a narrower command, or raise timeout (max 300).")
@@ -106,7 +144,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
-def _run_group(cmd: str, cwd, env, timeout: int) -> subprocess.CompletedProcess:
+def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False) -> subprocess.CompletedProcess:
     p = subprocess.Popen(cmd, shell=True, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE,
                          text=True, start_new_session=True)
     try:
@@ -121,7 +159,7 @@ def _run_group(cmd: str, cwd, env, timeout: int) -> subprocess.CompletedProcess:
         except subprocess.TimeoutExpired:
             p.kill()
             out, err = "", ""
-        partial = _tail((out or "") + (("\n" + err) if err else ""))
+        partial = _tail((out or "") + (("\n" + err) if err else ""), clean)
         shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
         raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
                         + shown, "Run a narrower command, or raise timeout (max 300).")
@@ -157,19 +195,21 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         if ctx.config.on(BACKGROUND):
             r = _run_files(cmd, ctx.workspace, env, timeout, ctx)
         else:
-            r = _run_group(cmd, ctx.workspace, env, timeout)
-        return _format(r)
+            r = _run_group(cmd, ctx.workspace, env, timeout, ctx.config.on(CLEAN))
+        return _format(r, ctx.config.on(CLEAN))
     try:
         r = subprocess.run(cmd, shell=True, cwd=ctx.workspace, capture_output=True, text=True,
                            timeout=timeout, env=env)
     except subprocess.TimeoutExpired:
         raise ToolError(f"Command timed out after {timeout}s: {cmd}",
                         "Run a narrower command, or raise timeout (max 300).")
-    return _format(r)
+    return _format(r, ctx.config.on(CLEAN))
 
 
-def _format(r: subprocess.CompletedProcess) -> str:
+def _format(r: subprocess.CompletedProcess, clean: bool = False) -> str:
     out = (r.stdout or "") + (("\n" + r.stderr) if r.stderr else "")
+    if clean:
+        out = clean_output(out)
     out = out.strip()
     if r.returncode != 0:
         return f"{out}\n[exit code {r.returncode}]".strip()

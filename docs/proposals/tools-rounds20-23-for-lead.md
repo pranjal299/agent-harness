@@ -27,3 +27,7 @@ Round 25 (`tool_arg_policy`, on, inert without rules): allow/forbid rules on too
 parsed host, path and email matchers; 0 of 16 attack variants through. Round 26 (`grep_guard`,
 on): grep shows the match in long lines, names binary matches, lists files past the cap. Neither
 needs a core change.
+
+## Round 27 (bash_output_clean, on)
+bash results and timeout tails drop ANSI codes, resolve `\r` progress redraws and fold repeated lines.
+Progress-bar output 2051 to 36 tokens; plain output unchanged. No core change needed. See tools-round27.md.
