@@ -1,5 +1,8 @@
 # Context round 25: compaction by rule, with no model call (`rule_compaction`)
 
+**Correction (round 26): the natural-compaction result below (+25 pts) did not repeat on today's main with 60 seeds
+(-1.7 [-5.0, 0.0]), and the proposal to turn it on is withdrawn. See context-round26.md.**
+
 Lead's round 9 pick for ws/context: arms against the forced-compaction loss, among them rule-based CliffCompaction
 (arXiv 2609.26779, CMU and Bosch). Round 24 added `compaction_read_ledger`; this round tries the cheaper idea.
 
