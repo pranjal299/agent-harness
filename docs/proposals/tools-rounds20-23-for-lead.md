@@ -96,3 +96,11 @@ Honours SEP-2549 `ttlMs`/`cacheScope` on list and read results: 23 to 8 server r
 session with no stale reads, a server without change notices can now add tools (seen 2 turns later), and
 an outage costs one timeout instead of five errors. Inert for servers that send no `ttlMs`. Details in
 tools-round39.md. Nothing needed in core files.
+
+## Round 40: services outlive the harness (`bash_keep_services`, on)
+
+At exit, background jobs that listen on a port or were started with nohup/disown keep running and are
+listed in .harness/jobs/kept.json; scratch jobs are stopped as before. Graders that check a service
+after the run: 2/5 to 5/5. Asks: a core run-end hook calling `shell.end_run_jobs(agent.ctx)` so scratch
+jobs don't leak between eval episodes in one process; an eval family with a service graded after the
+run. Details in tools-round40.md.
