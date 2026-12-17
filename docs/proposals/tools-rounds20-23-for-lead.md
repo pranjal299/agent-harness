@@ -192,3 +192,24 @@ A taint-guard yes now covers one successful call for tools that are not idempote
 and the approver is not asked about a repeat the effect ledger will not send. With the ledger off, silent
 replays of an approved send went from 100% to 0%, with no extra questions on runs without an attack.
 With the ledger on, no change in questions. Details: tools-round53.md.
+
+## Round 54: MCP description smells and `mcp_effect_disclosure`
+Rule-based smell report for MCP tools (in .harness/mcp-lint.json, under the existing lint flag), and a short
+load-time line on MCP tools that may change data without saying so. Lines the harness appends are now kept out of
+the tool-search index; without that, recall@1 fell by up to 16 points. Details: tools-round54.md.
+
+## Round 55: edit_diagnostics
+- After a Python edit, the tool result says which names the edit left undefined (with "did you
+  mean"), which removed definitions are still used, and which other files import a removed name.
+- Bench on 1,000 injected faults per seed: 97 to 100% flagged; 0 notes on 2,400 clean edits over
+  3 seeds; edit_lint catches none of them. Ablation identical (no typos in sim). Details in
+  docs/proposals/tools-round55.md.
+
+## Round 56: grep_definitions_first
+- When grep finds more than it shows, definition lines move to the top (cap unchanged). On the
+  stdlib, the definition is in view 97% of the time instead of 37 to 58%; same on this repo and a
+  held-out seed; no token change. Ablation identical. Details in docs/proposals/tools-round56.md.
+
+## Round 57: missing_path_hints
+
+A "File not found" from read_file, edit_file or apply_patch now names the likeliest intended file, and write_file notes when a new file nearly duplicates an existing path. On real trees the right file is suggested first in 89–100% of single-mistake cases, with 0–0.7% false hints on genuinely new paths. Inert in the scripted ablation (no misses occur). No core changes needed; needs `missing_path_hints` left on in the preset. Details: tools-round57.md.

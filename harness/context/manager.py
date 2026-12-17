@@ -8,6 +8,7 @@ import json
 import re
 from typing import TYPE_CHECKING
 
+from harness.context.fences import wrap
 from harness import tokens
 from harness.tools import meta
 from harness import prompts
@@ -302,7 +303,7 @@ def rehydrate_reads(agent: "Agent", tail: list[Message]) -> list[str]:
         used += n
         attrs = json.dumps(args, sort_keys=True)
         if cfg.injection_guard:
-            text = f'<untrusted-data source="read_file">\n{text}\n</untrusted-data>'
+            text = wrap(agent, "untrusted-data", text, 'source="read_file"')
         out.append(f"Re-attached recent read, read_file({attrs}):\n{text}")
     if out:
         agent.stats["rehydrated_reads"] = agent.stats.get("rehydrated_reads", 0) + len(out)

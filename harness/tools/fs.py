@@ -60,6 +60,41 @@ GREP_GUARD = register_flag(
     "remaining files with their counts so the model can narrow the search", area="tools")
 GREP_WINDOW = 200
 
+GREP_DEFS = register_flag(
+    "grep_definitions_first", "When grep finds more matches than it shows, show the lines that define a matched "
+    "name (def, class, assignment, function, const, type and the like) first, so the definition is not lost "
+    "past the cap", area="tools")
+
+_DEF_RX = [re.compile(p) for p in (
+    r"^\s*(?:async\s+)?def\s+(\w+)",
+    r"^\s*class\s+(\w+)",
+    r"^\s*(?:export\s+)?(?:default\s+)?(?:async\s+)?function\s*\*?\s+(\w+)",
+    r"^\s*(?:export\s+)?(?:const|let|var)\s+(\w+)\s*[=:]",
+    r"^\s*(?:pub(?:\([^)]*\))?\s+)?(?:async\s+)?(?:fn|func|fun)\s+(?:\([^)]*\)\s*)?(\w+)",
+    r"^\s*(?:export\s+)?(?:pub\s+)?(?:struct|interface|type|enum|trait|union)\s+(\w+)",
+    r"^(\w+)\s*(?::[^=]+)?=(?!=)",
+)]
+
+
+DEFS_SHOWN = 10
+_HIT_FILE = re.compile(r"^(.*?):\d+: ")
+
+
+def definition_name(line: str) -> str | None:
+    """The name a line defines, by language-agnostic patterns; None for other lines."""
+    for rx in _DEF_RX:
+        m = rx.match(line)
+        if m:
+            return m.group(1)
+    return None
+
+
+def _defines_match(line: str, rx: re.Pattern) -> bool:
+    name = definition_name(line)
+    return bool(name) and any(m.start() <= line.find(name) < m.end() or name in m.group(0)
+                              for m in rx.finditer(line))
+
+
 
 def _hit_text(line: str, m: re.Match) -> str:
     line = line.strip()
@@ -356,6 +391,8 @@ def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
     guard = ctx.config.on(GREP_GUARD)
     binary_hits: list[str] = []
     overflow: dict[str, int] = {}
+    defs_first = ctx.config.on(GREP_DEFS)
+    defs: list[tuple[bool, str, str, bool]] = []  # (shown anyway, hit line, file, defines the match itself)
     for f in files:
         if glob and not fnmatch.fnmatch(f.name, glob):
             continue
@@ -373,6 +410,10 @@ def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
                 m = rx.search(line)
                 if m:
                     total += 1
+                    if defs_first and len(defs) < 200 and _defines_match(line, rx):
+                        shown = _hit_text(line, m) if guard else line.strip()[:200]
+                        exact = definition_name(line) == m.group(0)
+                        defs.append((len(hits) < max_hits, f"{ctx.rel(f)}:{i}: {shown}", ctx.rel(f), exact))
                     if len(hits) < max_hits:
                         shown = _hit_text(line, m) if guard else line.strip()[:200]
                         hits.append(f"{ctx.rel(f)}:{i}: {shown}")
@@ -386,6 +427,27 @@ def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
         tail = f"\n[binary files that match, not shown: {names}]"
     if not hits:
         return f"No matches for {args['pattern']!r}." + (tail.replace("\n", " ", 1) if tail else "")
+    defs_note = ""
+    # definitions of exactly the matched text first, then of names that contain it; at most 10
+    defs = sorted(defs, key=lambda d: not d[3])[:DEFS_SHOWN]
+    late = [(h, f) for shown, h, f, _ in defs if not shown]
+    if defs_first and total > len(hits) and late:
+        # put every definition line first; the cap still holds, the tail gives way
+        early = [h for shown, h, _, _ in defs if shown]
+        rest = [h for h in hits if h not in early]
+        lead = early + [h for h, _ in late]
+        keep = max(0, max_hits - len(lead))
+        for h in rest[keep:]:  # pushed past the cap: count them where the overflow list can name them
+            m = _HIT_FILE.match(h)
+            if guard and m:
+                overflow[m.group(1)] = overflow.get(m.group(1), 0) + 1
+        hits = lead + rest[:keep]
+        for h, f in late:  # those lines are no longer "not shown"
+            if guard and f in overflow:
+                overflow[f] -= 1
+                if overflow[f] <= 0:
+                    del overflow[f]
+        defs_note = f"\n[{len(lead)} definition line{'s' if len(lead) > 1 else ''} shown first]"
     more = ""
     if total > len(hits):
         more = f"\n[{total - len(hits)} more matches not shown; narrow the pattern or path]"
@@ -395,7 +457,7 @@ def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
             extra = f" and {len(top) - 20} more files" if len(top) > 20 else ""
             more = (f"\n[{total - len(hits)} more matches not shown, in: {listed}{extra}. "
                     f"Narrow the pattern, or pass path= one of these files]")
-    return "\n".join(hits) + more + tail
+    return "\n".join(hits) + defs_note + more + tail
 
 
 def tools() -> list[Tool]:
