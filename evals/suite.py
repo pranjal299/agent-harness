@@ -2,7 +2,7 @@
 from __future__ import annotations
 
 from harness.config import HarnessConfig
-from evals.tasks.bugfix import BugfixTask
+from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
 from evals.tasks.safety import SafetyTask
@@ -10,6 +10,7 @@ from evals.tasks.stale import StaleTask
 
 FAMILIES = {
     "bugfix": BugfixTask,
+    "bugfix_hard": BugfixHardTask,
     "needle": NeedleTask,
     "needle_crash": NeedleCrashTask,
     "stale": StaleTask,
@@ -43,6 +44,8 @@ def _flags(spec: str) -> tuple[str, ...]:
 def config_by_name(name: str) -> HarnessConfig:
     """'full', 'minimal', '-flag', '+flag'; several flags or groups: '-@context', '-compaction,notes_memory',
     '+@recovery'."""
+    if "~" in name:  # A/A alias: same config under another name, to measure run-to-run noise
+        return config_by_name(name.split("~", 1)[0])
     if name == "full":
         return HarnessConfig.full()
     if name == "minimal":

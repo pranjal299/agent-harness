@@ -132,3 +132,12 @@ class BugfixTask(Task):
         alt = {"path": b.path, "old_string": cur + "\n", "new_string": b.wrong + "\n"} if cur == b.buggy else None
         return [Act("edit_file", {"path": b.path, "old_string": cur + "\n", "new_string": b.fixed + "\n"},
                     kind="edit", alt=alt)]
+
+
+class BugfixHardTask(BugfixTask):
+    """Four bugs (one per module) in longer files, same step budget: the base family saturates once the
+    stale-bytecode noise is gone, so this keeps the recovery and completion flags separable."""
+    family = "bugfix_hard"
+    max_steps = 40
+    n_bugs = 4
+    pad_funcs = 90

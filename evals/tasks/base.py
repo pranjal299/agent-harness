@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -74,7 +75,12 @@ def strip_numbers(text: str) -> str:
 
 
 def run_tests(ws: Path) -> tuple[bool, str]:
-    r = subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=ws, capture_output=True, text=True, timeout=120)
+    # -B and PYTHONDONTWRITEBYTECODE: a cached .pyc from this run would be trusted by the agent's next
+    # test run when an edit keeps the file's size and lands in the same second (stale-bytecode bug,
+    # docs/proposals/tools-stale-bytecode.md on ws/tools).
+    env = dict(os.environ, PYTHONDONTWRITEBYTECODE="1")
+    r = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=ws, capture_output=True, text=True,
+                       timeout=120, env=env)
     out = (r.stdout + r.stderr).strip()
     return r.returncode == 0, out[-2500:]
 

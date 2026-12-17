@@ -1,6 +1,7 @@
 """Run one (task, seed, config, profile) episode with the simulated model and return metrics."""
 from __future__ import annotations
 
+import os
 import shutil
 import tempfile
 import traceback
@@ -11,6 +12,10 @@ from harness.agent import Agent, SimClock
 from harness.config import HarnessConfig
 from harness.types import Usage
 from evals.simmodel import PROFILES, SimModel
+
+
+# Repeatable runs: no bytecode caches anywhere in an episode (see run_tests in evals/tasks/base.py).
+os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
 
 
 class SimulatedCrash(Exception):
