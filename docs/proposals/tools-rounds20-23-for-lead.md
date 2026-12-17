@@ -112,3 +112,12 @@ eventId, gap warning on truncation, cursor resume with maxAgeMs, fenced payloads
 Inert unless a server declares the extension. Bench: 4 s CI wait 8 tool calls (no pause) or 5 (2 s
 sleeps) vs 2; 7 duplicates for a plain client vs 0. Ablation identical. Ask: an eval family with an
 outside wait. Details in tools-round41.md.
+
+## Round 42: rescue tool calls written as text (flag `tool_call_rescue`, on)
+
+Text-only replies are parsed for calls in <tool_call>, <function=...>, fenced or bare JSON and
+name(arg=...) forms; calls to registered tools run through the normal checks, snippets copied from tool
+results are skipped, unparseable attempts get up to 3 corrective refusals. Bench with an assumed drift of
+5 to 30%: full preset same success, cost +1 to 7% instead of +7 to 19%; minimal preset 10/36 at every
+rate instead of falling to 2/36. Ablation identical. Ask: a `p_text_call` sim profile field. Details in
+tools-round42.md.
