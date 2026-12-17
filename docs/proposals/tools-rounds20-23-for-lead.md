@@ -36,3 +36,8 @@ Progress-bar output 2051 to 36 tokens; plain output unchanged. No core change ne
 Background job output is kept in `.harness/jobs/` and later bash calls report its new output and when it
 exits. A worker's crash reason now reaches the model (off: never). Also fixes a shared-offset overwrite in the
 round 23 temp files. No core change needed. See tools-round28.md.
+
+## Round 29 (secret_redaction, on)
+Secrets in tool results become `[REDACTED-SECRET-n]` placeholders; file-writing tools get the real value
+back, nothing else does. Corpus: 23/23 secrets hidden, 0/30 benign look-alikes changed. A tricked agent
+can no longer post the .env token (it never sees it). No core change needed. See tools-round29.md.
