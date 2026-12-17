@@ -47,6 +47,13 @@ RULE_COMPACTION = register_flag(
     "(listed as an exact action log) only if still too large (CliffCompaction, arXiv 2609.26779)",
     area="context", default=False)
 
+OBSERVATIONAL_MEMORY = register_flag(
+    "observational_memory",
+    "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "
+    "turns them into dated priority notes kept in the first message; a second call merges the notes when they "
+    "grow. A forced compaction observes too (Mastra observational memory)",
+    area="context", default=False)
+
 ANCHORED_COMPACTION = register_flag(
     "anchored_compaction",
     "On the second and later compactions, keep the earlier summary word for word and summarize only the span "
@@ -76,6 +83,8 @@ DEFAULTS = {
     "rule_result_chars": 400,   # rule_compaction: head of each older tool output that is kept
     "rule_text_chars": 300,     # rule_compaction: head of each older assistant text that is kept
     "rule_arg_chars": 300,      # rule_compaction: longer string arguments of older calls are cut to this
+    "observe_trigger_frac": 0.4,  # observational_memory: observe once the span before the tail passes this share of the trigger
+    "reflect_tokens": 3_000,      # observational_memory: merge the log once it passes this
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined

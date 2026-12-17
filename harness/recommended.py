@@ -80,7 +80,8 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
-    "rule_compaction",  # ws/context round 25: proposed on, see docs/proposals/context-round25.md
+    "observational_memory",
+    "rule_compaction",  # ws/context rounds 25-26: about 5% cheaper, success even in the sim; live run C6
     "stop_when_stuck",
     "tool_search_direct",
 )
