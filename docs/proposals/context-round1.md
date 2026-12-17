@@ -1,5 +1,7 @@
 # ws/context round 1: clear-before-compact, rehydrate, longread eval
 
+Raw results: /mnt/project-files/agent-harness-results/context-round1-results.json (kept out of git; large).
+
 Branch `ws/context`, based on main 2a64847. Tests: `python -m unittest discover -s tests -t .` (30 pass).
 
 ## What is on the branch

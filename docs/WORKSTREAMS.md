@@ -57,6 +57,7 @@ Backlog candidates for you:
 - Tool search variants: current design is a fixed `call_tool` dispatcher so the tool list never changes; compare against appending loaded schemas at the end of the list, and against namespaced groups of under 10 tools (source: OpenAI tool search guide).
 - Validation errors as tool results (MCP SEP-1303): already how the harness works; keep it and make sure MCP tools follow it.
 - MCP client adapter that maps MCP tools into `Tool` objects.
+- Safety (new from research): OS sandbox runner for bash (bubblewrap where present, filter as fallback); Rule of Two middleware; CaMeL-style taint tracking from untrusted outputs to network and write tools. These need a safety eval family; agree it with ws/evals.
 
 ## ws/planning (owns harness/planning/, harness/loop.py)
 Existing: todos and recitation, sub-agents (`planning/subagents.py`), verify gate, loop detector, budget warnings.

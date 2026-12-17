@@ -3,12 +3,14 @@ from __future__ import annotations
 
 from harness.config import FLAGS, HarnessConfig
 from evals.tasks.bugfix import BugfixTask
+from evals.tasks.longread import LongReadTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
 
 FAMILIES = {
     "bugfix": BugfixTask,
     "needle": NeedleTask,
     "needle_crash": NeedleCrashTask,
+    "longread": LongReadTask,
 }
 
 
