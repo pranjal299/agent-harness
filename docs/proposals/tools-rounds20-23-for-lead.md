@@ -217,3 +217,7 @@ A "File not found" from read_file, edit_file or apply_patch now names the likeli
 ## Round 58: bash_pipe_status, bash_exit_meaning
 
 A bash result now says when a pipe hid a failure (`pytest | tail` reports tail's 0): every multi-stage pipeline's PIPESTATUS is logged by bash traps that leave exit codes untouched, and a failing earlier stage gets a one-line note. Masked failures carry an explicit signal 100% of the time (8.9% before); one in ten was otherwise invisible. 2 of 108 passing pipes get a hedged note (broken pipe after head), 0 of 50 harmless ones. A second flag explains 137/139/124/127-style exit codes. Inert in the scripted ablation (no pipes). Shell-only change, no core edits. Details: tools-round58.md.
+
+## Round 59: result_tables
+
+Shaped catalog/MCP results now write JSON lists of 3+ records as a header plus rows (keys once, nested objects flattened one level), only when that saves 10%+ and the rows are at least half filled. Lossless (round-trip tested). On ten API-shaped payloads: 36% fewer tokens by chars/4, 31% beyond minifying, 45% by a word-and-symbol proxy. Reading accuracy with a real model is unmeasured; the source study saw mixed effects by model, so consider RECOMMENDED_OFF until a real-model check. Inert in the scripted ablation. Details: tools-round59.md.
