@@ -78,6 +78,8 @@ class ResultFieldsTest(unittest.TestCase):
         self.assertNotIn("avatar_url", out)
         self.assertNotIn("Steps to reproduce", out)
         self.assertEqual(self.sent()[-1]["arguments"], {"state": "open"})
+        # json_sql's offer on the saved full result sits outside the fence and names no columns
+        self.assertIn("items (40 rows)", out.split("</untrusted-data>")[-1])
         self.assertGreater(a.stats["result_fields_saved_tokens"], 2000)
 
     def test_capped_list_keeps_pointer_and_most_items(self):

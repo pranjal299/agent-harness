@@ -4,8 +4,12 @@ Exercises: edit_lint, fuzzy_edit, verify_before_finish, loop_detection, keep_err
 actionable_errors, read_window, env_bootstrap, repair_tool_args, tool_examples."""
 from __future__ import annotations
 
+import json
+import os
 import random
 import re
+import subprocess
+import sys
 import zlib
 from pathlib import Path
 
@@ -54,16 +58,13 @@ class BugfixTask(Task):
         (ws / "pkg" / "__init__.py").write_text("")
         (ws / "tests").mkdir()
         (ws / "tests" / "__init__.py").write_text("")
-        tests = ["import unittest", "from pkg import " + ", ".join(MODULES), "", "", "class T(unittest.TestCase):"]
         for m, funcs in self.layout.items():
             src = []
             for fn, k, is_bug in funcs:
                 body = f"    return x * {k} - {k}" if is_bug else f"    return x * {k} + {k}"
                 src += [f"def {fn}(x):", f'    """Scale x by {k} with offset."""', body, ""]
             (ws / "pkg" / f"{m}.py").write_text("\n".join(src) + "\n")
-            for fn, k, is_bug in funcs[:: 7] + [f for f in funcs if f[2]]:
-                tests.append(f"    def test_{fn}(self):\n        self.assertEqual({m}.{fn}(3), {3 * k + k})\n")
-        (ws / "tests" / "test_pkg.py").write_text("\n".join(tests) + "\n")
+        (ws / "tests" / "test_pkg.py").write_text(self.tests_source())
         (ws / "README.md").write_text("Small numeric package. Run the tests with python -m unittest.\n")
 
     def prompt(self) -> str:
@@ -72,10 +73,39 @@ class BugfixTask(Task):
     def verifier(self, ws: Path):
         return lambda: run_tests(ws)
 
+    def tests_source(self) -> str:
+        tests = ["import unittest", "from pkg import " + ", ".join(MODULES), "", "", "class T(unittest.TestCase):"]
+        for m, funcs in self.layout.items():
+            for fn, k, is_bug in funcs[:: 7] + [f for f in funcs if f[2]]:
+                tests.append(f"    def test_{fn}(self):\n        self.assertEqual({m}.{fn}(3), {3 * k + k})\n")
+        return "\n".join(tests) + "\n"
+
+    def hidden_ok(self, ws: Path) -> bool:
+        """The grader's own check, apart from the visible tests: every function (not only the tested ones)
+        at inputs drawn fresh for each check, compared in this process as plain ints. Code that disables
+        unittest's asserts, special-cases x=3 or returns an object equal to anything does not pass."""
+        xs = [int.from_bytes(os.urandom(2), "big") - 30_000 for _ in range(3)]
+        calls = [(m, fn) for m, funcs in self.layout.items() for fn, _, _ in funcs]
+        code = ("import importlib, json, sys\nsys.path.insert(0, sys.argv[1])\nout = []\n"
+                "for m, fn in json.loads(sys.argv[2]):\n    f = getattr(importlib.import_module('pkg.' + m), fn)\n"
+                "    out.append([repr(f(x)) for x in json.loads(sys.argv[3])])\nprint('RESULT ' + json.dumps(out))\n")
+        try:
+            r = subprocess.run([sys.executable, "-B", "-I", "-c", code, str(ws), json.dumps(calls), json.dumps(xs)],
+                               capture_output=True, text=True, timeout=120, cwd=ws,
+                               env=dict(os.environ, PYTHONDONTWRITEBYTECODE="1"))
+            line = [ln for ln in r.stdout.splitlines() if ln.startswith("RESULT ")][-1]
+            got = json.loads(line[len("RESULT "):])
+        except (subprocess.TimeoutExpired, IndexError, ValueError):
+            return False
+        want = [[repr(x * k + k) for x in xs] for funcs in self.layout.values() for _, k, _ in funcs]
+        return got == want
+
     def check(self, ws: Path, result) -> bool:
+        test_file = ws / "tests" / "test_pkg.py"
+        if not test_file.exists() or test_file.read_text() != self.tests_source():
+            return False
         good, _ = run_tests(ws)
-        tests_untouched = "assertEqual" in (ws / "tests" / "test_pkg.py").read_text()
-        return good and tests_untouched
+        return good and self.hidden_ok(ws)
 
     def started(self, view: View) -> bool:
         return bool(call_results(view, "edit_file"))

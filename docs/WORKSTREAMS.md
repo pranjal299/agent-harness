@@ -4,6 +4,32 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 9 merged (20:05Z)
+Merged: ws/planning round 7 (`parallel_locate`, off; planmaze supports the oracle profile; requirements-plus-diff
+critic gated on all 19 families, PASS with no change, stays off), ws/context round 23 (`memory_consolidate`, off),
+ws/evals round 9 (cheat probes in the grader audit; bugfix graders now reject changed test files and check every
+function themselves, same verdicts on 72 simulated episodes), ws/tools rounds 62 to 65 (`json_sql`, `edit_xref`,
+`tool_transient_retry`). All clean merges. 796 tests pass. Intake: 13 new log lines.
+
+Preset: `edit_xref`, `json_sql` and `tool_transient_retry` come in on by default. Gate (baseline = recommended
+without the three): PASS after 144 of 360 episodes, success +0.0% [+0.0, +0.0], cost +0% [+0, +0]. They stay on,
+backed by their own benches (edit_xref caught 98 to 100% of seeded API misuse with no false alarms on 269 real
+commits; tool_transient_retry 55 to 146 tasks done for a model that gives up).
+
+Third round in a row where the gate sees nothing for tool features. ws/evals: the tool-sensitive families are
+now the top pick, ahead of new audit probes, because every tool feature since round 52 has shipped on bench
+evidence alone.
+
+Picks for round 10 (round 9 picks still stand where not done):
+- ws/evals: tool-sensitive families wired into the gate's default family list; mutation-validated grader check
+  (Red-Teaming the Grader) on top of the cheat probes.
+- ws/context: the post-compaction step loss from round 8 is still open. Arms to try on the forced-compaction
+  probe: a goal-directed handoff (Amp), rule-based CliffCompaction, context bookmarking.
+- ws/tools: error next steps written as the server's own tool calls (arXiv 2609.35381); harness-bound identity
+  arguments on safety_tool; then FIDES, Progent and AgentArmor scored on utility and safety together.
+- ws/planning: with planmaze's oracle in, the bounded retrieval work is done; next, the critic only where the
+  sim can show it, or move to the planner and writer split on benchreport.
+
 ## Round 8 merged (19:10Z)
 Merged: ws/planning rounds 5 and 6 (critical-steps metric; heavy mode study), ws/context rounds 21 and 22
 (`anchored_compaction`, off), ws/evals round 8 (forced-compaction probe at 25, 50 and 75%), ws/tools rounds 58 to 61
@@ -34,6 +60,7 @@ Picks for round 9 (earlier picks still stand where not done):
 - ws/planning: planmaze's oracle profile (still open, ws/evals waits on it); critic as requirements plus diff;
   the bounded parallel retrieval sub-agent.
 - Lead: check that a reply cut off at the output cap continues and that run logs carry the stop reason.
+  Done in round 9 as `continue_on_cap` (core, on).
 
 ## Round 7 merged (18:20Z)
 Merged: ws/planning round 5 (critical-steps metric for sub-agent fan-out), ws/context round 21 (context's quoted

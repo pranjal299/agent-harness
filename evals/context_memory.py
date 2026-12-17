@@ -9,6 +9,7 @@ Configs:
   +memory_folder,noindex   same, but the model has to list the folder itself
   +memory_folder,-notes_memory   memory folder without workspace notes
   +memory_folder,+memory_journal the harness also records commands that worked in journal.md
+  +memory_folder,+memory_consolidate  after each session one offline model call rewrites lessons.md
 Paired by seed: each series uses the same repos, channels and draws under every config.
 """
 from __future__ import annotations
@@ -34,6 +35,9 @@ CONFIGS = {
     "+memory_folder,noindex": ("+memory_folder", {"context.memory_index": False}),
     "+memory_folder,-notes_memory": ("+memory_folder,-notes_memory", {}),
     "+memory_folder,+memory_journal": ("+memory_folder,+memory_journal", {}),
+    "+memory_folder,+memory_consolidate": ("+memory_folder,+memory_consolidate", {}),
+    "+memory_folder,+memory_consolidate,lean": ("+memory_folder,+memory_consolidate",
+                                                {"context.consolidate_result_chars": 120, "context.consolidate_input_tokens": 1500}),
     "+memory_folder,+memory_journal,noindex": ("+memory_folder,+memory_journal", {"context.memory_index": False}),
 }
 

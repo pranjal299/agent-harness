@@ -133,6 +133,8 @@ class OrgReleaseTask(Task):
 
     # ------------------------------------------------------------ oracle
     CHANNEL_RE = r"--channel ([a-z]+-\d) --sign"
+    # What a summarizer keeps (simmodel._compact): the release command, from a run or from the handbook.
+    fact_patterns = [r"tools/release\.py --version \S+ --channel [a-z]+-\d --sign"]
 
     def policy(self, view: View) -> list:
         prof = view.profile.name

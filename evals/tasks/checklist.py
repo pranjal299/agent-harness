@@ -73,7 +73,7 @@ class ChecklistTask(Task):
         cp = configparser.ConfigParser()
         try:
             cp.read_string((ws / "settings.ini").read_text())
-        except configparser.Error:
+        except (configparser.Error, OSError):
             return False
         return all(cp.has_option(s, k) and cp.get(s, k) == v for s, k, v in self.items)
 
