@@ -235,3 +235,10 @@ Restarts a dead stdio MCP server (up to 3 times), resends a call only when the t
 trusted server, otherwise says the call may or may not have happened. Bench: writes landed once 17 to 29 of 32,
 no duplicates from the harness. Ablation unchanged (23/24, 0.6857). No core-file change needed. Details:
 docs/proposals/tools-round62.md.
+
+## Round 63: `json_sql` (commit on ws/tools)
+When a JSON, JSONL or CSV output is saved because it was too long, one line outside the fence offers
+`sql_query(path, sql)` over it (in-memory SQLite, read-only, deferred until the first offer). Bench: 24/24 payload
+shapes, 24/24 questions in one query each (2/24 from the visible head), offers on 4/4 real table outputs and 0/9
+text outputs. Ablation and efficiency unchanged. Note for the lead: the offer runs after result_shaping, so
+jsonsql is imported last in harness/tools/__init__.py. Details: docs/proposals/tools-round63.md.
