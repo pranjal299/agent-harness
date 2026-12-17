@@ -3,7 +3,24 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from dataclasses import dataclass, field
+
+# Parts of a tool output that change between identical runs (test durations, timestamps, object
+# addresses, temp paths). Hashing them made the detector miss repeated failing test runs and made
+# eval episodes vary between runs (docs/proposals/tools-round7.md on ws/tools).
+_VOLATILE = [
+    (re.compile(r"\b\d+(?:\.\d+)?\s?(?:ms|s|sec|secs|seconds)\b"), "<dur>"),
+    (re.compile(r"\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+-]\d{2}:?\d{2})?"), "<time>"),
+    (re.compile(r"\b0x[0-9a-fA-F]{6,}\b"), "<addr>"),
+    (re.compile(r"/tmp/[\w.-]+"), "<tmp>"),
+]
+
+
+def normalize_observation(text: str) -> str:
+    for pat, rep in _VOLATILE:
+        text = pat.sub(rep, text)
+    return text
 
 
 def _sig(name: str, args: dict) -> str:
@@ -23,7 +40,7 @@ class LoopDetector:
     def observe(self, name: str, args: dict, observation: str, is_error: bool,
                 edit_counts: dict[str, int] | None = None) -> str | None:
         a = _sig(name, args)
-        o = hashlib.sha1(observation.encode()).hexdigest()[:10]
+        o = hashlib.sha1(normalize_observation(observation).encode()).hexdigest()[:10]
         self.history.append((a, o, is_error))
         h = self.history
         msg = None

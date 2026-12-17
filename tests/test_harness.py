@@ -311,3 +311,12 @@ class BytecodeTest(unittest.TestCase):
                                [call("finish", summary="x")]])
         Agent(model, d, HarnessConfig.full().without("stale_edit_check")).run("t")
         self.assertEqual(run(), "2")
+
+
+class LoopNormalizeTest(unittest.TestCase):
+    def test_same_failure_with_different_timings_counts_as_a_repeat(self):
+        from harness.loop import normalize_observation
+        a = "FAILED (failures=1)\nRan 12 tests in 0.034s at 2026-12-17T11:00:01Z, obj 0x7f3a2b1c, /tmp/ws-abc123/x.py"
+        b = "FAILED (failures=1)\nRan 12 tests in 0.051s at 2026-12-17T11:00:09Z, obj 0x7f3a99ff, /tmp/ws-zzz999/x.py"
+        self.assertEqual(normalize_observation(a), normalize_observation(b))
+        self.assertNotEqual(normalize_observation(a), normalize_observation(a.replace("12 tests", "13 tests")))
