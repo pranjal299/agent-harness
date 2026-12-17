@@ -68,16 +68,30 @@ def _score(query: str, text: str) -> int:
 
 
 def search_tools(ctx: ToolContext, args: dict[str, Any]) -> str:
+    from . import search as ts
+
     query = str(args.get("query", ""))
     reg = ctx.agent.registry
-    scored = sorted(((_score(query, t.name.replace("_", " ") + " " + t.schema.description), t.name, t)
-                     for t in reg.deferred()), key=lambda x: (-x[0], x[1]))
-    top = [t for s, _, t in scored[: int(args.get("limit", 5))] if s > 0]
+    cfg = ctx.config
+    limit = int(args.get("limit", 5))
+    if cfg.on(ts.BM25):
+        top = [t for _, t in ts.index_for(reg).search(query, limit)]
+    else:
+        scored = sorted(((_score(query, t.name.replace("_", " ") + " " + t.schema.description), t.name, t)
+                         for t in reg.deferred()), key=lambda x: (-x[0], x[1]))
+        top = [t for s, _, t in scored[:limit] if s > 0]
     if not top:
-        raise ToolError(f"No tools match {query!r}.", "Try other words for the action or the object, e.g. 'invoice create'.")
+        hint = "Try other words for the action or the object, e.g. 'invoice create'."
+        if cfg.on(ts.NAMESPACES):
+            hint += " Namespaces: " + ", ".join(f"{n} ({c})" for n, c in ts.namespaces(reg).items()) + "."
+        raise ToolError(f"No tools match {query!r}.", hint)
+    if cfg.on(ts.NAMESPACES):
+        top = ts.expand_namespaces(reg, top, cfg)
     for t in top:
         ctx.loaded_tools.add(t.name)
-    return "Matching tools (call them with call_tool):\n" + "\n".join(
+    how = ("They are now in your tool list; call them directly by name." if cfg.on(ts.DIRECT)
+           else "Call them with call_tool.")
+    return f"Matching tools ({how}):\n" + "\n".join(
         json.dumps(t.schema.render(ctx.config.tool_examples), sort_keys=True) for t in top)
 
 

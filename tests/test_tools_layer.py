@@ -1,0 +1,176 @@
+"""Mechanics tests for the tool layer: strict_schema, MCP adapter, tool search variants."""
+from __future__ import annotations
+
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+from harness import Agent, HarnessConfig
+from harness.models.scripted import ScriptedModel, call
+from harness.tools import search as ts
+from harness.tools.base import Tool
+from harness.tools.mcp import MCPClient
+from harness.tools.schema import validate
+from harness.types import ToolSchema
+
+HERE = Path(__file__).parent
+
+
+def ws() -> Path:
+    return Path(tempfile.mkdtemp(prefix="hxt_"))
+
+
+def outs(res) -> list[str]:
+    return [m.content for m in res.messages if m.role == "tool"]
+
+
+def _ok(ctx, args):
+    return "ran with " + ",".join(f"{k}={args[k]}" for k in sorted(args))
+
+
+def typed_tool(name="make_report"):
+    return Tool(ToolSchema(name, "Make a report.", {
+        "type": "object",
+        "properties": {
+            "title": {"type": "string"},
+            "format": {"type": "string", "enum": ["pdf", "html", "markdown"]},
+            "pages": {"type": "integer", "minimum": 1},
+            "sections": {"type": "array", "items": {"type": "object", "properties": {
+                "heading": {"type": "string"}, "level": {"type": "integer"}}, "required": ["heading"]}},
+        },
+        "required": ["title", "format"]}, examples=[{"title": "Q3", "format": "pdf"}]), _ok)
+
+
+class SchemaValidatorTests(unittest.TestCase):
+    def test_reports_every_problem_with_fixes(self):
+        schema = typed_tool().schema.parameters | {"additionalProperties": False}
+        _, errs = validate({"titel": "x", "format": "pfd", "pages": 0,
+                            "sections": [{"level": 1}]}, schema)
+        text = "\n".join(f"{e.path} {e.message} {e.hint}" for e in errs)
+        self.assertIn("did you mean 'title'", text)
+        self.assertIn("did you mean 'pdf'", text)
+        self.assertIn(">= 1", text)
+        self.assertIn("sections[0].heading", text)
+        self.assertGreaterEqual(len(errs), 5)
+
+    def test_coercion(self):
+        v, errs = validate({"title": "x", "format": "pdf", "pages": "3",
+                            "sections": '[{"heading": "a"}]'}, typed_tool().schema.parameters)
+        self.assertEqual(errs, [])
+        self.assertEqual(v["pages"], 3)
+        self.assertEqual(v["sections"], [{"heading": "a"}])
+
+
+class StrictSchemaTests(unittest.TestCase):
+    def run_agent(self, cfg, *calls):
+        script = [[c] for c in calls] + [[call("finish", summary="x")]]
+        a = Agent(ScriptedModel(script), ws(), cfg)
+        a.registry.add(typed_tool())
+        return a.run("t"), a
+
+    def test_rejects_enum_and_unknown_before_running(self):
+        res, a = self.run_agent(HarnessConfig.full(), call("make_report", title="x", format="pfd", colour="red"))
+        o = outs(res)[0]
+        self.assertTrue(o.startswith("Error: Invalid arguments for make_report; the tool was not run."))
+        self.assertIn("did you mean 'pdf'", o)
+        self.assertIn("colour is not a known argument", o)
+        self.assertEqual(a.stats["schema_rejections"], 1)
+
+    def test_off_lets_bad_enum_through(self):
+        res, _ = self.run_agent(HarnessConfig.full().without("strict_schema"),
+                                call("make_report", title="x", format="pfd"))
+        self.assertIn("ran with format=pfd", outs(res)[0])
+
+    def test_coerces_and_runs(self):
+        res, _ = self.run_agent(HarnessConfig.full(), call("make_report", title="x", format="pdf", pages="4"))
+        self.assertIn("pages=4", outs(res)[0])
+
+    def test_hints_follow_actionable_errors(self):
+        res, _ = self.run_agent(HarnessConfig.full().without("actionable_errors"),
+                                call("make_report", title="x", format="pfd"))
+        self.assertNotIn("did you mean", outs(res)[0])
+        self.assertNotIn("Example", outs(res)[0])
+
+    def test_validates_call_tool_arguments(self):
+        cat = [typed_tool(f"billing_tool_{i}") for i in range(30)]
+        script = [[call("search_tools", query="billing tool 3")],
+                  [call("call_tool", name="billing_tool_3", arguments={"title": "x", "format": "docx"})],
+                  [call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full(), catalog=cat).run("t")
+        self.assertIn("allowed values: \"pdf\", \"html\", \"markdown\"", outs(res)[1])
+
+    def test_malformed_json_is_left_to_core(self):
+        from harness.types import ToolCall
+        bad = ToolCall("c1", "make_report", {}, raw_args='{"title": "x", "format": "pdf",}')
+        res, a = self.run_agent(HarnessConfig.full(), bad)
+        self.assertIn("ran with", outs(res)[0])  # repaired, validated, ran
+        self.assertEqual(a.stats["repaired_args"], 1)
+
+
+def catalog():
+    out = []
+    for ns, verbs in {"billing": ["create_invoice", "send_invoice", "void_invoice", "list_invoices"],
+                      "crm": ["find_customer", "create_customer", "update_customer"],
+                      "calendar": ["create_event", "list_events"]}.items():
+        for v in verbs:
+            out.append(Tool(ToolSchema(f"{ns}_{v}", f"{v.replace('_', ' ').capitalize()} in {ns}.",
+                                       {"type": "object", "properties": {"id": {"type": "string"}}}), _ok))
+    out += [Tool(ToolSchema(f"misc_tool_{i}", f"Unrelated helper number {i}.", {"type": "object", "properties": {}}), _ok)
+            for i in range(20)]
+    return out
+
+
+class ToolSearchTests(unittest.TestCase):
+    def test_bm25_synonyms(self):
+        idx = ts.BM25Index(catalog())
+        top = [t.name for _, t in idx.search("add a new client", 3)]
+        self.assertEqual(top[0], "crm_create_customer")
+        top = [t.name for _, t in idx.search("bill the customer", 3)]
+        self.assertIn("billing_create_invoice", top)
+
+    def test_namespaces_load_mates(self):
+        script = [[call("search_tools", query="send invoice", limit=1)], [call("finish", summary="x")]]
+        a = Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("tool_search_namespaces"), catalog=catalog())
+        a.run("t")
+        self.assertTrue({"billing_create_invoice", "billing_void_invoice"} <= a.ctx.loaded_tools)
+        a2 = Agent(ScriptedModel(list(script)), ws(), HarnessConfig.full(), catalog=catalog())
+        a2.run("t")
+        self.assertEqual(a2.ctx.loaded_tools, {"billing_send_invoice"})
+
+    def test_direct_mode_appends_and_calls_by_name(self):
+        m = ScriptedModel([[call("search_tools", query="create invoice", limit=1)],
+                           [call("billing_create_invoice", id="c1")], [call("finish", summary="x")]])
+        a = Agent(m, ws(), HarnessConfig.full().with_("tool_search_direct"), catalog=catalog())
+        res = a.run("t")
+        first, second = [t.name for t in m.requests[0].tools], [t.name for t in m.requests[1].tools]
+        self.assertEqual(second[:len(first)], first)  # appended, prefix kept
+        self.assertEqual(second[-1], "billing_create_invoice")
+        self.assertIn("ran with id=c1", outs(res)[1])
+        self.assertIn("call them directly by name", outs(res)[0])
+
+
+class MCPTests(unittest.TestCase):
+    def test_adapter_roundtrip_in_agent(self):
+        server = str(HERE / "fixtures" / "fake_mcp_server.py")
+        with MCPClient([sys.executable, server], name="fake") as c:
+            tools = c.as_tools()
+            self.assertEqual([t.name for t in tools], ["fake__add", "fake__fail", "fake__big"])  # paginated
+            self.assertTrue(tools[0].read_only)
+            script = [[call("fake__add", a=2, b="3")], [call("fake__add", a=2)], [call("fake__fail")],
+                      [call("finish", summary="x")]]
+            a = Agent(ScriptedModel(script), ws(), HarnessConfig.full())
+            for t in tools:
+                a.registry.add(t)
+            o = outs(a.run("t"))
+            self.assertEqual(o[0], "5")
+            self.assertIn("b is a missing required argument", o[1])
+            self.assertTrue(o[2].startswith("Error: fake__fail reported an error: disk is full"))
+            text, is_err, _ = c.call_tool("nope", {})
+            self.assertTrue(is_err)
+            self.assertIn("Unknown tool", text)
+
+
+if __name__ == "__main__":
+    unittest.main()
