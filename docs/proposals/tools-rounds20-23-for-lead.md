@@ -138,3 +138,7 @@ tools-round43.md.
 ## Round 45: focused reads (`read_focus`)
 
 `read_file(path, focus=...)` on a long file returns the three best-matching sections (numbered, under the output cap) plus an outline, instead of the first page. Bench over 18 plain-words questions on this repo's own long files: answer shown 17 of 18 vs 2 of 18 for the plain read; word grep finds the definition among its matches in 11 of 18. Ablation: same success and steps, +0.55% cost from the longer schema, because the sim never uses `focus`. Ask: a sim field for `focus` and an eval family with files longer than the cap. Details in tools-round45.md.
+
+## Round 46: result fields for MCP tools (`mcp_result_fields`)
+
+MCP tools with an outputSchema take `result_fields` (dot paths); only those fields come back, one item per line, the full result is saved to a file named on the first line, and unknown paths are refused before the call. Also fixed result_shaping's cut point, which dropped nearly all of a single-line result. Bench, 40 issues with 14 fields: 944 tokens with all 40 visible, vs 2039 tokens with 11 visible under today's shaping, vs 7307 raw. Ablation identical (no family uses it). Asks: an eval family with an output-schema MCP tool; the same cut fix in core `_postprocess`. Details in tools-round46.md.

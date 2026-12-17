@@ -570,6 +570,18 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
 
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
         cfg = getattr(ctx, "config", None)
+        paths = None
+        if "result_fields" in args and getattr(t, "result_fields_ok", False) and cfg is not None \
+                and cfg.on("mcp_result_fields"):  # tools round 46: the server never sees the argument
+            from .result_fields import parse_fields
+            raw = args["result_fields"]
+            args = {k: v for k, v in args.items() if k != "result_fields"}
+            try:
+                paths = parse_fields(raw, out_schema)
+            except ToolError:
+                if ctx.agent is not None:
+                    ctx.agent.stats["result_fields_refused"] = ctx.agent.stats.get("result_fields_refused", 0) + 1
+                raise
         store = TaskStore(ctx.state_dir) if (getattr(client, "tasks_enabled", False) and cfg is not None
                                              and cfg.on("mcp_tasks")) else None
         if store is None:
@@ -592,6 +604,9 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
                                     "Do not rely on its fields; try again or use another tool.")
                 text += (f"\n[harness] This result does not match the output schema {t.schema.name} declares "
                          f"({problem}); do not rely on its fields.")
+        if paths:
+            from .result_fields import apply
+            return apply(ctx, t.schema.name, paths, text, structured)
         return text
 
     desc = spec.get("description") or spec.get("title") or remote
@@ -599,6 +614,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t = Tool(ToolSchema(local, desc, schema), call,
              read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    t.output_schema = out_schema  # type: ignore[attr-defined]  # read by result_fields (round 46)
     t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     t.open_world = ann.get("openWorldHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true

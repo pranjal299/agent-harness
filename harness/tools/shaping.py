@@ -133,7 +133,9 @@ class ResultShaping(Middleware):
         if cfg.tool_output_cap and n > cap:
             agent.stats["truncations"] = agent.stats.get("truncations", 0) + 1
             head = new[: cfg.tool_output_cap_tokens * 4]
-            head = head[: head.rfind("\n")] if "\n" in head else head
+            nl = head.rfind("\n")
+            if nl > len(head) * 0.8:  # cut at a line break only when one is near the end; a long single line
+                head = head[:nl]      # (compact JSON) would otherwise lose almost everything
             tip = " or call again with response_format=\"concise\"" if offers and args.get("response_format") != "concise" else ""
             new = (f"{head}\n[output truncated: {n} tokens total, showing the first {cap}. "
                    f"Narrow the query or filter{tip}.]")

@@ -1,3 +1,3 @@
 """Tool layer. Importing this package registers the tool-layer feature flags and middleware
 (strict_schema, tool search variants). See docs/proposals/tools-*.md for the eval evidence."""
-from . import broker, edits, egress, errors, focus, ledger, mcp_config, mcp_events, mcp_resources, mcp_skills, patch, policy, redact, rescue, search, shaping, spotlight, strict, taint  # noqa: F401  (registers flags + middleware)
+from . import broker, edits, egress, errors, focus, ledger, mcp_config, mcp_events, mcp_resources, mcp_skills, patch, policy, redact, rescue, result_fields, search, shaping, spotlight, strict, taint  # noqa: F401  (registers flags + middleware)
