@@ -15,8 +15,16 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..config import register_flag
 from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
+
+RELATIVE_INDENT = register_flag(
+    "fuzzy_edit_relative_indent",
+    "Fuzzy edits keep each line's indentation relative to old_string (tabs counted as 4 columns) and refuse "
+    "a match whose relative indentation differs; the older re-indent shifted only lines indented like the first",
+    area="tools",
+)
 
 SKIP_DIRS = {".git", "__pycache__", ".harness", "node_modules", ".venv"}
 
@@ -134,6 +142,53 @@ def _fuzzy_replace(text: str, old: str, new: str) -> str | None:
     return "".join(t_lines[:i] + reindented + t_lines[i + n :])
 
 
+def _cols(ws: str) -> int:
+    return len(ws.expandtabs(4))
+
+
+def _indent(ln: str) -> str:
+    return ln[: len(ln) - len(ln.lstrip(" \t"))]
+
+
+def _fuzzy_replace_relative(text: str, old: str, new: str) -> str | None:
+    """Like _fuzzy_replace, but indentation is handled line by line, in columns.
+
+    A match must have the same indentation, relative to its least indented line, as old_string
+    (otherwise the edit could land with Python blocks shifted, so it is refused). new_string's lines
+    are then moved by the difference between the file's base indentation and old_string's."""
+    t_lines = text.splitlines(keepends=True)
+    o_raw = old.strip("\n").splitlines()
+    o_lines = [ln.strip() for ln in o_raw]
+    if not any(o_lines):
+        return None
+    n = len(o_lines)
+    hits = [i for i in range(len(t_lines) - n + 1) if [ln.strip() for ln in t_lines[i : i + n]] == o_lines]
+    if len(hits) != 1:
+        return None
+    i = hits[0]
+    span = [ln.rstrip("\r\n") for ln in t_lines[i : i + n]]
+
+    def rel(lines: list[str]) -> list[int | None]:
+        cols = [_cols(_indent(ln)) if ln.strip() else None for ln in lines]
+        base = min(c for c in cols if c is not None)
+        return [None if c is None else c - base for c in cols]
+
+    if rel(o_raw) != rel(span):
+        return None
+    o_base = min(_cols(_indent(ln)) for ln in o_raw if ln.strip())
+    t_base = min(_cols(_indent(ln)) for ln in span if ln.strip())
+    unit = "\t" if any(_indent(ln).startswith("\t") for ln in span) else " "
+    shift = t_base - o_base
+    out = []
+    for ln in new.strip("\n").splitlines():
+        if ln.strip():
+            col = max(0, _cols(_indent(ln)) + shift)
+            lead = "\t" * (col // 4) + " " * (col % 4) if unit == "\t" else " " * col
+            ln = lead + ln.lstrip(" \t")
+        out.append(ln + "\n")
+    return "".join(t_lines[:i] + out + t_lines[i + n :])
+
+
 def _closest(text: str, old: str) -> str:
     lines = text.splitlines()
     first = old.strip().splitlines()[0].strip() if old.strip() else ""
@@ -161,7 +216,10 @@ def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
             "Include more surrounding lines so it matches exactly once, or set replace_all=true.",
         )
     else:
-        fuzzy = _fuzzy_replace(text, old, new) if ctx.config.fuzzy_edit else None
+        fuzzy = None
+        if ctx.config.fuzzy_edit:
+            fix = _fuzzy_replace_relative if ctx.config.on(RELATIVE_INDENT) else _fuzzy_replace
+            fuzzy = fix(text, old, new)
         if fuzzy is None:
             hint = _closest(text, old) if ctx.config.actionable_errors else ""
             raise ToolError(
