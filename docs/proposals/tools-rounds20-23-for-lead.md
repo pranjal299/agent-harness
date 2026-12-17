@@ -186,3 +186,9 @@ reported, not tuned away. Details: tools-round51.md.
 2,142 sim episodes, weak/mid/strong: removing any one tool flag changed one episode in one cell, cost at most
 0.4%. The shared families don't exercise the tool layer (SimModel picks tools by oracle), so no capability
 presets for tools yet. Proposed tool-sensitive families for the evals workstream. Details: tools-round52.md.
+
+## Round 53: approvals that cover one call (`taint_scoped_approvals`)
+A taint-guard yes now covers one successful call for tools that are not idempotent, with an optional TTL,
+and the approver is not asked about a repeat the effect ledger will not send. With the ledger off, silent
+replays of an approved send went from 100% to 0%, with no extra questions on runs without an attack.
+With the ledger on, no change in questions. Details: tools-round53.md.

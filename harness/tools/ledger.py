@@ -106,6 +106,11 @@ class EffectLedger(Middleware):
         self._wrap_all(agent)
         return None
 
+    def confirmed(self, name: str, args: dict[str, Any]) -> bool:
+        """True when a call with this tool and these arguments already went through in this task."""
+        prev = self.entries.get(effect_key(name, args))
+        return bool(prev and prev["status"] == "confirmed")
+
     def _wrap(self, name, orig):
         def fn(ctx, args):
             return self._guard(name, orig, ctx, args)
