@@ -109,15 +109,18 @@ def _idents(text: str) -> set[str]:
 
 
 def _common_idents(msgs: list, at_least: int) -> set[str]:
-    """Identifiers found in at least `at_least` distinct tool results (headers, shared config paths,
-    version strings). An action that mentions one says nothing about which result it used. 0 = off."""
+    """Identifiers found in at least `at_least` distinct tool results, evicted ones included (headers, shared
+    config paths, version strings). An action that mentions one says nothing about which result it used. 0 = off."""
     if at_least <= 0:
         return set()
     seen: dict[str, int] = {}
     for x in msgs:
-        if x.role == "tool" and not x.meta.get("cleared"):
-            for t in _idents(x.content):
-                seen[t] = seen.get(t, 0) + 1
+        if x.role != "tool":
+            continue
+        if "idents" not in x.meta and not x.meta.get("cleared"):
+            x.meta["idents"] = sorted(_idents(x.content))  # kept so results evicted earlier still count
+        for t in x.meta.get("idents", ()):
+            seen[t] = seen.get(t, 0) + 1
     return {t for t, k in seen.items() if k >= at_least}
 
 

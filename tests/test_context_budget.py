@@ -14,13 +14,14 @@ from evals.runner import run_episode
 
 SEEDS = range(4)
 TOL = 1.05  # cost and peak may grow 5% before this fails
-# (family, config): (successes out of 4, total cost $, max peak context tokens), recorded at round 11
+# (family, config): (successes out of 4, total cost $, max peak context tokens). Recorded at round 11, eviction
+# rows re-pinned at round 13 (episode trigger 16k -> 8k, context-round13.md).
 PINNED = {
     ("longread", "full"): (4, 1.783, 29846),
-    ("longread", "+episode_eviction,use"): (4, 1.4155, 15749),
+    ("longread", "+episode_eviction,use"): (4, 1.2716, 8956),
     ("benchreport", "full"): (2, 1.384, 29778),
-    ("benchreport", "+episode_eviction,use"): (4, 1.1677, 15984),
-    ("benchreport_bp", "+episode_eviction,use"): (4, 1.1809, 15901),
+    ("benchreport", "+episode_eviction,use"): (4, 1.0119, 14079),
+    ("benchreport_bp", "+episode_eviction,use"): (4, 1.0571, 12944),
 }
 
 

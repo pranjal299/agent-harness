@@ -39,7 +39,7 @@ CONTEXT_RESET = register_flag(
 DEFAULTS = {
     "rehydrate_files": 3,
     "rehydrate_tokens": 6_000,
-    "episode_trigger_tokens": 16_000,
+    "episode_trigger_tokens": 8_000,  # was 16k; 8k = 4k with batched_clearing on, cheaper suite-wide (context-round13.md)
     "clear_at_least": 4_000,
     "evict_requires_use": True,  # episode_eviction: evict a result only once a later action carries one of its identifiers (context-round9.md)
     "evict_max_age": 0,      # evict_requires_use: evict an unused result anyway after this many later actions (0 = never)
