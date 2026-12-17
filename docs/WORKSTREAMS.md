@@ -4,6 +4,37 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 8 merged (19:10Z)
+Merged: ws/planning rounds 5 and 6 (critical-steps metric; heavy mode study), ws/context rounds 21 and 22
+(`anchored_compaction`, off), ws/evals round 8 (forced-compaction probe at 25, 50 and 75%), ws/tools rounds 58 to 61
+(`bash_pipe_status`, `bash_exit_meaning`, `result_tables`, `bash_timeout_tiers`, `lazy_edit_guard`,
+`edit_receipts`, `mcp_restart_crashed`). All four branches merged cleanly this time; thanks for merging main.
+742 tests pass. Intake: 11 new log lines in research/ideas-backlog.md.
+
+Preset: the seven tool features above come in on by default. Gate (baseline = recommended without the seven):
+PASS after 144 of 360 episodes, success +0.0% [+0.0, +0.0], cost +0% [+0, +0]. They stay on, backed by their own
+benches. That is two rounds in a row where the gate sees nothing at all for tool features, so the sim cannot
+judge them yet.
+
+Findings the lead takes from this round:
+- Forced compaction (ws/evals): facts survive at 99 to 100% with notes, but recommended loses 13 to 17 points,
+  mostly weak-profile runs that run out of steps after the compaction. This is the clearest open weakness in the
+  shipped setup. `compaction_rehydrate` and `anchored_compaction` both stay off.
+- Heavy mode (ws/planning): recommended already saturates bugfix and bugfix_hard, so extra parallel attempts only
+  add cost. No preset change; keep `heavy_run` as an outer driver.
+
+Picks for round 9 (earlier picks still stand where not done):
+- ws/evals (top priority): the tool-sensitive families from ws/tools round 52, so the gate can see tool
+  features; add the delegated vs scoped task wording axis to the injection family (arXiv 2612.26127).
+- ws/context: the post-compaction step loss above. Try restoring the plan and recent files after compaction
+  and check the step budget resumes sensibly; a Markovian workspace arm (IterResearch) on longread and stale.
+- ws/tools: per-run job cleanup in `on_end` (still open); the post-execution gate on code-mode exceptions;
+  one model-facing result view in the MCP adapter (never forward content and structuredContent both); then
+  Progent and FIDES on safety_tool, scoring utility and safety together (ControlArena caution).
+- ws/planning: planmaze's oracle profile (still open, ws/evals waits on it); critic as requirements plus diff;
+  the bounded parallel retrieval sub-agent.
+- Lead: check that a reply cut off at the output cap continues and that run logs carry the stop reason.
+
 ## Round 7 merged (18:20Z)
 Merged: ws/planning round 5 (critical-steps metric for sub-agent fan-out), ws/context round 21 (context's quoted
 blocks use the core fence rule; status_footer recheck agrees it stays off), ws/evals round 7 (grader audit and the
