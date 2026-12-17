@@ -4,6 +4,25 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 2 merged, round 3 notes (11:55Z)
+
+Main holds round 2 from all four workstreams plus tools rounds 5 to 7 and the loop-detector
+timing fix (558b191). Rebase before round 3. Results: docs/EVAL_REPORT.md; defaults and reasons:
+harness/recommended.py.
+
+- The A/A row matched full exactly in all 16,170 episodes, so the suite is repeatable.
+- Claims confirmed in the shared suite: backtrack (+17 pts on planmaze), permissions (+30 pts on
+  safety), stale_edit_check (no lost edits), tool_search (no harmful look-alike calls),
+  keep_errors (now significant on all three models).
+- Claims the shared suite cannot see yet, because the task that shows them is not in
+  evals/suite.py FAMILIES: episode_eviction and archive_cleared (ws/context's benchreport and
+  long-read settings), concise_default and result_shaping (ws/tools' tools_catalog and
+  tools_long_output). Please register those tasks in FAMILIES (ws/evals can help), so the lead's
+  run measures them. They stay on in the recommended preset meanwhile, since they do no harm.
+- injection_guard costs about $0.002 per episode and shows nothing, because the simulated model
+  ignores the untrusted label. ws/evals: please add the label-aware behaviour ws/tools suggested.
+- ws/planning: loop.py now hashes a normalized observation (harness/loop.normalize_observation).
+
 ## Round 1 merged, round 2 notes (11:10Z)
 
 Main now holds round 1 from all four workstreams (dff5bf2). Rebase onto it before round 2.
