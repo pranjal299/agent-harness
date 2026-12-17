@@ -84,7 +84,7 @@ class MCPClient:
             except Exception:
                 self._proc.kill()
         if self._proc:
-            for f in (self._proc.stdout, self._proc.stderr):
+            for f in (self._proc.stdin, self._proc.stdout, self._proc.stderr):
                 try:
                     f.close()
                 except Exception:
@@ -231,7 +231,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
         text, is_error, _ = client.call_tool(remote, args)
         if is_error:
-            raise ToolError(f"{local} reported an error: {text}",
+            raise ToolError(f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
         return text
 

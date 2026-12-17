@@ -296,3 +296,42 @@ class MCPHTTPTests(unittest.TestCase):
             a = Agent(ScriptedModel([[call("web__big", n=3)], [call("finish", summary="x")]]), ws(), HarnessConfig.full())
             a.registry.add(big)
             self.assertTrue(outs(a.run("t"))[0].startswith('<untrusted-data source="web__big">'))
+
+
+class MCPConfigTests(unittest.TestCase):
+    def test_load_mixed_servers_and_sanitize(self):
+        from harness.tools import mcp_config
+        from tests.fixtures.fake_mcp_http import FakeMCPHTTP
+        srv = FakeMCPHTTP()
+        self.addCleanup(srv.stop)
+        os.environ["HX_TEST_TOKEN"] = "tok123"
+        stdio = str(HERE / "fixtures" / "fake_mcp_server.py")
+        conf = {"mcpServers": {
+            "local": {"command": sys.executable, "args": [stdio], "env": {"FAKE_EXTRA": "1"}},
+            "web": {"url": srv.url, "headers": {"Authorization": "Bearer ${HX_TEST_TOKEN}"}},
+            "broken": {"command": sys.executable, "args": ["-c", "import sys; sys.exit(3)"]},
+            "off": {"command": "does-not-exist", "disabled": True}}}
+        with mcp_config.load(conf, request_timeout_s=5) as loaded:
+            names = [t.name for t in loaded.tools]
+            self.assertIn("local__add", names)
+            self.assertIn("web__add", names)
+            odd = [n for n in names if n.startswith("local__files")][0]
+            self.assertRegex(odd, r"^[a-zA-Z0-9_-]{1,64}$")
+            self.assertEqual(set(loaded.errors), {"broken"})
+            self.assertTrue(any("instruction-like" in w for w in loaded.warnings))
+            desc = [t for t in loaded.tools if t.name == odd][0].schema.description
+            self.assertNotIn("\u200b", desc)
+            self.assertEqual(srv.log[0][1].get("Authorization"), "Bearer tok123")
+            self.assertEqual([t for t in loaded.tools if t.name == "local__add"][0].fn(None, {"a": 1, "b": 2}), "3")
+        cfg = HarnessConfig.full()
+        cfg.extra["mcp_sanitize.drop_suspicious"] = True
+        conf = {"mcpServers": {"local": conf["mcpServers"]["local"]}}
+        with mcp_config.load(conf, cfg, request_timeout_s=5) as loaded:
+            self.assertFalse(any(t.name.startswith("local__files") for t in loaded.tools))
+
+    def test_safe_name_collisions(self):
+        from harness.tools.mcp_config import safe_name
+        taken: set[str] = set()
+        self.assertEqual(safe_name("a.b", taken), "a_b")
+        self.assertEqual(safe_name("a/b", taken), "a_b_2")
+        self.assertEqual(len(safe_name("x" * 100, taken)), 64)
