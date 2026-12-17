@@ -250,5 +250,48 @@ class StopWhenStuckTest(unittest.TestCase):
         self.assertTrue(res.finished)
 
 
+
+class RequestChecklistTest(unittest.TestCase):
+    PROMPT = "Do these:\n- write a.txt\n- write b.txt\n- tell me it went well"
+
+    def test_refuses_until_named_files_written_then_asks_once(self):
+        script = [[call("write_file", path="a.txt", content="1")],
+                  [call("finish", summary="x")],          # b.txt missing -> refused
+                  [call("write_file", path="b.txt", content="2")],
+                  [call("finish", summary="x")],          # files done -> one confirm ask for the third line
+                  [call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("request_checklist").without("todo_gate")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run(self.PROMPT)
+        outs = tool_texts(res)
+        self.assertIn("write b.txt", outs[1])
+        self.assertNotIn("write a.txt", outs[1])
+        self.assertIn("tell me it went well", outs[3])
+        self.assertTrue(res.finished)
+        self.assertEqual(res.steps, 5)
+        self.assertEqual(res.stats["request_checklist_refusals"], 1)
+
+    def test_no_list_no_gate(self):
+        script = [[call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("request_checklist")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("just do the thing")
+        self.assertEqual(res.steps, 1)
+
+    def test_off_by_default(self):
+        script = [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("todo_gate"),
+                    clock=SimClock()).run(self.PROMPT)
+        self.assertEqual(res.steps, 1)
+
+
+class RequestRequirementParseTest(unittest.TestCase):
+    def test_source_references_are_not_targets(self):
+        from harness.planning.request_checklist import requirement
+        self.assertEqual(requirement("in [core] set cache_limit = 12 (see docs/change_01.md) in settings.ini"),
+                         (["settings.ini"], ["cache_limit"]))
+        self.assertEqual(requirement("write out/a.txt from data/in.csv"), (["out/a.txt"], []))
+        self.assertEqual(requirement("tell me it went well"), ([], []))
+        self.assertEqual(requirement("in [http] set retry_ttl = 40 (see docs/change_02.md)"), ([], ["retry_ttl"]))
+
+
 if __name__ == "__main__":
     unittest.main()

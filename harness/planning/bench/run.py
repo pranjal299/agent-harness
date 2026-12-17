@@ -82,13 +82,47 @@ EXPERIMENTS["stop: checklist"] = (T.PlanChecklistTask, "full", _STOP)
 EXPERIMENTS["stop: fanout"] = (T.PlanFanoutTask, "full", _STOP)
 EXPERIMENTS["stop: maze anchor=0.20"] = (maze_with_anchor(0.20), "full", _STOP)
 
+from harness.config import recommended as _recommended
+
+
+def rcfg(*mods: str, base=None, **extra) -> HarnessConfig:
+    c = base or _recommended()
+    for m in mods:
+        c = c.without(m[1:]) if m[0] == "-" else c.with_(m[1:])
+    if extra:
+        c = replace(c, extra={**c.extra, **{k.replace("__", "."): v for k, v in extra.items()}})
+    return c
+
+
+def _verify_arms(*base_mods):
+    tag = (" " + " ".join(base_mods)) if base_mods else ""
+    return [
+        (f"recommended{tag}", rcfg(*base_mods)),
+        (f"recommended{tag} (A/A)", rcfg(*base_mods)),
+        (f"+completion_checklist{tag}", rcfg(*base_mods, "+completion_checklist")),
+        (f"+request_checklist{tag}", rcfg(*base_mods, "+request_checklist")),
+        (f"+critic_review diff{tag}", rcfg(*base_mods, "+critic_review")),
+        (f"+critic_review trajectory{tag}", rcfg(*base_mods, "+critic_review", critic_review__evidence="trajectory")),
+    ]
+
+
+_NOPLAN = ("-todo_gate", "-todo_recitation")
+EXPERIMENTS["verify arms: checklist"] = (T.PlanChecklistTask, "recommended", _verify_arms())
+EXPERIMENTS["verify arms: checklist, no todo list"] = (T.PlanChecklistTask, "recommended -todo_gate -todo_recitation",
+                                                       _verify_arms(*_NOPLAN))
+EXPERIMENTS["verify arms: fanout"] = (T.PlanFanoutTask, "recommended", _verify_arms())
+EXPERIMENTS["verify arms: maze anchor=0.10"] = (maze_with_anchor(0.10), "recommended", _verify_arms())
+
 
 def _job(args):
     exp, vname, profile, seed = args
     task_cls, _, variants = EXPERIMENTS[exp]
     config = dict(variants)[vname]
     r = runner.run_episode(task_cls, seed, config, profile)
-    return exp, vname, profile, seed, {k: r[k] for k in ("success", "steps", "cost", "sim_time", "input_tokens", "error")}
+    d = {k: r[k] for k in ("success", "steps", "cost", "sim_time", "input_tokens", "error")}
+    st = r.get("stats") or {}
+    d.update({k: st.get(k, 0) for k in ("critic_calls", "critic_rejections", "critic_approvals")})
+    return exp, vname, profile, seed, d
 
 
 def wilson(k: int, n: int, z: float = 1.96) -> tuple[float, float]:
@@ -128,6 +162,12 @@ def summarize(rows: dict, seeds: list[int]) -> dict:
                     "steps": mean("steps", rs), "cost": mean("cost", rs), "time": mean("sim_time", rs),
                     "d_cost": mean("cost", rs) - mean("cost", base), "d_time": mean("sim_time", rs) - mean("sim_time", base),
                     "bugs": sum(1 for r in rs.values() if (r["error"] or "").startswith("HARNESS BUG")),
+                    "per_solved": sum(r["cost"] for r in rs.values()) / k if k else float("inf"),
+                    # reviewer quality (Northeastern/Ant-style logging): a pass that was wrong, a rejection that led to a fix
+                    "approved": sum(1 for r in rs.values() if r.get("critic_approvals")),
+                    "false_pass": sum(1 for r in rs.values() if r.get("critic_approvals") and not r["success"]),
+                    "rejected": sum(1 for r in rs.values() if r.get("critic_rejections")),
+                    "repaired": sum(1 for r in rs.values() if r.get("critic_rejections") and r["success"]),
                 }
     return out
 
@@ -140,18 +180,22 @@ def report(summary: dict, seeds: list[int], secs: float) -> str:
         "Success is the share of seeds where the task check passed, with a 95% Wilson interval. "
         "W/L counts seeds the variant won or lost against the reference config of that experiment; "
         "p is an exact sign test on those. Cost is simulated dollars per episode; time is simulated "
-        "wall-clock seconds. These are mechanism checks under stated assumptions, not real-model effect sizes.", ""]
+        "wall-clock seconds; $/solved is total cost over solved episodes. Reviewer: episodes where the reviewer "
+        "approved and the task still failed, and episodes it rejected that ended solved. "
+        "These are mechanism checks under stated assumptions, not real-model effect sizes.", ""]
     for exp, (task_cls, ref, variants) in EXPERIMENTS.items():
         lines += [f"## {exp} (task `{task_cls.family}`, reference `{ref}`)", "",
-                  "| variant | profile | success | 95% CI | W/L vs ref | p | steps | cost $ | Δcost | time s | Δtime |",
-                  "|---|---|---|---|---|---|---|---|---|---|---|"]
+                  "| variant | profile | success | 95% CI | W/L vs ref | p | steps | cost $ | Δcost | $/solved | time s | Δtime | reviewer |",
+                  "|---|---|---|---|---|---|---|---|---|---|---|---|---|"]
         for vname, _ in variants:
             for profile in PROFILES:
                 s = summary[(exp, vname, profile)]
                 bug = f" ⚠{s['bugs']} harness bugs" if s["bugs"] else ""
+                rev = (f"false pass {s['false_pass']}/{s['approved']}, repaired {s['repaired']}/{s['rejected']}"
+                       if s["approved"] or s["rejected"] else "")
                 lines.append(f"| {vname}{bug} | {profile} | {s['success']:.0%} | {s['ci'][0]:.0%}–{s['ci'][1]:.0%} | "
                              f"{s['wins']}/{s['losses']} | {s['p']:.3f} | {s['steps']:.1f} | {s['cost']:.3f} | "
-                             f"{s['d_cost']:+.3f} | {s['time']:.0f} | {s['d_time']:+.0f} |")
+                             f"{s['d_cost']:+.3f} | {s['per_solved']:.3f} | {s['time']:.0f} | {s['d_time']:+.0f} | {rev} |")
         lines.append("")
     return "\n".join(lines)
 

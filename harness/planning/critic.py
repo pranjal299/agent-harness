@@ -12,6 +12,10 @@ docs/results/planning.md). Useful where no verifier exists.
 Parameters (HarnessConfig.extra):
     critic_review.max_rounds        default 1
     critic_review.evidence_chars    default 2000
+    critic_review.evidence          default "diff": task, summary, files changed, recent results.
+                                    "trajectory": the whole transcript (tail, trajectory_chars),
+                                    the costlier variant that one verification study found no better
+    critic_review.trajectory_chars  default 24000
     critic_review.with_verifier     default False (skip when the task has an executable verifier)
 Request purpose is "review" (proposal docs/proposals/planning-review-purpose.md).
 """
@@ -29,6 +33,22 @@ REVIEW_SYSTEM = (
     "You review another agent's work before it is handed in. Compare the work with the task. "
     "Reply with one line: APPROVE, or REVISE: <the specific requirement that is not met>. "
     "Only say REVISE for a concrete, checkable problem.")
+
+
+def trajectory(agent, chars: int) -> str:
+    lines = []
+    for m in agent.messages[1:]:
+        if m.role == "assistant":
+            for c in m.tool_calls:
+                lines.append(f"> {c.name} {str(c.args)[:300]}")
+            if m.content:
+                lines.append(f"> {m.content[:500]}")
+        elif m.role == "tool":
+            lines.append(f"[{m.name}] {m.content[:1500]}")
+        else:
+            lines.append(f"[{m.role}] {m.content[:500]}")
+    text = "\n".join(lines)
+    return text[-chars:]
 
 
 def evidence(agent, chars: int) -> str:
@@ -65,8 +85,12 @@ class CriticReview(Middleware):
         has_verifier = agent.verifier is not None and agent.config.verify_before_finish
         if has_verifier and not cfg.get("critic_review.with_verifier", False):
             return None  # an executable check is stronger and cheaper than a reviewer's opinion
+        if cfg.get("critic_review.evidence", "diff") == "trajectory":
+            ev = trajectory(agent, int(cfg.get("critic_review.trajectory_chars", 24000)))
+        else:
+            ev = evidence(agent, int(cfg.get("critic_review.evidence_chars", 2000)))
         body = (f"<task>\n{agent.task_prompt}\n</task>\n<summary>\n{summary}\n</summary>\n"
-                f"<evidence>\n{evidence(agent, int(cfg.get('critic_review.evidence_chars', 2000)))}\n</evidence>")
+                f"<evidence>\n{ev}\n</evidence>")
         req = ModelRequest(system=REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
                            purpose="review", max_tokens=300)
         resp = agent.model.complete(req)
@@ -77,6 +101,8 @@ class CriticReview(Middleware):
         agent.clock.advance(resp.latency_s)
         agent.stats["critic_calls"] = agent.stats.get("critic_calls", 0) + 1
         verdict = (resp.text or "").strip()
+        if not verdict.upper().startswith("REVISE"):
+            agent.stats["critic_approvals"] = agent.stats.get("critic_approvals", 0) + 1
         if verdict.upper().startswith("REVISE"):
             self.rounds += 1
             agent.stats["critic_rejections"] = agent.stats.get("critic_rejections", 0) + 1
