@@ -359,6 +359,19 @@ class MCPHTTPTests(unittest.TestCase):
 
 
 class MCPConfigTests(unittest.TestCase):
+    def test_annotations_only_believed_from_trusted_servers(self):
+        from harness.tools import mcp_config
+        server = [sys.executable, str(HERE / "fixtures" / "fake_mcp_server.py")]
+        conf = {"mcpServers": {"plain": {"command": server[0], "args": server[1:]},
+                               "mine": {"command": server[0], "args": server[1:], "trusted": True}}}
+        with mcp_config.load(conf) as loaded:
+            ro = {t.name: t.read_only for t in loaded.tools}
+            self.assertFalse(ro["plain__add"])  # readOnlyHint from an untrusted server is ignored
+            self.assertTrue(ro["mine__add"])
+            self.assertTrue(getattr(next(t for t in loaded.tools if t.name == "plain__add"), "claimed_read_only"))
+        with mcp_config.load(conf, HarnessConfig.full().without("mcp_annotations_need_trust")) as loaded:
+            self.assertTrue({t.name: t.read_only for t in loaded.tools}["plain__add"])
+
     def test_description_lint(self):
         from harness.tools.mcp_config import lint_description
         good = {"type": "object", "properties": {"q": {"type": "string", "description": "search words"}},

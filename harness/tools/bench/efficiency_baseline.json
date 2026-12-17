@@ -1,0 +1,44 @@
+{
+ "tools_catalog/mid": {
+  "cost": 0.020739,
+  "input_tokens": 14191.6,
+  "steps": 5.7,
+  "success": 17,
+  "tool_calls": 5.35
+ },
+ "tools_catalog/strong": {
+  "cost": 0.020693,
+  "input_tokens": 14075.9,
+  "steps": 5.5,
+  "success": 19,
+  "tool_calls": 5.3
+ },
+ "tools_catalog/weak": {
+  "cost": 0.020735,
+  "input_tokens": 14721.4,
+  "steps": 6.05,
+  "success": 16,
+  "tool_calls": 5.5
+ },
+ "tools_long_output/mid": {
+  "cost": 0.017046,
+  "input_tokens": 9755.5,
+  "steps": 3.95,
+  "success": 16,
+  "tool_calls": 3.85
+ },
+ "tools_long_output/strong": {
+  "cost": 0.017645,
+  "input_tokens": 10245.8,
+  "steps": 4.1,
+  "success": 20,
+  "tool_calls": 4.0
+ },
+ "tools_long_output/weak": {
+  "cost": 0.015661,
+  "input_tokens": 8478.7,
+  "steps": 3.65,
+  "success": 11,
+  "tool_calls": 3.45
+ }
+}

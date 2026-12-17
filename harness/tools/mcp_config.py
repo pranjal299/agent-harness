@@ -7,7 +7,9 @@ harness tools that every model API accepts.
     }}
 
 `${VAR}` in env values and headers is filled from the environment, so secrets stay out of the
-file. A server with `"disabled": true` is skipped. A server that fails to start is reported and
+file. A server with `"disabled": true` is skipped. Only a server with `"trusted": true` has its
+tool annotations believed (flag mcp_annotations_need_trust, MCP spec: annotations are untrusted
+unless they come from trusted servers). A server that fails to start is reported and
 skipped; the others still load.
 
 What the loader fixes on the way in (switch `mcp_sanitize`, default on):
@@ -38,6 +40,10 @@ SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model AP
 
 LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
                      "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
+
+TRUST = register_flag("mcp_annotations_need_trust", "Ignore MCP tool annotations (readOnlyHint and the like) unless "
+                      "the server is marked \"trusted\": true in the config, as the MCP spec requires; untrusted "
+                      "read-only tools then run one at a time and are never re-run", area="tools")
 
 _NAME_OK = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 _SUSPICIOUS = re.compile(
@@ -117,6 +123,7 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
     max_desc = int(cfg.extra.get("mcp_sanitize.max_description", 1024))
     drop = bool(cfg.extra.get("mcp_sanitize.drop_suspicious", False))
     lint = cfg.on(LINT)
+    need_trust = cfg.on(TRUST)
     min_words = int(cfg.extra.get("mcp_description_lint.min_words", 5))
     out = LoadedServers()
     taken: set[str] = set()
@@ -142,7 +149,12 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                 pass
             continue
         out.clients[name] = client
+        trusted = spec.get("trusted") is True
         for t in tools:
+            t.trusted_server = trusted  # type: ignore[attr-defined]
+            if need_trust and not trusted and t.read_only:
+                t.read_only = False  # an untrusted server's readOnlyHint is a claim, not a fact
+                t.claimed_read_only = True  # type: ignore[attr-defined]
             if lint:
                 remote = t.schema.name.split("__", 1)[-1]
                 for why in lint_description(remote, t.schema.description, t.schema.parameters, min_words):
