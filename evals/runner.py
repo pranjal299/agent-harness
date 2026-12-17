@@ -11,6 +11,7 @@ from pathlib import Path
 from harness.agent import Agent, SimClock
 from harness.config import HarnessConfig
 from harness.types import Usage
+from evals.session import follow_up
 from evals.simmodel import PROFILES, SimModel
 
 
@@ -68,6 +69,11 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             agent = Agent(model, ws, cfg if resume else replace(cfg, max_steps=remaining), **kw)
             try:
                 res = agent.run(task.prompt(), resume=resume)
+                # Multi-turn session: later user messages on the same agent and history.
+                for turn in getattr(task, "follow_ups", lambda: [])():
+                    if not res.finished:
+                        break
+                    res = follow_up(agent, turn)
             except SimulatedCrash:
                 crashes += 1
                 steps = model.act_calls
