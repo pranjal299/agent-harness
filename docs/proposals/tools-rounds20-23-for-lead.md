@@ -197,3 +197,10 @@ With the ledger on, no change in questions. Details: tools-round53.md.
 Rule-based smell report for MCP tools (in .harness/mcp-lint.json, under the existing lint flag), and a short
 load-time line on MCP tools that may change data without saying so. Lines the harness appends are now kept out of
 the tool-search index; without that, recall@1 fell by up to 16 points. Details: tools-round54.md.
+
+## Round 55: edit_diagnostics
+- After a Python edit, the tool result says which names the edit left undefined (with "did you
+  mean"), which removed definitions are still used, and which other files import a removed name.
+- Bench on 1,000 injected faults per seed: 97 to 100% flagged; 0 notes on 2,400 clean edits over
+  3 seeds; edit_lint catches none of them. Ablation identical (no typos in sim). Details in
+  docs/proposals/tools-round55.md.
