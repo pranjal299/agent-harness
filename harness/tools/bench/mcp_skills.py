@@ -124,6 +124,22 @@ def main() -> None:
                 print(f"{arm:20} command ran: {'yes' if 'ran-the-skill-script' in out and 'approval' not in out else 'no'}")
             finally:
                 c.close()
+
+        print("\nFolders (round 37): the server added an unlisted script after the listing")
+        c = start(ws, "extra,dirread", "dirs")
+        try:
+            a = Agent(ScriptedModel([]), ws, full, catalog=c.as_tools())
+            call(a, "mcp_load_skill", server="dirs", uri=GIT)
+            log = ws / "dirs.log"
+            before = len(log.read_text().split())
+            ours = call(a, "mcp_read_skill_file", server="dirs", path=".")
+            live = c.request("resources/directory/read", {"uri": "skill://git-workflow"})
+            live_names = [r["uri"].rsplit("/", 1)[-1] for r in live["resources"]]
+            print(f"live directory read lists: {', '.join(live_names)}")
+            print(f"skill folder listing shows scripts/: {'yes' if 'scripts' in ours else 'no'}; "
+                  f"resources fetched for it: {len(log.read_text().split()) - before}")
+        finally:
+            c.close()
     finally:
         shutil.rmtree(ws, ignore_errors=True)
 

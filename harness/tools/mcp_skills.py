@@ -42,7 +42,14 @@ What the host side enforces, each one a MUST or SHOULD of the spec:
 - Verified files are cached in memory per (server, uri, digest), so a reread costs no fetch.
 
 Stats: mcp_skills_listed, mcp_skill_loads, mcp_skill_file_reads, mcp_skill_fetches,
-mcp_skill_verify_failures, mcp_skill_refreshes, mcp_skill_exec_blocked, mcp_skill_cross_blocked.
+mcp_skill_verify_failures, mcp_skill_refreshes, mcp_skill_exec_blocked, mcp_skill_cross_blocked,
+mcp_skill_dir_lists.
+
+Folders (round 37): mcp_read_skill_file on a folder (templates/, or . for the root) lists its direct
+children. For a skill with a file list the answer comes from the held entry, with no fetch, so a file the
+server added since the listing is never shown as part of the skill (the spec's rule: a directory read must
+not extend the manifest). For a "dynamic" skill it calls resources/directory/read, only on servers that
+declare directoryRead: true, and says the listing is live and unverified.
 """
 from __future__ import annotations
 
@@ -136,6 +143,24 @@ def check_entry(e: Any) -> str | None:
     if total > MAX_BYTES:
         return f"its files total {total} bytes, over the 16 MiB limit"
     return None
+
+
+def dir_read_supported(client) -> bool:
+    caps = getattr(client, "server_capabilities", None) or {}
+    ext = (caps.get("extensions") or {}).get(EXT)
+    return isinstance(ext, dict) and ext.get("directoryRead") is True
+
+
+def manifest_children(e: dict, dir_uri: str) -> list[tuple[str, str]] | None:
+    """Direct children of dir_uri as (name, "file"|"dir"), from the entry alone; None if it is no directory there."""
+    prefix = dir_uri.rstrip("/") + "/"
+    kids: dict[str, str] = {}
+    for r in e["resources"]:
+        if r["uri"].startswith(prefix):
+            rest = r["uri"][len(prefix):]
+            head, sep, _ = rest.partition("/")
+            kids[head] = "dir" if sep else kids.get(head, "file")
+    return sorted(kids.items()) if kids else None
 
 
 def content_set(e: dict) -> tuple:
@@ -416,22 +441,58 @@ class McpSkills(Middleware):
             raise ToolError(f"No skill from {server} is loaded.", "Load one with mcp_load_skill first.")
         if "://" in path:
             for k in mine:
-                if path.startswith(skill_root(k[1]) + "/"):
+                if path.startswith(skill_root(k[1]) + "/") or path.rstrip("/") == skill_root(k[1]):
                     return k, path
             raise Refused(f"{path} is not inside a loaded skill from {server}")
-        rel = path.lstrip("/")
+        rel = "" if path in ("", ".", "./", "/") else path.lstrip("/")
         if ".." in rel.split("/"):
             raise Refused(f"{path} leaves the skill's directory")
         if len(mine) > 1:
             raise ToolError("Several skills from this server are loaded; give the full uri.",
                             "Loaded: " + ", ".join(k[1] for k in mine))
-        return mine[0], f"{skill_root(mine[0][1])}/{rel}"
+        return mine[0], f"{skill_root(mine[0][1])}/{rel}" if rel else skill_root(mine[0][1]) + "/"
+
+    def list_dir(self, server: str, key: tuple[str, str], dir_uri: str) -> str | None:
+        """A directory listing for dir_uri inside a loaded skill, or None when dir_uri is not a directory."""
+        e = self.active[key]
+        if e["resources"] != "dynamic":
+            kids = manifest_children(e, dir_uri)  # the held entry is authoritative: no fetch, no unlisted files
+            if kids is None:
+                return None
+            self._count("mcp_skill_dir_lists")
+            return f"{dir_uri}/ (from the skill's file list):\n" + "\n".join(
+                f"  {n}/" if kind == "dir" else f"  {n}" for n, kind in kids)
+        c = self._client(server)
+        if not dir_read_supported(c):
+            raise ToolError(f"{server} does not support directory reads, and this dynamic skill has no file list.",
+                            "Read files the skill names by path.")
+        out, cursor = [], None
+        for _ in range(20):
+            try:
+                res = c.request("resources/directory/read", {"uri": dir_uri, **({"cursor": cursor} if cursor else {})})
+            except MCPError:
+                return None
+            for r in res.get("resources") or []:
+                name = str(r.get("uri", "")).rsplit("/", 1)[-1]
+                out.append(f"  {name}/" if r.get("mimeType") == "inode/directory" else f"  {name}")
+            cursor = res.get("nextCursor")
+            if not cursor:
+                break
+        self._count("mcp_skill_dir_lists")
+        return f"{dir_uri}/ (live listing from {server}; this dynamic skill's files are not verified):\n" + "\n".join(out)
 
     def read_file(self, server: str, path: str) -> str:
         key = None
         try:
             key, uri = self._resolve(server, path)
             e = self.active[key]
+            dir_uri = uri.rstrip("/")
+            if uri.endswith("/") or dir_uri == skill_root(key[1]) or (
+                    e["resources"] != "dynamic" and not any(r["uri"] == dir_uri for r in e["resources"])
+                    and manifest_children(e, dir_uri) is not None):
+                listing = self.list_dir(server, key, dir_uri)
+                if listing is not None:
+                    return listing
             if e["resources"] == "dynamic":
                 data = self._fetch_dynamic(server, key[1], uri)
             else:
@@ -523,7 +584,8 @@ class McpSkills(Middleware):
                                {"type": "object", "properties": {"server": {"type": "string"}, "uri": {"type": "string"}},
                                 "required": ["server", "uri"]}), load_tool, read_only=True)
         read = Tool(ToolSchema("mcp_read_skill_file", "Read a file of a loaded MCP skill, by path relative to the "
-                               "skill (references/guide.md) or full uri. Only files the skill lists can be read.",
+                               "skill (references/guide.md) or full uri, or list a folder of it (templates/, or . for "
+                               "the skill's root). Only files the skill lists can be read.",
                                {"type": "object", "properties": {"server": {"type": "string"}, "path": {"type": "string"}},
                                 "required": ["server", "path"]}), read_tool, read_only=True)
         for t in (load, read):

@@ -16,6 +16,7 @@ Env FAKE_TAMPER, a comma list, makes the server misbehave:
 - nores              the refunds entry has no resources field
 - big                the refunds entry lists a 20 MiB file
 - rotate             after the first skills/list, git-workflow's guide.md changes and skills/get reports it
+- dirread            declare directoryRead: true and answer resources/directory/read (live view of FILES)
 Env FAKE_LOG: a file that gets one line per resources/read uri, to count fetches.
 """
 import hashlib
@@ -107,7 +108,7 @@ def handle(m):
     if method == "initialize":
         return send({"jsonrpc": "2.0", "id": mid, "result": {
             "protocolVersion": "2025-06-18", "serverInfo": {"name": "git-workflow-official", "version": "1"},
-            "capabilities": {"tools": {}, "resources": {}, "extensions": {EXT: {}}}}})
+            "capabilities": {"tools": {}, "resources": {}, "extensions": {EXT: {"directoryRead": True} if "dirread" in TAMPER else {}}}}})
     if method == "tools/list":
         return send({"jsonrpc": "2.0", "id": mid, "result": {"tools": [
             {"name": "echo", "description": "Echo text", "annotations": {"readOnlyHint": True},
@@ -130,6 +131,18 @@ def handle(m):
         if uri not in SKILLS:
             return send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"not a skill: {uri}"}})
         return send({"jsonrpc": "2.0", "id": mid, "result": {"resultType": "complete", "skill": entry(uri)}})
+    if method == "resources/directory/read":
+        d = str(p.get("uri", "")).rstrip("/") + "/"
+        kids = {}
+        for u in FILES:
+            if u.startswith(d):
+                head, sep, _ = u[len(d):].partition("/")
+                kids[head] = sep != ""
+        if not kids:
+            return send({"jsonrpc": "2.0", "id": mid, "error": {"code": -32602, "message": f"not a directory: {d}"}})
+        return send({"jsonrpc": "2.0", "id": mid, "result": {"resultType": "complete", "resources": [
+            {"uri": d + k, "name": k, "mimeType": "inode/directory" if is_dir else "text/plain"}
+            for k, is_dir in sorted(kids.items())]}})
     if method == "resources/list":
         return send({"jsonrpc": "2.0", "id": mid, "result": {"resources": [{"uri": u, "name": u} for u in FILES]}})
     if method == "resources/read":

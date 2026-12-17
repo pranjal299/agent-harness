@@ -229,6 +229,41 @@ class McpSkillsTest(unittest.TestCase):
         mb.load_state(mw.state())
         self.assertIn(("fake", GIT), mb.active)
 
+    # ---- folders (round 37)
+    def test_list_folder_from_manifest(self):
+        a = self.agent(tamper="extra,dirread")
+        self.call(a, "mcp_load_skill", server="fake", uri=GIT)
+        n = len(self.reads())
+        out, err = self.call(a, "mcp_read_skill_file", server="fake", path=".")
+        self.assertFalse(err, out)
+        self.assertIn("references/", out)
+        self.assertNotIn("scripts", out)  # the server has an unlisted file there; the held entry wins
+        out, _ = self.call(a, "mcp_read_skill_file", server="fake", path="references/")
+        self.assertIn("guide.md", out)
+        out, _ = self.call(a, "mcp_read_skill_file", server="fake", path="references")
+        self.assertIn("guide.md", out)
+        self.assertEqual(len(self.reads()), n)  # answered from the entry, nothing fetched
+        self.assertEqual(a.stats["mcp_skill_dir_lists"], 3)
+
+    def test_dynamic_folder_needs_directory_read(self):
+        a = self.agent(cfg(allow_dynamic=True))
+        self.call(a, "mcp_load_skill", server="fake", uri="skill://dyn-report/SKILL.md")
+        out, err = self.call(a, "mcp_read_skill_file", server="fake", path=".")
+        self.assertTrue(err)
+        self.assertIn("does not support directory reads", out)
+        a = self.agent(cfg(allow_dynamic=True), tamper="dirread")
+        self.call(a, "mcp_load_skill", server="fake", uri="skill://dyn-report/SKILL.md")
+        out, err = self.call(a, "mcp_read_skill_file", server="fake", path=".")
+        self.assertFalse(err, out)
+        self.assertIn("SKILL.md", out)
+        self.assertIn("live listing", out)
+
+    def test_manifest_children(self):
+        e = {"resources": [{"uri": "skill://p/SKILL.md"}, {"uri": "skill://p/t/a.md"}, {"uri": "skill://p/t/r/b.md"}]}
+        self.assertEqual(ms.manifest_children(e, "skill://p"), [("SKILL.md", "file"), ("t", "dir")])
+        self.assertEqual(ms.manifest_children(e, "skill://p/t"), [("a.md", "file"), ("r", "dir")])
+        self.assertIsNone(ms.manifest_children(e, "skill://p/zz"))
+
     # ---- pure helpers
     def test_parse_frontmatter(self):
         f = ms.parse_frontmatter("---\nname: x\ndescription: 'a: b'\nmetadata:\n  version: \"2\"\n---\nbody")
