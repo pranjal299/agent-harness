@@ -39,6 +39,12 @@ JOB_LOGS = register_flag("bash_job_logs", "Keep the output of background jobs st
                          ".harness/jobs/ (instead of an unlinked temp file nobody can read), name them in the note, "
                          "and on each later bash call report a job's new output and when it exits. Needs "
                          "bash_background_ok", area="tools")
+KEEP = register_flag("bash_keep_services", "When the harness process exits, leave running the background jobs from "
+                     "bash that serve a TCP port or were started with nohup/disown (services a task may need after "
+                     "the run, e.g. a server a grader checks), and stop only the rest as before; survivors are "
+                     "listed with a stop command in .harness/jobs/kept.json. Killing every job at exit broke 3 "
+                     "Terminal-Bench tasks for one harness (2/36 vs 36/36 for others, DeepSeek Harness study). "
+                     "end_run_jobs(ctx) applies the same rule at the end of a run", area="tools")
 TAIL_LINES, TAIL_CHARS = 30, 3000
 JOB_NOTE_LINES = 5
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
@@ -75,6 +81,86 @@ def clean_output(text: str, min_run: int = 3) -> str:
     return "\n".join(out)
 _LIVE_GROUPS: set[int] = set()  # background process groups started by bash, stopped at interpreter exit
 _MOVED: dict[int, subprocess.Popen] = {}  # shells moved to the background on timeout, reaped when stopped
+_KEPT_PROCS: list[subprocess.Popen] = []
+_JOB_META: dict[int, dict] = {}  # pgid -> command, state dir, log, whether bash_keep_services was on
+_DETACH = re.compile(r"(^|[\s;&|(])(nohup|disown)\b")
+
+
+def _group_pids(pgid: int) -> list[int]:
+    out = []
+    try:
+        names = os.listdir("/proc")
+    except OSError:
+        return out
+    for d in names:
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"/proc/{d}/stat") as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[2]) == pgid and fields[0] != "Z":
+            out.append(int(d))
+    return out
+
+
+def listening_ports(pgid: int) -> list[int]:
+    """TCP ports that a process in the group is listening on (Linux /proc; [] elsewhere)."""
+    inodes = set()
+    for pid in _group_pids(pgid):
+        try:
+            fds = os.listdir(f"/proc/{pid}/fd")
+        except OSError:
+            continue
+        for fd in fds:
+            try:
+                link = os.readlink(f"/proc/{pid}/fd/{fd}")
+            except OSError:
+                continue
+            if link.startswith("socket:["):
+                inodes.add(link[8:-1])
+    if not inodes:
+        return []
+    ports = set()
+    for table in ("/proc/net/tcp", "/proc/net/tcp6"):
+        try:
+            with open(table) as f:
+                rows = f.read().splitlines()[1:]
+        except OSError:
+            continue
+        for row in rows:
+            cols = row.split()
+            if len(cols) > 9 and cols[3] == "0A" and cols[9] in inodes:  # 0A = LISTEN
+                ports.add(int(cols[1].rsplit(":", 1)[1], 16))
+    return sorted(ports)
+
+
+def _keep_reason(pgid: int) -> str:
+    """Why a job should outlive the run ("" if it should not): it serves a port, or the model detached it."""
+    meta = _JOB_META.get(pgid) or {}
+    if not meta.get("keep_flag"):
+        return ""
+    ports = listening_ports(pgid)
+    if ports:
+        return "serves port " + ", ".join(map(str, ports))
+    if _DETACH.search(meta.get("cmd", "")):
+        return "started with nohup or disown"
+    return ""
+
+
+def _lifetime_note(ctx) -> str:
+    """Said once per run, with the first background job: what happens to jobs when the harness exits."""
+    if not ctx.config.on(KEEP) or ctx.__dict__.get("bash_lifetime_said"):
+        return ""
+    ctx.__dict__["bash_lifetime_said"] = True
+    return (" When the harness exits, jobs that serve a port or were started with nohup keep running; "
+            "the others are stopped.")
+
+
+def _remember(pgid: int, ctx, cmd: str, log=None) -> None:
+    _JOB_META[pgid] = {"cmd": cmd, "state_dir": str(ctx.state_dir.resolve()), "log": str(log) if log else "",
+                       "keep_flag": ctx.config.on(KEEP)}
 
 
 def _group_alive(pgid: int) -> bool:
@@ -120,7 +206,53 @@ def stop_background(groups=None) -> int:
     return n
 
 
-atexit.register(stop_background)
+def _record_kept(kept: list[tuple[int, str]]) -> None:
+    """Add survivors to .harness/jobs/kept.json in each run's state dir, with how to stop them."""
+    import json
+    by_dir: dict[str, list[dict]] = {}
+    for pgid, why in kept:
+        meta = _JOB_META.get(pgid) or {}
+        if meta.get("state_dir"):
+            by_dir.setdefault(meta["state_dir"], []).append(
+                {"pgid": pgid, "command": meta.get("cmd", ""), "why": why, "log": meta.get("log", ""),
+                 "stop": f"kill -- -{pgid}", "left_at": time.strftime("%Y-%m-%dT%H:%M:%S%z")})
+    for d, rows in by_dir.items():
+        path = os.path.join(d, "jobs", "kept.json")
+        try:
+            os.makedirs(os.path.dirname(path), exist_ok=True)
+            old = json.loads(open(path).read()) if os.path.exists(path) else []
+            old = [r for r in old if r.get("pgid") not in {x["pgid"] for x in rows}]
+            with open(path, "w") as f:
+                json.dump(old + rows, f, indent=1)
+        except (OSError, ValueError):
+            pass
+
+
+def stop_scratch_jobs(groups=None) -> tuple[int, list[tuple[int, str]]]:
+    """Stop background groups except those that should outlive the run (see _keep_reason). Returns
+    (how many were stopped, [(pgid, why kept)]). Kept groups stop being tracked and are recorded."""
+    pool = list(_LIVE_GROUPS if groups is None else groups)
+    kept = [(g, why) for g in pool if _group_alive(g) for why in [_keep_reason(g)] if why]
+    keep_ids = {g for g, _ in kept}
+    stopped = stop_background([g for g in pool if g not in keep_ids])
+    for g in keep_ids:
+        _LIVE_GROUPS.discard(g)
+        proc = _MOVED.pop(g, None)
+        if proc is not None:
+            _KEPT_PROCS.append(proc)  # held, so no "still running" warning fires while it serves
+    _record_kept(kept)
+    return stopped, kept
+
+
+def end_run_jobs(ctx) -> dict:
+    """End-of-run rule for one run's jobs: stop scratch jobs, keep services. For a core run-end hook."""
+    stopped, kept = stop_scratch_jobs(ctx.__dict__.get("bash_background", []))
+    for job in ctx.__dict__.get("bash_jobs", []):
+        job["done"] = True
+    return {"stopped": stopped, "kept": [{"pgid": g, "why": w} for g, w in kept]}
+
+
+atexit.register(stop_scratch_jobs)
 
 
 def _tail(text: str, clean: bool = False) -> str:
@@ -167,6 +299,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
                 n, (po, pe) = named
                 _LIVE_GROUPS.add(p.pid)
                 _MOVED[p.pid] = p
+                _remember(p.pid, ctx, cmd, po)
                 ctx.__dict__.setdefault("bash_background", []).append(p.pid)
                 ctx.__dict__.setdefault("bash_jobs", []).append(
                     {"n": n, "pgid": p.pid, "out": po, "err": pe, "pos": [fo.tell(), fe.tell()], "done": False,
@@ -177,7 +310,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
                 note = (f"[still running after {timeout}s, so it was moved to the background as job {n} (process "
                         f"group {p.pid}) instead of being stopped. Its output keeps going to {ctx.rel(po)}; later "
                         f"bash calls report new output and its exit code when it ends ({wait}, or do other "
-                        f"work). Stop it with `kill -- -{p.pid}`.]")
+                        f"work). Stop it with `kill -- -{p.pid}`.{_lifetime_note(ctx)}]")
                 return subprocess.CompletedProcess(cmd, 0, out, (err + "\n" if err else "") + note)
             try:
                 os.killpg(p.pid, signal.SIGKILL)
@@ -194,6 +327,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
         sizes = (fo.tell(), fe.tell())
     if _group_alive(p.pid):
         _LIVE_GROUPS.add(p.pid)
+        _remember(p.pid, ctx, cmd, named[1][0] if named else None)
         groups = ctx.__dict__.setdefault("bash_background", [])
         groups.append(p.pid)
         if named:
@@ -207,7 +341,8 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
             where = ("its later output is not captured, so redirect it to a file to read it, e.g. "
                      "`cmd > job.log 2>&1 &`")
         err = (err + "\n" if err else "") + (
-            f"[background job still running (process group {p.pid}); {where}. Stop it with `kill -- -{p.pid}`.]")
+            f"[background job still running (process group {p.pid}); {where}. Stop it with `kill -- -{p.pid}`."
+            f"{_lifetime_note(ctx)}]")
     if not keep:
         _drop(named)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
