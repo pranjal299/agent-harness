@@ -32,10 +32,18 @@ from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
 
 PROTOCOL_VERSION = "2025-06-18"
+TASKS_EXT = "io.modelcontextprotocol/tasks"  # SEP-2663: tools/call may answer with a task handle to poll
+
+
+# SEP-2549: results that carry ttlMs/cacheScope, and the change notice that invalidates each one
+CACHEABLE = {"tools/list": "tools", "prompts/list": "prompts", "resources/list": "resources",
+             "resources/templates/list": "resources", "resources/read": "read"}
 
 
 class MCPError(Exception):
-    pass
+    def __init__(self, message: str = "", code: int | None = None):
+        super().__init__(message)
+        self.code = code  # the server's JSON-RPC error code; None for timeouts and lost connections
 
 
 class MCPClient:
@@ -62,7 +70,22 @@ class MCPClient:
         self.max_call_s = 300.0  # hard cap on one call even while progress keeps arriving
         self._activity: dict[int, float] = {}
         self._progress: dict[str, tuple[int, dict]] = {}
-        self.counters = {"timeouts": 0, "cancels_sent": 0, "progress_notes": 0}
+        self.counters = {"timeouts": 0, "cancels_sent": 0, "progress_notes": 0,
+                         "tasks": 0, "task_polls": 0, "tasks_resumed": 0, "task_cancels": 0}
+        # round 32: MCP Tasks extension (set by the loader from the mcp_tasks flag)
+        self.tasks_enabled = False  # offer the extension on each tools/call and poll any task handle
+        self.task_poll_min_s = 0.05  # floor on the server's pollIntervalMs, so a 0 does not spin
+        self.task_poll_max_s = 10.0  # ceiling, so a huge interval does not hide a finished job
+        # round 39: SEP-2549 cache hints on list and read results (set by the loader from mcp_list_ttl)
+        self.list_ttl = False  # keep results that carry ttlMs until they go stale
+        self.ttl_max_s = 3600.0  # ceiling on a server's ttlMs, so a huge value cannot pin old data
+        self._cache: dict[tuple[str, str], tuple[float, dict, str]] = {}  # key -> (fresh until, result, uri)
+        self._cache_gen = {"tools": 0, "prompts": 0, "resources": 0, "read": 0}
+        self.stale_retry_s = 15.0  # after a failed re-fetch, the stale copy is used this long (doubling)
+        self._backoff: dict[tuple[str, str], float] = {}
+        self.tools_fresh_until: float | None = None  # earliest page expiry, when every page gave ttlMs > 0
+        self.counters.update({"list_hits": 0, "list_fetches": 0, "list_stale_served": 0,
+                              "list_invalidations": 0, "ttl_clamped": 0})
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -147,7 +170,14 @@ class MCPClient:
         elif "method" in msg and "id" in msg:
             self._answer_server_request(msg)
         elif msg.get("method") == "notifications/tools/list_changed":
+            self.invalidate("tools")
             self.tools_changed.set()  # the mcp_list_changed middleware re-lists before the next turn
+        elif msg.get("method") == "notifications/resources/list_changed":
+            self.invalidate("resources")
+        elif msg.get("method") == "notifications/prompts/list_changed":
+            self.invalidate("prompts")
+        elif msg.get("method") == "notifications/resources/updated":
+            self.invalidate("read", str((msg.get("params") or {}).get("uri", "")))
         elif msg.get("method") == "notifications/progress":
             p = msg.get("params") or {}
             with self._lock:
@@ -227,8 +257,80 @@ class MCPClient:
                 self._progress.pop(token, None)
         if "error" in resp:
             e = resp["error"]
-            raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})")
+            raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})",
+                           code=e.get("code") if isinstance(e.get("code"), int) else -32603)
         return resp.get("result", {})
+
+    # ------------------------------------------------- SEP-2549 cache hints
+    def _ttl_s(self, res: dict) -> float | None:
+        """Seconds a result stays fresh, or None when it may not be kept (no ttlMs, unknown scope).
+        A negative ttlMs counts as 0; one above ttl_max_s is cut to it."""
+        ttl = res.get("ttlMs")
+        if isinstance(ttl, bool) or not isinstance(ttl, (int, float)):
+            return None
+        if res.get("cacheScope", "public") not in ("public", "private"):
+            return None  # this cache belongs to one user, so private is fine; an unknown scope is not
+        s = max(float(ttl), 0.0) / 1000.0
+        if s > self.ttl_max_s:
+            self.counters["ttl_clamped"] += 1
+            s = self.ttl_max_s
+        return s
+
+    def cached_request(self, method: str, params: dict | None = None, **kw) -> dict:
+        """request(), but a result that carried ttlMs is reused while fresh. A stale copy is served
+        when the re-fetch times out or the connection is lost (not when the server answers an error)."""
+        group = CACHEABLE.get(method)
+        if not self.list_ttl or group is None:
+            return self.request(method, params, **kw)
+        key = (method, json.dumps(params or {}, sort_keys=True))
+        with self._lock:
+            hit = self._cache.get(key)
+            gen = self._cache_gen[group]
+        if hit and time.monotonic() < hit[0]:
+            self.counters["list_hits"] += 1
+            return hit[1]
+        try:
+            res = self.request(method, params, **kw)
+        except MCPError as e:
+            if hit is not None and e.code is None:
+                # keep the stale copy, and wait before asking again: 15s, doubling up to 10 minutes
+                wait = min(self._backoff.get(key, self.stale_retry_s / 2) * 2, 600.0)
+                with self._lock:
+                    self._backoff[key] = wait
+                    if key in self._cache:
+                        self._cache[key] = (time.monotonic() + wait, *self._cache[key][1:])
+                self.counters["list_stale_served"] += 1
+                return hit[1]
+            raise
+        self._backoff.pop(key, None)
+        self.counters["list_fetches"] += 1
+        ttl = self._ttl_s(res)
+        with self._lock:
+            if ttl is not None and self._cache_gen[group] == gen:  # no change notice arrived meanwhile
+                self._cache[key] = (time.monotonic() + ttl, res, str((params or {}).get("uri", "")))
+            elif ttl is None:
+                self._cache.pop(key, None)
+        return res
+
+    def fresh_until(self, method: str, params: dict | None = None) -> float | None:
+        """When a cached result goes stale (monotonic clock), or None when it is not cached."""
+        hit = self._cache.get((method, json.dumps(params or {}, sort_keys=True)))
+        return hit[0] if hit else None
+
+    def invalidate(self, group: str, uri: str | None = None) -> None:
+        with self._lock:
+            self._cache_gen[group] = self._cache_gen.get(group, 0) + 1
+            drop = [k for k, v in self._cache.items() if CACHEABLE.get(k[0]) == group and (uri is None or v[2] == uri)]
+            for k in drop:
+                del self._cache[k]
+            if group == "tools":
+                self.tools_fresh_until = None
+        if drop:
+            self.counters["list_invalidations"] += 1
+
+    def tools_stale(self) -> bool:
+        """True once a tools/list whose every page gave ttlMs > 0 has gone stale: time to re-list."""
+        return bool(self.list_ttl and self.tools_fresh_until is not None and time.monotonic() >= self.tools_fresh_until)
 
     def _abandon(self, rid: int) -> None:
         """Stop reading a request the client gave up on (the HTTP client closes its stream)."""
@@ -241,29 +343,144 @@ class MCPClient:
 
     # ---------------------------------------------------------------- tools
     def list_tools(self) -> list[dict]:
-        tools, cursor = [], None
-        while True:
-            res = self.request("tools/list", {"cursor": cursor} if cursor else {})
-            tools.extend(res.get("tools", []))
-            cursor = res.get("nextCursor")
-            if not cursor:
-                return tools
+        for attempt in (0, 1):
+            tools, cursor, until = [], None, float("inf")
+            try:
+                while True:
+                    params = {"cursor": cursor} if cursor else {}
+                    res = self.cached_request("tools/list", params)
+                    tools.extend(res.get("tools", []))
+                    ttl = res.get("ttlMs")
+                    positive = isinstance(ttl, (int, float)) and not isinstance(ttl, bool) and ttl > 0
+                    t = self.fresh_until("tools/list", params) if positive else None
+                    until = min(until, t) if t is not None and until is not None else None
+                    cursor = res.get("nextCursor")
+                    if not cursor:
+                        self.tools_fresh_until = until if until not in (None, float("inf")) else None
+                        return tools
+            except MCPError as e:
+                # a cached early page can hold a cursor the server no longer takes: start over once
+                if attempt or not cursor or e.code != -32602 or not self.list_ttl:
+                    raise
+                self.invalidate("tools")
+        return []  # not reached
 
-    def call_tool(self, name: str, arguments: dict) -> tuple[str, bool, dict]:
+    # ------------------------------------------------------------ resources
+    def has_resources(self) -> bool:
+        return "resources" in (self.server_capabilities or {})
+
+    def list_resources(self, cursor: str | None = None) -> tuple[list[dict], list[dict], str | None]:
+        """One page of (resources, resource templates, next cursor). Templates are listed with the
+        first page only, and only by servers that support them."""
+        res = self.cached_request("resources/list", {"cursor": cursor} if cursor else {})
+        templates: list[dict] = []
+        if not cursor:
+            try:
+                templates = self.cached_request("resources/templates/list", {}).get("resourceTemplates", []) or []
+            except MCPError:
+                templates = []
+        return res.get("resources", []) or [], templates, res.get("nextCursor")
+
+    def read_resource(self, uri: str) -> list[dict]:
+        return self.cached_request("resources/read", {"uri": uri}, track_progress=True).get("contents", []) or []
+
+    def call_tool(self, name: str, arguments: dict, on_task=None, resume_task: str | None = None
+                  ) -> tuple[str, bool, dict]:
         """Returns (text for the model, is_error, structuredContent or {}).
 
         Protocol-level failures (unknown tool, bad params, timeouts) come back as
-        is_error results too, so the model can recover (MCP SEP-1303)."""
+        is_error results too, so the model can recover (MCP SEP-1303).
+
+        With tasks_enabled, the call offers the Tasks extension; if the server answers with a task
+        handle, on_task(task_id) is called and the task is polled to its end. resume_task polls an
+        existing task instead of sending the call again (after a harness restart)."""
         try:
-            res = self.request("tools/call", {"name": name, "arguments": arguments}, track_progress=True)
+            if resume_task:
+                self.counters["tasks_resumed"] += 1
+                res = self._wait_task(name, {"taskId": resume_task, "status": "working", "pollIntervalMs": 0})
+            else:
+                params: dict = {"name": name, "arguments": arguments}
+                if self.tasks_enabled:
+                    params["_meta"] = {"io.modelcontextprotocol/clientCapabilities": {"extensions": {TASKS_EXT: {}}}}
+                res = self.request("tools/call", params, track_progress=True)
+                if res.get("resultType") == "task":
+                    if not self.tasks_enabled:
+                        raise MCPError(f"tools/call on {self.name!r} returned a task handle the client did not ask for")
+                    self.counters["tasks"] += 1
+                    if on_task is not None:
+                        on_task(str(res.get("taskId")))
+                    res = self._wait_task(name, res)
         except MCPError as e:
+            if self.list_ttl and (e.code == -32601 or (e.code == -32602 and "unknown tool" in str(e).lower())):
+                self.invalidate("tools")  # the server no longer knows this tool: its list changed
+                self.tools_changed.set()
             return str(e), True, {}
         return result_text(res), bool(res.get("isError")), res.get("structuredContent") or {}
+
+    def _cancel_task(self, tid: str) -> str:
+        try:
+            self.request("tasks/cancel", {"taskId": tid}, timeout=min(self.request_timeout_s, 10))
+            self.counters["task_cancels"] += 1
+            return "; asked the server to cancel it"
+        except Exception:  # noqa: BLE001  the server may be gone; cancellation is best effort
+            return ""
+
+    def _wait_task(self, tool: str, task: dict) -> dict:
+        """Poll tasks/get until the task ends; return its CallToolResult or raise MCPError."""
+        tid = str(task.get("taskId"))
+        deadline = time.monotonic() + self.max_call_s
+        start = time.monotonic()
+        while True:
+            st = task.get("status")
+            msg = f": {task['statusMessage']}" if task.get("statusMessage") else ""
+            if st == "completed":
+                return task.get("result") or {}
+            if st == "failed":
+                err = task.get("error") or {}
+                raise MCPError(f"{tool} failed on {self.name!r}: {err.get('message')} (code {err.get('code')}){msg}")
+            if st == "cancelled":
+                raise MCPError(f"{tool} was cancelled on {self.name!r} before it finished{msg}")
+            if st == "input_required":
+                note = self._cancel_task(tid)
+                raise MCPError(f"{tool} on {self.name!r} stopped to ask for input this harness cannot give"
+                               f"{msg}{note}")
+            if _expired(task):
+                raise MCPError(f"{tool} on {self.name!r} passed its time to live while still {st}; the server "
+                               "may have dropped it")
+            if time.monotonic() >= deadline:
+                note = self._cancel_task(tid) if self.cancel_on_timeout else ""
+                self.counters["timeouts"] += 1
+                raise MCPError(f"{tool} on {self.name!r} was still {st} after {time.monotonic() - start:.0f}s"
+                               f"{msg}{note}")
+            interval = float(task.get("pollIntervalMs") or 1000) / 1000.0
+            if task.get("pollIntervalMs") == 0:  # first look after a resume: ask at once
+                interval = 0.0
+            else:
+                interval = min(max(interval, self.task_poll_min_s), self.task_poll_max_s)
+            time.sleep(max(0.0, min(interval, deadline - time.monotonic())))
+            got = self.request("tasks/get", {"taskId": tid})
+            self.counters["task_polls"] += 1
+            task = {**got, "taskId": got.get("taskId", tid)}
 
     def as_tools(self, prefix: bool = True, latency_s: float = 0.05) -> list[Tool]:
         """Harness Tools for every tool the server lists. Names are `<server>__<tool>`
         when prefix is on, so tools from several servers cannot collide."""
         return [mcp_tool(self, spec, prefix, latency_s) for spec in self.list_tools()]
+
+
+def _expired(task: dict) -> bool:
+    """True once createdAt + ttlMs has passed (SEP-2663: the client may treat the task as unusable)."""
+    ttl, created = task.get("ttlMs"), task.get("createdAt")
+    if not isinstance(ttl, (int, float)) or not created:
+        return False
+    try:
+        from datetime import datetime, timezone
+        t0 = datetime.fromisoformat(str(created).replace("Z", "+00:00"))
+        if t0.tzinfo is None:
+            t0 = t0.replace(tzinfo=timezone.utc)
+        return (datetime.now(timezone.utc) - t0).total_seconds() * 1000 > ttl
+    except ValueError:
+        return False
 
 
 def output_problem(schema: dict, structured: Any) -> str:
@@ -294,6 +511,56 @@ def result_text(res: dict) -> str:
     return "\n".join(parts)
 
 
+class TaskStore:
+    """Task ids of MCP calls still running, in .harness/mcp-tasks.json, so a harness that restarts mid-call
+    polls the same task instead of starting the work a second time (SEP-2663: clients SHOULD persist task
+    ids). Keys are hashes of server, tool and arguments, so no argument values are written to disk."""
+    _lock = threading.Lock()
+
+    def __init__(self, state_dir) -> None:
+        from pathlib import Path
+        self.path = Path(state_dir) / "mcp-tasks.json"
+
+    @staticmethod
+    def key(server: str, tool: str, args: dict) -> str:
+        import hashlib
+        raw = json.dumps([server, tool, args], sort_keys=True, default=str)
+        return hashlib.sha256(raw.encode()).hexdigest()[:32]
+
+    def _read(self) -> dict:
+        try:
+            data = json.loads(self.path.read_text())
+            return data if isinstance(data, dict) else {}
+        except (OSError, ValueError):
+            return {}
+
+    def _write(self, data: dict) -> None:
+        if not data:
+            self.path.unlink(missing_ok=True)
+            return
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self.path.with_suffix(".tmp")
+        tmp.write_text(json.dumps(data, sort_keys=True))
+        os.replace(tmp, self.path)
+
+    def get(self, key: str) -> str | None:
+        with self._lock:
+            v = self._read().get(key)
+        return v.get("task") if isinstance(v, dict) else None
+
+    def put(self, key: str, task_id: str) -> None:
+        with self._lock:
+            data = self._read()
+            data[key] = {"task": task_id, "at": time.time()}
+            self._write(data)
+
+    def drop(self, key: str) -> None:
+        with self._lock:
+            data = self._read()
+            if data.pop(key, None) is not None:
+                self._write(data)
+
+
 def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: float = 0.05) -> Tool:
     remote = spec["name"]
     ann = spec.get("annotations", {}) or {}
@@ -302,11 +569,19 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     out_schema = spec.get("outputSchema")
 
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
-        text, is_error, structured = client.call_tool(remote, args)
+        cfg = getattr(ctx, "config", None)
+        store = TaskStore(ctx.state_dir) if (getattr(client, "tasks_enabled", False) and cfg is not None
+                                             and cfg.on("mcp_tasks")) else None
+        if store is None:
+            text, is_error, structured = client.call_tool(remote, args)
+        else:
+            key = store.key(client.name, remote, args)
+            text, is_error, structured = client.call_tool(remote, args, on_task=lambda tid: store.put(key, tid),
+                                                          resume_task=store.get(key))
+            store.drop(key)  # finished, failed or given up: a retry starts a fresh call
         if is_error:
             raise ToolError(f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
-        cfg = getattr(ctx, "config", None)
         if out_schema and cfg is not None and cfg.on("mcp_output_schema"):
             problem = output_problem(out_schema, structured)
             if problem:
@@ -326,6 +601,8 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
     t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
+    t.open_world = ann.get("openWorldHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true
+    t.destructive = ann.get("destructiveHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true
     return t
 
 

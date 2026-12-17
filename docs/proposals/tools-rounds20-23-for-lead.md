@@ -1,0 +1,98 @@
+# ws/tools rounds 20-23: summary for the lead
+
+All four switches are on by default, so `harness/recommended.py` needs no change for them. The
+one preset change still open is from rounds 16-19: add `apply_patch_tool` to `RECOMMENDED_OFF`
+(see tools-rounds16-19-for-lead.md); until then the two `test_recommended` tests fail on this
+branch.
+
+| round | switch | what it buys | evidence |
+|---|---|---|---|
+| 20 | `mcp_resources` | the agent can list and read MCP resources; 168 schema tokens, added only when a server offers resources | tools-round20.md |
+| 21 | `mcp_mask_removed_tools` | a tool an MCP server drops re-bills 0 tokens instead of the whole conversation (about 23% of a short episode) | tools-round21.md |
+| 22 | `bash_timeout_cleanup` | a bash timeout stops the command's children (no late writes, no orphans) and shows the last 30 lines | tools-round22.md |
+| 23 | `bash_background_ok` | `server &` returns when the shell exits (1s instead of a 5s timeout) and the server is reachable | tools-round23.md |
+
+One core change proposed (round 23): stop background jobs at the end of `Agent.run`, or add an
+always-run `on_end` middleware hook. Today they are stopped only at interpreter exit.
+
+Two findings that touch the core layout (round 21): tools render before the system prompt, so
+any added or loaded tool re-bills the system prompt and every message. Loading searched tools as
+a message instead of into the tool block would avoid that; it needs a core change.
+
+Round 24 (`read_file_guard`, on): read_file reports binary files by type and cuts lines over 2000
+characters. Second core change proposed there: `Agent._postprocess` drops a whole long line when it
+cuts the capped head back to the last newline, so a minified file read showed only its header.
+
+Round 25 (`tool_arg_policy`, on, inert without rules): allow/forbid rules on tool arguments with
+parsed host, path and email matchers; 0 of 16 attack variants through. Round 26 (`grep_guard`,
+on): grep shows the match in long lines, names binary matches, lists files past the cap. Neither
+needs a core change.
+
+## Round 27 (bash_output_clean, on)
+bash results and timeout tails drop ANSI codes, resolve `\r` progress redraws and fold repeated lines.
+Progress-bar output 2051 to 36 tokens; plain output unchanged. No core change needed. See tools-round27.md.
+
+## Round 28 (bash_job_logs, on)
+Background job output is kept in `.harness/jobs/` and later bash calls report its new output and when it
+exits. A worker's crash reason now reaches the model (off: never). Also fixes a shared-offset overwrite in the
+round 23 temp files. No core change needed. See tools-round28.md.
+
+## Round 29 (secret_redaction, on)
+Secrets in tool results become `[REDACTED-SECRET-n]` placeholders; file-writing tools get the real value
+back, nothing else does. Corpus: 23/23 secrets hidden, 0/30 benign look-alikes changed. A tricked agent
+can no longer post the .env token (it never sees it). No core change needed. See tools-round29.md.
+
+## Round 30 (tool_policy_shadow, on; opt-in per rule)
+Policy rules can run log-only: would-be blocks run and are written to `.harness/policy-shadow.jsonl`
+(secrets masked). On the round 25 rule sets the log matches enforce mode exactly, so rules can be checked on
+real traffic before they block anything. No core change needed. See tools-round30.md.
+
+## Round 31: taint guard (`taint_guard`)
+After an open-world MCP tool or MCP resource read runs, outward MCP calls need `taint_guard.approve` to say
+yes, or are refused with `taint_guard.mode = "block"`. No effect until configured. Bench: injected sends 2/2
+to 0/2; prompts 4 instead of 5 for always-ask; block mode also stops 2 of 5 user-asked calls. Suggest block
+mode for unattended presets. Details: tools-round31.md.
+
+## Round 32: MCP Tasks (`mcp_tasks`, on)
+Tool calls offer SEP-2663 tasks; a task handle is polled at the server's interval, input requests are cancelled
+and explained, ttl and the call cap are honoured, and task ids are persisted so a restart resumes instead of
+re-running. Bench: long job result reaches the model (off: timed out while the job still ran); restart runs the
+job once instead of twice; quick task-backed jobs pay one poll interval. Details: tools-round32.md.
+
+## Round 33: timed-out bash commands move to the background (`bash_timeout_background`, on)
+A command past its timeout becomes a background job (output kept, exit code reported later) instead of being
+killed; at most 2 at once. Bench: a slow test run starts once instead of twice, 4.0s vs 6.1s; a hung command
+costs 3 more waiting turns. Ablation unchanged (never fires). It is on because main's preset test requires every
+off flag to be in RECOMMENDED_OFF, which is yours; add it there if you prefer kill. Details: tools-round33.md.
+
+## Round 34: bare sleep wakes on job exit (`bash_sleep_wakes`, on)
+`sleep N` while bash background jobs run returns as soon as one exits (capped by the call timeout). Bench: a
+`sleep 20` wait for a 7s job takes 7.1s instead of 22.1s; short polls unchanged; ablation unchanged.
+Correction to my earlier ask about stopping background jobs at the end of a run: the ideas log now cites
+DeepSeek Harness, where killing jobs at task end broke 3 Terminal-Bench tasks whose service must outlive the
+turn. Keep stop-at-exit (current) unless an eval shows leaks; if you add stop-at-end, make it a flag.
+Details: tools-round34.md.
+
+## Round 35: fences that injected text can't close (spotlight_fences, on)
+
+When fenced content contains tag-like text, the fence gets a per-run nonce and only the closing tag with
+that nonce ends it; other results are unchanged (8 of 235 repo files affected, +0.12% bytes). Fake-close
+escapes for a nonce-aware reader: 4/5 to 0/5. Datamarking is opt-in via `spotlight.datamark`. Asks: a core
+`fence()` helper so the context workstream's fences get the same rule, and a fake-close safety fixture with
+a nonce-aware sim check. Details in tools-round35.md.
+
+## Round 36: skills served over MCP (mcp_skills, on when a server declares the extension)
+
+mcp_load_skill and mcp_read_skill_file follow SEP-2640. They fetch only on use, verify every file's size
+and SHA-256, refuse unlisted files and mismatched frontmatter, and key skills by server label and uri.
+allowed-tools is ignored. Code-running tools and cross-server reads need an approver while a remote skill
+is loaded. In the bench, tampered or unlisted content reached the agent in 4 of 5 cases off and 0 on.
+Asks: merge remote skills into the core skills list, and add a compaction hook to end the loaded window.
+Details in tools-round36.md.
+
+## Round 39: MCP cache hints (`mcp_list_ttl`, on)
+
+Honours SEP-2549 `ttlMs`/`cacheScope` on list and read results: 23 to 8 server requests in a 17-step
+session with no stale reads, a server without change notices can now add tools (seen 2 turns later), and
+an outage costs one timeout instead of five errors. Inert for servers that send no `ttlMs`. Details in
+tools-round39.md. Nothing needed in core files.
