@@ -74,6 +74,13 @@ class ThinkingBinding:
         self.turns = 0          # assistant turns that carried a thinking block
         self.invalidated = 0    # of those, turns whose block a later request could no longer replay
         self.edit_requests = 0  # requests that invalidated at least one block
+        # Per request, of the last RECENT assistant turns still in the transcript, how many can replay their
+        # thinking. Old reasoning matters less than the reasoning behind the current step, so this says how
+        # much of the loss the model would actually feel.
+        self.recent_slots = 0
+        self.recent_kept = 0
+
+    RECENT = 3
 
     def observe(self, req: ModelRequest) -> None:
         if req.purpose != "act":
@@ -85,12 +92,14 @@ class ThinkingBinding:
             h.update(hashlib.sha1(b.encode()).digest())
         seen: dict[str, int] = {}
         new_here = 0
+        order: list[tuple[str, int]] = []
         for m, b in zip(req.messages, blocks[n_pre:]):
             prefix = h.hexdigest()
             bh = hashlib.sha1(b.encode()).hexdigest()
             if m.role == "assistant":
                 key = (bh, seen.get(bh, 0))
                 seen[bh] = key[1] + 1
+                order.append(key)
                 if key not in self._lost:
                     bound = self._bound.get(key)
                     if bound is None:
@@ -105,11 +114,15 @@ class ThinkingBinding:
             h.update(bytes.fromhex(bh))
         if new_here:
             self.edit_requests += 1
+        tail = order[-self.RECENT:]
+        self.recent_slots += len(tail)
+        self.recent_kept += sum(k not in self._lost for k in tail)
         self._prev_digest = h.hexdigest()
 
     def stats(self) -> dict[str, int]:
         return {"thinking_turns": self.turns, "thinking_invalidated": self.invalidated,
-                "thinking_edit_requests": self.edit_requests}
+                "thinking_edit_requests": self.edit_requests,
+                "thinking_recent_slots": self.recent_slots, "thinking_recent_kept": self.recent_kept}
 
 
 class CacheSimulator:
