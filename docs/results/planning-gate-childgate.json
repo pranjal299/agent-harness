@@ -1,0 +1,59 @@
+{
+ "verdict": "PASS",
+ "success": "PASS",
+ "cost": "PASS",
+ "pairs": 48,
+ "success_delta": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cost_rel": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "look": 2,
+ "baseline": "recommended",
+ "candidate": "recommended|+subagent_finish_gate",
+ "episodes": 96,
+ "looks": [
+  {
+   "verdict": "INCONCLUSIVE",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 24,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "look": 1
+  },
+  {
+   "verdict": "PASS",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 48,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "look": 2
+  }
+ ],
+ "max_episodes": 240,
+ "margin": 0.05,
+ "cost_margin": 0.15
+}

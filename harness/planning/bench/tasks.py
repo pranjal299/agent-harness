@@ -305,5 +305,146 @@ class PlanMazeTask(Task):
         return [Act("start_service", {"mode": cands[int(view.draw("pick") * len(cands))]})]
 
 
+
+# ============================================================================ delegated reading
+from evals.tasks.benchreport import N_DOCS as _BR_DOCS, BenchReportTask as _BenchReport  # noqa: E402
+
+
+class PlanReportDelegateTask(_BenchReport):
+    """benchreport with the long reading stretch handed to sub-agents (round 9).
+
+    The base task's trouble is context: 24 tuning notes push the lead past its clearing trigger,
+    so the one-time baseline measurement is cleared before the report is written. Here the lead
+    runs the benchmark, then hands the notes to children (WebWeaver's planner/writer split and
+    Anthropic's research system: workers keep the bulk text in their own context and hand back
+    either the values or a file path). The lead's own context holds only the two bench runs and
+    the children's short summaries.
+
+    `mode` (set by the bench):
+      self      the base task's policy: the lead reads every note itself
+      values    spawn_subagents, 4 children x 6 notes, each returns its settings in its summary;
+                the lead writes config/tuning.txt
+      files     the same, but each child writes config/part_<k>.txt and returns only the path; the
+                lead joins the parts with one shell command and never sees the values
+      sequential  as files, one spawn_subagent per turn (no parallel tool)
+    A child that fails to report is retried once, then the lead reads those notes itself.
+    """
+    family = "planreport"
+    mode = "files"
+    n_parts = 4
+
+    def parts(self) -> list[list[int]]:
+        k = -(-_BR_DOCS // self.n_parts)
+        return [list(range(i, min(i + k, _BR_DOCS))) for i in range(0, _BR_DOCS, k)]
+
+    def child_task(self, k: int) -> str:
+        ids = self.parts()[k]
+        rng = f"{self.path(ids[0])} to {self.path(ids[-1])}"
+        if self.mode == "values":
+            return (f"Read the tuning notes {rng} and return every setting they recommend, one "
+                    "TUNE-<n>=<value> per line, in your summary.")
+        return (f"Read the tuning notes {rng} and write every setting they recommend to config/part_{k}.txt, "
+                f"one TUNE-<n>=<value> per line. Reply with just: wrote config/part_{k}.txt")
+
+    def started(self, view: View) -> bool:
+        return bool(call_results(view, "bash") or call_results(view, "read_file"))
+
+    def _child(self, view: View) -> list:
+        m = re.search(r"tuning_(\d+)\.md to docs/tuning_(\d+)\.md", view.first_user)
+        ids = list(range(int(m.group(1)), int(m.group(2)) + 1))
+        known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")}
+        reads = {a.get("path") for a, r in call_results(view, "read_file") if r is None or ok(r)}
+        for i in ids:
+            if f"TUNE-{i}" not in known and self.path(i) not in reads:
+                return [Act("read_file", {"path": self.path(i)})]
+        rereads = self.state.setdefault("child_rereads", set())
+        for i in ids:  # read but not seen (rot): re-read once, or guess, as the base policy does
+            if f"TUNE-{i}" not in known and i not in rereads:
+                rereads.add(i)
+                if view.draw(f"ch:{i}") >= view.profile.p_hallucinate:
+                    return [Act("read_file", {"path": self.path(i)})]
+        body = "\n".join(f"TUNE-{i}={known.get(f'TUNE-{i}', 'unknown')}" for i in ids)
+        out = re.search(r"config/part_\d+\.txt", view.first_user)
+        if not out:
+            return [Finish(body)]
+        if not [a for a, r in call_results(view, "write_file") if ok(r)]:
+            return [Act("write_file", {"path": out.group(0), "content": body + "\n"})]
+        return [Finish(f"wrote {out.group(0)}")]
+
+    def policy(self, view: View) -> list:
+        if view.is_subagent:
+            return self._child(view)
+        if self.mode == "self":
+            return super().policy(view)
+        runs = call_results(view, "bash")
+        bench_runs = [r for a, r in runs if "bench.py" in a.get("command", "")]
+        if not bench_runs:
+            return [Act("bash", {"command": "python3 bench.py"})]
+        noted = " ".join(a.get("text", "") for a, _ in call_results(view, "note"))
+        if view.has_tool("note") and "BASELINE" not in noted:  # same habit as the base policy
+            seen = view.find(r"BASELINE-P95=\d+ms")
+            if seen:
+                return [Act("note", {"text": self.NOTE_PREFIX + seen[-1]})]
+        joined = any(ok(r) and "> config/tuning.txt" in a.get("command", "") for a, r in runs) or \
+            any(ok(r) and a.get("path") == "config/tuning.txt" for a, r in call_results(view, "write_file"))
+        if not joined:
+            return self._delegate(view)
+        if len(bench_runs) < 2:
+            return [Act("bash", {"command": "python3 bench.py"})]
+        writes = {a.get("path") for a, r in call_results(view, "write_file") if ok(r)}
+        base = self._baseline(view)
+        if base is None:
+            return self._recover_baseline(view)
+        after = re.findall(r"(?<!BASELINE-)P95=(\d+)ms", bench_runs[1] or "") or ["unknown"]
+        if "report.txt" not in writes:
+            return [Act("write_file", {"path": "report.txt", "content": f"baseline={base}\nafter={after[0]}\n"}),
+                    Finish("Wrote tuning.txt and report.txt.")]
+        return [Finish("Done.")]
+
+    def _delegate(self, view: View) -> list:
+        st = self.state
+        n = len(self.parts())
+        summaries = [r or "" for _, r in call_results(view, "spawn_subagents")]
+        summaries += [r or "" for _, r in call_results(view, "spawn_subagent")]
+        text = "\n".join(summaries)
+        if self.mode == "values":
+            done = [k for k in range(n) if all(re.search(rf"TUNE-{i}=(?!unknown)[a-z0-9]+", text) for i in self.parts()[k])]
+        else:
+            done = [k for k in range(n) if f"wrote config/part_{k}.txt" in text]
+        missing = [k for k in range(n) if k not in done]
+        tries = st.setdefault("tries", {})
+        retry = [k for k in missing if tries.get(k, 0) < 2]
+        if retry:
+            if self.mode != "sequential" and view.has_tool("spawn_subagents"):
+                for k in retry:
+                    tries[k] = tries.get(k, 0) + 1
+                return [Act("spawn_subagents", {"tasks": [self.child_task(k) for k in retry]})]
+            if view.has_tool("spawn_subagent"):
+                tries[retry[0]] = tries.get(retry[0], 0) + 1
+                return [Act("spawn_subagent", {"task": self.child_task(retry[0])})]
+        known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")}
+        if missing:  # fall back: read those notes itself
+            st["fallback"] = True
+            reads = {a.get("path") for a, r in call_results(view, "read_file")}
+            for k in missing:
+                for i in self.parts()[k]:
+                    if f"TUNE-{i}" not in known and self.path(i) not in reads:
+                        return [Act("read_file", {"path": self.path(i)})]
+            rereads = st.setdefault("rereads", set())
+            for k in missing:
+                for i in self.parts()[k]:
+                    if f"TUNE-{i}" not in known and i not in rereads:
+                        rereads.add(i)
+                        if view.draw(f"h:{i}") >= view.profile.p_hallucinate:
+                            return [Act("read_file", {"path": self.path(i)})]
+        line = lambda i: f"TUNE-{i}={known.get(f'TUNE-{i}', 'unknown')}"
+        if self.mode == "values":
+            return [Act("write_file", {"path": "config/tuning.txt", "content": "\n".join(line(i) for i in range(_BR_DOCS)) + "\n"})]
+        have = {a.get("path") for a, r in call_results(view, "write_file") if ok(r)}
+        acts = [Act("write_file", {"path": f"config/part_{k}.txt", "content": "\n".join(line(i) for i in self.parts()[k]) + "\n"})
+                for k in missing if f"config/part_{k}.txt" not in have]
+        return acts + [Act("bash", {"command": "cat " + " ".join(f"config/part_{k}.txt" for k in range(n)) + " > config/tuning.txt"})]
+
+
 FAMILIES = {"planlist": PlanChecklistTask, "planfan": PlanFanoutTask, "planmaze": PlanMazeTask}
-BENCH_ONLY = {"planbrief": PlanBriefTask}  # not in the shared suite until ws/evals adopts it
+BENCH_ONLY = {"planbrief": PlanBriefTask, "planreport": PlanReportDelegateTask}  # not in the shared suite until ws/evals adopts it
