@@ -46,6 +46,8 @@ class ToolContext:
     loaded_tools: set[str] = field(default_factory=set)
     skills: dict[str, dict[str, str]] = field(default_factory=dict)
     spill_counter: int = 0
+    # called with the resolved path before any file tool writes it; raise ToolError to refuse (protected_paths)
+    write_guards: list[Callable[[Path], None]] = field(default_factory=list)
 
     # ---------- path helpers ----------
     @property
@@ -65,6 +67,9 @@ class ToolContext:
         p = p.resolve()
         if self.policy is not None:
             self.policy.check_path(p, for_write=for_write)
+        if for_write:
+            for guard in self.write_guards:
+                guard(p)
         return p
 
     def rel(self, p: Path) -> str:

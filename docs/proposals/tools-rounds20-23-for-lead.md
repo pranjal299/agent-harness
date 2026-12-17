@@ -355,3 +355,11 @@ windows 8 to 13% and none 9 to 14%. A new strip keeps pasted blocks with mixed p
 land, 167/300 without it). Ablation over 18 families: tenth -0.7% cost, none -1.4%, same solved count within
 noise. The sim can't test whether fewer numbers hurt a real model's line references, so the default stays
 "every". Details: docs/proposals/tools-round77.md.
+
+## Round 78: protected paths that no tool can change (`protected_paths`)
+cfg.extra["protected_paths"] (globs, read-only or no-delete). File tools refuse protected paths after
+following symlinks (a write_guards hook on ToolContext.resolve, so a path inside a patch is caught too); any
+other writing call has protected files put back and new files there removed (__pycache__ left alone).
+Bench: 16 ways to change a protected test, 16/16 stopped vs 12/16 for argument rules plus a bash regex, which
+also refused copying a test out; normal work all fine; 20 ms per call with 1,000 protected files. Put-back is
+after the fact, so it is not an OS sandbox. Idea: set it on bug-fix evals' tests. Details: tools-round78.md.
