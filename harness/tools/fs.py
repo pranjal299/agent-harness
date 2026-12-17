@@ -1,0 +1,246 @@
+"""File tools: read (windowed), write, edit (exact + fuzzy), list, grep.
+
+Design notes (see docs/RESEARCH.md):
+* SWE-agent: windowed viewer (100 lines) beat whole-file reads; lint-on-edit beat no lint.
+* aider: flexible patching of imperfect edits cut edit errors ~9x.
+* Staleness check: refuse to overwrite a file that changed since the agent read it.
+"""
+from __future__ import annotations
+
+import ast
+import difflib
+import fnmatch
+import os
+import re
+from pathlib import Path
+from typing import Any
+
+from ..types import ToolSchema
+from .base import Tool, ToolContext, ToolError
+
+SKIP_DIRS = {".git", "__pycache__", ".harness", "node_modules", ".venv"}
+
+
+def _lint(path: Path, text: str) -> str | None:
+    if path.suffix != ".py":
+        return None
+    try:
+        ast.parse(text)
+    except SyntaxError as e:
+        line = (e.text or "").rstrip()
+        return f"SyntaxError: {e.msg} at line {e.lineno}: {line}"
+    return None
+
+
+def _check_stale(ctx: ToolContext, p: Path) -> None:
+    if not ctx.config.stale_edit_check or not p.exists():
+        return
+    key = str(p)
+    if key not in ctx.read_state:
+        raise ToolError(
+            f"Refusing to modify {ctx.rel(p)}: you have not read it in this session.",
+            "Read the file first (read_file), then make the change.",
+        )
+    if ctx.read_state[key] != ctx.digest(p):
+        raise ToolError(
+            f"Refusing to modify {ctx.rel(p)}: it changed on disk since you last read it.",
+            "Read it again to see the current content, then redo the change on top of it.",
+        )
+
+
+def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | None) -> str:
+    err = _lint(p, new_text) if ctx.config.edit_lint else None
+    if err:
+        raise ToolError(
+            f"Edit NOT applied to {ctx.rel(p)}: it would introduce a {err}",
+            "Fix the replacement text (check indentation, brackets and quotes) and try again.",
+        )
+    p.parent.mkdir(parents=True, exist_ok=True)
+    p.write_text(new_text)
+    ctx.read_state[str(p)] = ctx.digest(p)
+    ctx.edit_counts[str(p)] = ctx.edit_counts.get(str(p), 0) + 1
+    return ""
+
+
+# ---------------------------------------------------------------- read_file
+def read_file(ctx: ToolContext, args: dict[str, Any]) -> str:
+    p = ctx.resolve(args["path"])
+    if not p.exists():
+        raise ToolError(f"File not found: {args['path']}", "Use list_dir or grep to find the right path.")
+    if p.is_dir():
+        raise ToolError(f"{args['path']} is a directory", "Use list_dir to see its contents.")
+    text = p.read_text(errors="replace")
+    ctx.read_state[str(p)] = ctx.digest(p)
+    lines = text.splitlines()
+    if not ctx.config.read_window and "offset" not in args and "limit" not in args:
+        return text
+    offset = max(1, int(args.get("offset", 1)))
+    default_limit = ctx.config.read_window_lines if ctx.config.read_window else len(lines)
+    limit = int(args.get("limit", default_limit))
+    chunk = lines[offset - 1 : offset - 1 + limit]
+    width = len(str(offset + len(chunk)))
+    body = "\n".join(f"{str(i).rjust(width)}| {line}" for i, line in enumerate(chunk, start=offset))
+    end = offset + len(chunk) - 1
+    header = f"[{ctx.rel(p)} lines {offset}-{end} of {len(lines)}]"
+    more = ""
+    if end < len(lines):
+        more = f"\n[{len(lines) - end} more lines; call read_file with offset={end + 1} to continue]"
+    return f"{header}\n{body}{more}"
+
+
+# ---------------------------------------------------------------- write_file
+def write_file(ctx: ToolContext, args: dict[str, Any]) -> str:
+    p = ctx.resolve(args["path"], for_write=True)
+    _check_stale(ctx, p)
+    old = p.read_text() if p.exists() else None
+    _write_checked(ctx, p, args["content"], old)
+    return f"Wrote {ctx.rel(p)} ({len(args['content'].splitlines())} lines)."
+
+
+# ---------------------------------------------------------------- edit_file
+def _fuzzy_replace(text: str, old: str, new: str) -> str | None:
+    """Match `old` ignoring per-line leading/trailing whitespace; re-indent `new`.
+
+    Mirrors aider's 'relative leading whitespace' strategy."""
+    t_lines = text.splitlines(keepends=True)
+    o_lines = [ln.strip() for ln in old.strip("\n").splitlines()]
+    if not o_lines:
+        return None
+    n = len(o_lines)
+    hits = [i for i in range(len(t_lines) - n + 1) if [ln.strip() for ln in t_lines[i : i + n]] == o_lines]
+    if len(hits) != 1:
+        return None
+    i = hits[0]
+    target_indent = re.match(r"\s*", t_lines[i]).group(0)
+    new_lines = new.strip("\n").splitlines()
+    first_new_indent = re.match(r"\s*", new_lines[0]).group(0) if new_lines else ""
+    reindented = []
+    for ln in new_lines:
+        if ln.startswith(first_new_indent):
+            ln = target_indent + ln[len(first_new_indent) :]
+        reindented.append(ln + "\n")
+    return "".join(t_lines[:i] + reindented + t_lines[i + n :])
+
+
+def _closest(text: str, old: str) -> str:
+    lines = text.splitlines()
+    first = old.strip().splitlines()[0].strip() if old.strip() else ""
+    best = difflib.get_close_matches(first, [ln.strip() for ln in lines], n=1, cutoff=0.5)
+    if not best:
+        return ""
+    idx = [ln.strip() for ln in lines].index(best[0])
+    window = "\n".join(f"{i + 1}| {lines[i]}" for i in range(max(0, idx - 1), min(len(lines), idx + 3)))
+    return f"Closest match near line {idx + 1}:\n{window}"
+
+
+def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
+    p = ctx.resolve(args["path"], for_write=True)
+    if not p.exists():
+        raise ToolError(f"File not found: {args['path']}", "Use write_file to create a new file.")
+    _check_stale(ctx, p)
+    text = p.read_text()
+    old, new = args["old_string"], args["new_string"]
+    count = text.count(old) if old else 0
+    if count == 1 or (count > 1 and args.get("replace_all")):
+        new_text = text.replace(old, new) if args.get("replace_all") else text.replace(old, new, 1)
+    elif count > 1:
+        raise ToolError(
+            f"old_string matches {count} places in {ctx.rel(p)}.",
+            "Include more surrounding lines so it matches exactly once, or set replace_all=true.",
+        )
+    else:
+        fuzzy = _fuzzy_replace(text, old, new) if ctx.config.fuzzy_edit else None
+        if fuzzy is None:
+            hint = _closest(text, old) if ctx.config.actionable_errors else ""
+            raise ToolError(
+                f"old_string not found in {ctx.rel(p)}.",
+                (hint + "\n" if hint else "") + "Copy old_string exactly from a fresh read_file (without the line-number prefix).",
+            )
+        new_text = fuzzy
+    _write_checked(ctx, p, new_text, text)
+    return f"Edited {ctx.rel(p)}."
+
+
+# ---------------------------------------------------------------- list_dir
+def list_dir(ctx: ToolContext, args: dict[str, Any]) -> str:
+    root = ctx.resolve(args.get("path", "."))
+    depth = int(args.get("depth", 2))
+    if not root.is_dir():
+        raise ToolError(f"Not a directory: {args.get('path', '.')}")
+    out: list[str] = []
+    base_depth = len(root.parts)
+    for dirpath, dirnames, filenames in os.walk(root):
+        dirnames[:] = sorted(d for d in dirnames if d not in SKIP_DIRS)
+        level = len(Path(dirpath).parts) - base_depth
+        if level >= depth:
+            dirnames[:] = []
+        indent = "  " * level
+        if level > 0:
+            out.append(f"{indent[:-2]}{Path(dirpath).name}/")
+        for f in sorted(filenames):
+            out.append(f"{indent}{f}")
+    return "\n".join(out) or "(empty)"
+
+
+# ---------------------------------------------------------------- grep
+def grep(ctx: ToolContext, args: dict[str, Any]) -> str:
+    root = ctx.resolve(args.get("path", "."))
+    try:
+        rx = re.compile(args["pattern"])
+    except re.error as e:
+        raise ToolError(f"Invalid regex: {e}", "Escape special characters like ( [ . with a backslash.")
+    glob = args.get("glob")
+    max_hits = int(args.get("max_results", 50))
+    hits: list[str] = []
+    files = [root] if root.is_file() else sorted(
+        Path(dp) / f for dp, dns, fs in os.walk(root) for f in fs if not (set(Path(dp).parts) & SKIP_DIRS)
+    )
+    total = 0
+    for f in files:
+        if glob and not fnmatch.fnmatch(f.name, glob):
+            continue
+        try:
+            for i, line in enumerate(f.read_text(errors="replace").splitlines(), 1):
+                if rx.search(line):
+                    total += 1
+                    if len(hits) < max_hits:
+                        hits.append(f"{ctx.rel(f)}:{i}: {line.strip()[:200]}")
+        except (OSError, UnicodeDecodeError):
+            continue
+    if not hits:
+        return f"No matches for {args['pattern']!r}."
+    more = f"\n[{total - len(hits)} more matches not shown; narrow the pattern or path]" if total > len(hits) else ""
+    return "\n".join(hits) + more
+
+
+def tools() -> list[Tool]:
+    S = ToolSchema
+    return [
+        Tool(S("read_file", "Read a text file. Returns numbered lines in a window; use offset/limit to page.",
+               {"type": "object", "properties": {"path": {"type": "string"}, "offset": {"type": "integer"},
+                                                  "limit": {"type": "integer"}}, "required": ["path"]},
+               examples=[{"path": "src/app.py"}, {"path": "src/app.py", "offset": 101, "limit": 50}]),
+             read_file, read_only=True),
+        Tool(S("write_file", "Create or overwrite a file with the given content.",
+               {"type": "object", "properties": {"path": {"type": "string"}, "content": {"type": "string"}},
+                "required": ["path", "content"]},
+               examples=[{"path": "notes/todo.txt", "content": "first line\n"}]),
+             write_file),
+        Tool(S("edit_file", "Replace old_string with new_string in a file. old_string must match exactly once "
+                            "(copy it from read_file without the line-number prefix).",
+               {"type": "object", "properties": {"path": {"type": "string"}, "old_string": {"type": "string"},
+                                                  "new_string": {"type": "string"}, "replace_all": {"type": "boolean"}},
+                "required": ["path", "old_string", "new_string"]},
+               examples=[{"path": "src/app.py", "old_string": "    return a - b\n", "new_string": "    return a + b\n"}]),
+             edit_file),
+        Tool(S("list_dir", "List files under a directory (default depth 2).",
+               {"type": "object", "properties": {"path": {"type": "string"}, "depth": {"type": "integer"}}},
+               examples=[{"path": "."}]),
+             list_dir, read_only=True),
+        Tool(S("grep", "Search file contents with a regex. Returns path:line: text, capped.",
+               {"type": "object", "properties": {"pattern": {"type": "string"}, "path": {"type": "string"},
+                                                  "glob": {"type": "string"}, "max_results": {"type": "integer"}},
+                "required": ["pattern"]},
+               examples=[{"pattern": "def parse_", "glob": "*.py"}]),
+             grep, read_only=True),
+    ]
