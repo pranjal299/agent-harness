@@ -1,0 +1,542 @@
+{
+ "planbrief|recommended|weak": {
+  "success": 1.0,
+  "cost": 0.36092962,
+  "per_solved": 0.36092962,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.066666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|recommended|mid": {
+  "success": 1.0,
+  "cost": 0.33667577000000004,
+  "per_solved": 0.33667577000000004,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|recommended|strong": {
+  "success": 1.0,
+  "cost": 0.323369325,
+  "per_solved": 0.323369325,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.1,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+planner_pass|weak": {
+  "success": 1.0,
+  "cost": 0.44908182500000005,
+  "per_solved": 0.44908182500000005,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.966666666666665,
+  "plan_complete": 0.3,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+planner_pass|mid": {
+  "success": 1.0,
+  "cost": 0.424840735,
+  "per_solved": 0.424840735,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 0.7333333333333333,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+planner_pass|strong": {
+  "success": 1.0,
+  "cost": 0.411442415,
+  "per_solved": 0.411442415,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.166666666666668,
+  "plan_complete": 0.9333333333333333,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+planner_pass, strong planner|weak": {
+  "success": 1.0,
+  "cost": 0.44952815,
+  "per_solved": 0.44952815,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.0,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+planner_pass, strong planner|mid": {
+  "success": 1.0,
+  "cost": 0.4249634,
+  "per_solved": 0.4249634,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+planner_pass, strong planner|strong": {
+  "success": 1.0,
+  "cost": 0.4114772,
+  "per_solved": 0.4114772,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.1,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|+request_checklist|weak": {
+  "success": 1.0,
+  "cost": 0.36092962,
+  "per_solved": 0.36092962,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.066666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+request_checklist|mid": {
+  "success": 1.0,
+  "cost": 0.33667577000000004,
+  "per_solved": 0.33667577000000004,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+request_checklist|strong": {
+  "success": 1.0,
+  "cost": 0.323369325,
+  "per_solved": 0.323369325,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.1,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+critic_review|weak": {
+  "success": 1.0,
+  "cost": 0.53758255,
+  "per_solved": 0.53758255,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.033333333333335,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+critic_review|mid": {
+  "success": 1.0,
+  "cost": 0.45208961,
+  "per_solved": 0.45208961,
+  "wins": 0,
+  "losses": 0,
+  "steps": 25.0,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|+critic_review|strong": {
+  "success": 1.0,
+  "cost": 0.414675625,
+  "per_solved": 0.414675625,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.133333333333333,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-todo_recitation|weak": {
+  "success": 0.1,
+  "cost": 0.18383064500000001,
+  "per_solved": 1.8383064500000001,
+  "wins": 0,
+  "losses": 27,
+  "steps": 14.566666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-todo_recitation|mid": {
+  "success": 0.3333333333333333,
+  "cost": 0.20548591000000002,
+  "per_solved": 0.61645773,
+  "wins": 0,
+  "losses": 20,
+  "steps": 16.7,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-todo_recitation|strong": {
+  "success": 0.7,
+  "cost": 0.22413209,
+  "per_solved": 0.3201887,
+  "wins": 0,
+  "losses": 9,
+  "steps": 18.666666666666668,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-completion_checklist|weak": {
+  "success": 1.0,
+  "cost": 0.36092962,
+  "per_solved": 0.36092962,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.066666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-completion_checklist|mid": {
+  "success": 1.0,
+  "cost": 0.33667577000000004,
+  "per_solved": 0.33667577000000004,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-completion_checklist|strong": {
+  "success": 1.0,
+  "cost": 0.323369325,
+  "per_solved": 0.323369325,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.1,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planbrief|-completion_checklist +planner_pass|weak": {
+  "success": 1.0,
+  "cost": 0.44908182500000005,
+  "per_solved": 0.44908182500000005,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.966666666666665,
+  "plan_complete": 0.3,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|-completion_checklist +planner_pass|mid": {
+  "success": 1.0,
+  "cost": 0.424840735,
+  "per_solved": 0.424840735,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 0.7333333333333333,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|-completion_checklist +planner_pass|strong": {
+  "success": 1.0,
+  "cost": 0.411442415,
+  "per_solved": 0.411442415,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.166666666666668,
+  "plan_complete": 0.9333333333333333,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|-completion_checklist +planner_pass, strong planner|weak": {
+  "success": 1.0,
+  "cost": 0.44952815,
+  "per_solved": 0.44952815,
+  "wins": 0,
+  "losses": 0,
+  "steps": 28.0,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|-completion_checklist +planner_pass, strong planner|mid": {
+  "success": 1.0,
+  "cost": 0.4249634,
+  "per_solved": 0.4249634,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planbrief|-completion_checklist +planner_pass, strong planner|strong": {
+  "success": 1.0,
+  "cost": 0.4114772,
+  "per_solved": 0.4114772,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.1,
+  "plan_complete": 1.0,
+  "planner_tokens": 13883.5
+ },
+ "planlist|recommended|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.204771805,
+  "per_solved": 0.21183290172413793,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.533333333333335,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|recommended|mid": {
+  "success": 1.0,
+  "cost": 0.19292763500000001,
+  "per_solved": 0.19292763500000001,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|recommended|strong": {
+  "success": 1.0,
+  "cost": 0.18490908,
+  "per_solved": 0.18490908,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+planner_pass|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.21098250000000002,
+  "per_solved": 0.21825775862068966,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.566666666666666,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+planner_pass|mid": {
+  "success": 1.0,
+  "cost": 0.19883772000000002,
+  "per_solved": 0.19883772000000002,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+planner_pass|strong": {
+  "success": 1.0,
+  "cost": 0.19074573,
+  "per_solved": 0.19074573,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+planner_pass, strong planner|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.21098250000000002,
+  "per_solved": 0.21825775862068966,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.533333333333335,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+planner_pass, strong planner|mid": {
+  "success": 1.0,
+  "cost": 0.19883772000000002,
+  "per_solved": 0.19883772000000002,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+planner_pass, strong planner|strong": {
+  "success": 1.0,
+  "cost": 0.19074573,
+  "per_solved": 0.19074573,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|+request_checklist|weak": {
+  "success": 1.0,
+  "cost": 0.20690405,
+  "per_solved": 0.20690405,
+  "wins": 1,
+  "losses": 0,
+  "steps": 27.766666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+request_checklist|mid": {
+  "success": 1.0,
+  "cost": 0.19292763500000001,
+  "per_solved": 0.19292763500000001,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+request_checklist|strong": {
+  "success": 1.0,
+  "cost": 0.18490908,
+  "per_solved": 0.18490908,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+critic_review|weak": {
+  "success": 1.0,
+  "cost": 0.21435308,
+  "per_solved": 0.21435308,
+  "wins": 1,
+  "losses": 0,
+  "steps": 27.766666666666666,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+critic_review|mid": {
+  "success": 1.0,
+  "cost": 0.19977603500000002,
+  "per_solved": 0.19977603500000002,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|+critic_review|strong": {
+  "success": 1.0,
+  "cost": 0.19178347999999998,
+  "per_solved": 0.19178347999999998,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-todo_recitation|weak": {
+  "success": 0.23333333333333334,
+  "cost": 0.069037405,
+  "per_solved": 0.29587459285714285,
+  "wins": 0,
+  "losses": 22,
+  "steps": 13.233333333333333,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-todo_recitation|mid": {
+  "success": 0.4666666666666667,
+  "cost": 0.09988732500000001,
+  "per_solved": 0.21404426785714287,
+  "wins": 0,
+  "losses": 16,
+  "steps": 18.3,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-todo_recitation|strong": {
+  "success": 0.8,
+  "cost": 0.11567588999999999,
+  "per_solved": 0.1445948625,
+  "wins": 0,
+  "losses": 6,
+  "steps": 20.433333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-completion_checklist|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.204771805,
+  "per_solved": 0.21183290172413793,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.533333333333335,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-completion_checklist|mid": {
+  "success": 1.0,
+  "cost": 0.19292763500000001,
+  "per_solved": 0.19292763500000001,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-completion_checklist|strong": {
+  "success": 1.0,
+  "cost": 0.18490908,
+  "per_solved": 0.18490908,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 0.0,
+  "planner_tokens": 0.0
+ },
+ "planlist|-completion_checklist +planner_pass|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.21098250000000002,
+  "per_solved": 0.21825775862068966,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.566666666666666,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|-completion_checklist +planner_pass|mid": {
+  "success": 1.0,
+  "cost": 0.19883772000000002,
+  "per_solved": 0.19883772000000002,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|-completion_checklist +planner_pass|strong": {
+  "success": 1.0,
+  "cost": 0.19074573,
+  "per_solved": 0.19074573,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|-completion_checklist +planner_pass, strong planner|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.21098250000000002,
+  "per_solved": 0.21825775862068966,
+  "wins": 0,
+  "losses": 0,
+  "steps": 27.533333333333335,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|-completion_checklist +planner_pass, strong planner|mid": {
+  "success": 1.0,
+  "cost": 0.19883772000000002,
+  "per_solved": 0.19883772000000002,
+  "wins": 0,
+  "losses": 0,
+  "steps": 24.7,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ },
+ "planlist|-completion_checklist +planner_pass, strong planner|strong": {
+  "success": 1.0,
+  "cost": 0.19074573,
+  "per_solved": 0.19074573,
+  "wins": 0,
+  "losses": 0,
+  "steps": 22.933333333333334,
+  "plan_complete": 1.0,
+  "planner_tokens": 193.0
+ }
+}

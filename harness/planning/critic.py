@@ -156,7 +156,11 @@ class CriticReview(Middleware):
             body += "\n<requirements>\n" + "\n".join(reqs[2]) + "\n</requirements>"
         req = ModelRequest(system=REQ_SYSTEM if reqs else REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
                            purpose="review", max_tokens=300)
-        resp = agent.model.complete(req)
+        from harness.planning.planner import aux_complete
+
+        resp = aux_complete(agent, agent.model, req)
+        if resp is None:
+            return None  # reviewer unavailable: the finish stands, as with the reviewer off
         # separate prefix from the main conversation: charge as uncached input, and leave the
         # main cache simulator alone so the next act call still hits its cache
         agent.sub_usage.add(Usage(input_tokens=cachemod.request_tokens(req),

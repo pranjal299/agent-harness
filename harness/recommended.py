@@ -75,6 +75,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "critic_review",
     "memory_folder",
     "memory_journal",
+    "planner_pass",  # ws/planning round 8: see planning-decisions.md
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
