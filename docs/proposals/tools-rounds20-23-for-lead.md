@@ -320,3 +320,13 @@ fall 50% at 120 s and 86 to 89% at 600 s, finish time is the same or shorter exc
 trade-off is that held calls are instant, so a model with a fixed try count can give items up sooner (600 s
 hammer: 13 vs 10 items done; 120 s: 19 vs 20). Ablation unchanged (no MCP in the eval families). No core change.
 Details: docs/proposals/tools-round73.md.
+
+## Round 74: apply_patch takes the Codex V4A format and uses @@ anchors (`apply_patch_v4a`)
+apply_patch now reads V4A patches ("*** Begin Patch / *** Update File / @@ def f(): / *** End Patch", Add File,
+End of File) and uses @@ anchors (V4A's, and git's section headings) to place a hunk whose lines occur more than
+once, which it used to refuse; a patch for several files is refused with the list instead of being applied to
+the last file. Bench on the Python standard library (600 edits x 6 formats x 3 seeds, the third held out):
+repeated hunks placed 0% before, 63 to 89% after depending on the anchor (97 to 99% of what an anchor can
+place with the class and def chain), 0 placed wrong in 10,800 runs; unique hunks unchanged. apply_patch is off
+in full, so the ablation is unchanged; with it on, +0.3% cost from one description sentence. No core change.
+Details: docs/proposals/tools-round74.md.
