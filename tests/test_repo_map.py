@@ -47,8 +47,8 @@ class IndexTest(unittest.TestCase):
 
 class RepoMapRunTest(unittest.TestCase):
     def test_live_notes_save_steps_on_bugfix(self):
-        base, _ = _run("recommended")
-        live, _ = _run("recommended|+repo_map|context.repo_map_tokens=0")
+        base, _ = _run("recommended|-repo_map")
+        live, _ = _run("recommended|context.repo_map_tokens=0")
         self.assertTrue(live["success"])
         self.assertGreater(live["stats"].get("repo_map_notes", 0), 0)
         self.assertLess(live["steps"], base["steps"])
@@ -59,8 +59,9 @@ class RepoMapRunTest(unittest.TestCase):
         self.assertEqual(base, 0)
         self.assertEqual(with_map, 0)
 
-    def test_off_in_recommended(self):
-        self.assertFalse(config_by_name("recommended").on("repo_map"))
+    def test_live_map_on_in_recommended(self):
+        # The lead turned the live map on in round 6; the start map stays off (repo_map_tokens = 0).
+        self.assertTrue(config_by_name("recommended").on("repo_map"))
 
 
 if __name__ == "__main__":

@@ -19,8 +19,6 @@ Off, with the reason:
   real small-window model to judge.
 - status_footer: append-only status line; the simulator cannot value it (ws/context round 17), live-run arm.
   The round 4 rerun puts its sim cost at about $0.003 per episode with no gain.
-- repo_map: definition sites of symbols named in tool output; -11 to -18% steps, -6 to -11% cost on bugfix in the sim,
-  no change elsewhere. Proposed for the preset in docs/proposals/context-round20.md.
 - memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
   workspace, so it is opt-in.
 
@@ -31,7 +29,14 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing, code_mode.
+archive_cleared, batched_clearing, code_mode, repo_map.
+
+repo_map (lead, round 6; ws/context round 20): the live map only (repo_map_tokens stays 0, since the
+1k start map added 4 to 14% cost on bugfix). ws/context saw -11 to -18% steps and -6 to -11% cost on
+bugfix and bugfix_hard on every profile, no change on the other 17 families (seeds 0-19). The lead
+reran it on held-out seeds 100-119 x 2 repeats (480 episodes): success the same on every profile
+(weak 76/80, mid 77/80, strong 78/80), steps -11 to -17%, cost -6 to -9%
+(results/round6-repomap). A cost saving with no loss, so it is on.
 
 request_checklist (ws/planning round 3) stays off for now. It refuses finish until every listed
 requirement in the request has evidence on disk. With the to-do list off it takes planlist from
@@ -65,7 +70,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_journal",
     "request_checklist",
     "status_footer",
-    "repo_map",
     "stop_when_stuck",
     "tool_search_direct",
 )
@@ -75,4 +79,5 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "batched_clearing",
     "code_mode",
     "episode_eviction",
+    "repo_map",
 )
