@@ -29,7 +29,8 @@ from __future__ import annotations
 
 from typing import TYPE_CHECKING, Any
 
-if TYPE_CHECKING:  # pragma: no cover
+if TYPE_CHECKING:
+    from harness.agent import RunResult  # pragma: no cover
     from harness.agent import Agent
     from harness.types import ModelRequest, ModelResponse, ToolCall
 
@@ -61,6 +62,7 @@ class Middleware:
     def after_tool(self, agent: "Agent", call: "ToolCall", out: str, is_error: bool) -> str | None: return None
     def tail_notes(self, agent: "Agent") -> list[str]: return []
     def on_finish(self, agent: "Agent", summary: str) -> tuple[bool, str] | None: return None
+    def on_end(self, agent: "Agent", result: "RunResult") -> None: ...
     def state(self) -> dict[str, Any]:
         """JSON-able state saved in checkpoints."""
         return {}

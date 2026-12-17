@@ -60,7 +60,10 @@ class ReadGuardTest(unittest.TestCase):
         on = read_guard.read_all(HarnessConfig.full())
         off = read_guard.read_all(HarnessConfig.full().without("read_file_guard"))
         self.assertTrue(on["bundle.min.js"]["visible"])
-        self.assertFalse(off["bundle.min.js"]["visible"])  # the old output keeps only the header
+        # Since the lead's round 5 core fix, the plain cap keeps part of a long line too,
+        # so the guard's gain on minified files is tokens, not visibility.
+        self.assertTrue(off["bundle.min.js"]["visible"])
+        self.assertLess(on["bundle.min.js"]["tokens"], off["bundle.min.js"]["tokens"] / 2)
         self.assertTrue(on["data.json"]["visible"])
         self.assertEqual(on["logo.png"]["replacement_chars"], 0)
         self.assertLess(on["logo.png"]["tokens"], 100)

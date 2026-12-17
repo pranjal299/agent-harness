@@ -170,13 +170,19 @@ class Agent:
         total = Usage()
         total.add(self.usage)
         total.add(self.sub_usage)
-        return RunResult(
+        result = RunResult(
             finished=self.ctx.finished is not None,
             summary=(self.ctx.finished or {}).get("summary", ""),
             error=error, steps=self.step, usage=total,
             stats={**self.stats, "sim_time": self.clock.now(), "main_usage": self.usage, "sub_usage": self.sub_usage},
             messages=self.messages,
         )
+        # Runs once per finished run (not on a simulated crash, which stands for the process dying). Nothing in
+        # core stops background jobs here: a task may need a started service to outlive the agent's last turn
+        # (the DeepSeek harness benchmark lost tasks to exactly that), so cleanup is a middleware's choice.
+        for m in self.middleware:
+            m.on_end(self, result)
+        return result
 
     def verify(self, summary: str = "") -> tuple[bool, str]:
         for m in self.middleware:
@@ -347,7 +353,11 @@ class Agent:
             if n > cfg.tool_output_cap_tokens:
                 self.stats["truncations"] += 1
                 head = out[: cfg.tool_output_cap_tokens * 4]
-                head = head[: head.rfind("\n")] if "\n" in head else head
+                # Cut back to a line end only when that keeps most of the head; a long single line
+                # (minified file, JSON) would otherwise be dropped whole and show nothing past the header.
+                nl = head.rfind("\n")
+                if nl >= len(head) // 2:
+                    head = head[:nl]
                 if cfg.spill_to_file:
                     self.ctx.spill_counter += 1
                     p = self.ctx.state_dir / "spill" / f"{call.name}_{self.ctx.spill_counter}.txt"
