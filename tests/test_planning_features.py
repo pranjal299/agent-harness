@@ -186,7 +186,8 @@ class BacktrackTest(unittest.TestCase):
         script = [[call("write_file", path="ok.txt", content="fine")]] + \
                  [[call("read_file", path=f"missing{i}.txt")] for i in range(3)] + \
                  [[call("finish", summary="x")]]
-        cfg = HarnessConfig.full().with_("backtrack").without("loop_detection")
+        cfg = HarnessConfig.full().without("loop_detection")
+        cfg.extra["backtrack.require_repeat"] = False
         agent = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock())
         res = agent.run("t")
         self.assertTrue(res.finished)
@@ -209,10 +210,44 @@ class BacktrackTest(unittest.TestCase):
         res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("backtrack")).run("t")
         self.assertNotIn("backtracks", res.stats)
 
-    def test_off_by_default(self):
+    def test_distinct_errors_are_kept(self):
+        # four different failures: exploring, not stuck, so nothing is rewound (require_repeat)
         script = [[call("read_file", path=f"m{i}")] for i in range(4)] + [[call("finish", summary="x")]]
         res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("loop_detection")).run("t")
         self.assertEqual(sum(1 for m in res.messages if m.meta.get("error")), 4)
+
+    def test_repeated_error_rewinds_by_default(self):
+        script = [[call("read_file", path="m0")]] * 3 + [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("loop_detection")).run("t")
+        self.assertEqual(res.stats.get("backtracks"), 1)
+
+    def test_off(self):
+        script = [[call("read_file", path="m0")]] * 3 + [[call("finish", summary="x")]]
+        cfg = HarnessConfig.full().without("loop_detection").without("backtrack")
+        res = Agent(ScriptedModel(script), ws(), cfg).run("t")
+        self.assertNotIn("backtracks", res.stats)
+
+
+
+class StopWhenStuckTest(unittest.TestCase):
+    def test_stops_after_patience_without_finishing(self):
+        script = [[call("write_file", path="a.txt", content="1")]] + \
+                 [[call("read_file", path="a.txt")]] * 20 + [[call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("stop_when_stuck").without("loop_detection")
+        cfg.extra["stop_when_stuck.patience"] = 3
+        cfg.extra["stop_when_stuck.min_fraction"] = 0.0
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertFalse(res.finished)
+        self.assertIn("StuckStop", res.error)
+        self.assertEqual(res.stats["stuck_stops"], 1)
+        self.assertLess(res.steps, 8)  # write, first read (new), then 3 idle reads
+
+    def test_off_by_default(self):
+        script = [[call("write_file", path="a.txt", content="1")]] + \
+                 [[call("read_file", path="a.txt")]] * 10 + [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("loop_detection"),
+                    clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
 
 
 if __name__ == "__main__":

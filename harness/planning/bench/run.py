@@ -40,9 +40,12 @@ def maze_with_anchor(a: float):
 
 
 # experiment -> (task class, reference variant name, [(variant name, config)])
+os.environ.setdefault("PYTHONDONTWRITEBYTECODE", "1")
+
 EXPERIMENTS = {
     "checklist": (T.PlanChecklistTask, "full", [
         ("full", cfg()),
+        ("full (A/A)", cfg()),
         ("-todo_gate", cfg("-todo_gate")),
         ("-todo_recitation", cfg("-todo_recitation")),
         ("+completion_checklist", cfg("+completion_checklist")),
@@ -56,6 +59,7 @@ EXPERIMENTS = {
     ]),
     "fanout": (T.PlanFanoutTask, "full", [
         ("full", cfg()),
+        ("full (A/A)", cfg()),
         ("-parallel_subagents", cfg("-parallel_subagents")),
         ("-subagents", cfg("-subagents")),
     ]),
@@ -63,11 +67,20 @@ EXPERIMENTS = {
 for _a in (0.0, 0.05, 0.10, 0.20):
     EXPERIMENTS[f"backtrack anchor={_a:.2f}"] = (maze_with_anchor(_a), "full", [
         ("full", cfg()),
-        ("+backtrack", cfg("+backtrack")),
+        ("full (A/A)", cfg()),
+        ("-backtrack", cfg("-backtrack")),
+        ("backtrack.require_repeat=False", cfg(backtrack__require_repeat=False)),
         ("-keep_errors", cfg("-keep_errors")),
-        ("+backtrack -loop_detection", cfg("+backtrack", "-loop_detection")),
+        ("-backtrack -keep_errors", cfg("-backtrack", "-keep_errors")),
         ("-loop_detection", cfg("-loop_detection")),
+        ("-backtrack -loop_detection", cfg("-backtrack", "-loop_detection")),
     ])
+
+_STOP = [("full", cfg()), ("full (A/A)", cfg())] + [
+    (f"+stop_when_stuck patience={k}", cfg("+stop_when_stuck", stop_when_stuck__patience=k)) for k in (4, 6, 8, 12)]
+EXPERIMENTS["stop: checklist"] = (T.PlanChecklistTask, "full", _STOP)
+EXPERIMENTS["stop: fanout"] = (T.PlanFanoutTask, "full", _STOP)
+EXPERIMENTS["stop: maze anchor=0.20"] = (maze_with_anchor(0.20), "full", _STOP)
 
 
 def _job(args):
