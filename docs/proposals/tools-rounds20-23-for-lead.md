@@ -213,3 +213,7 @@ the tool-search index; without that, recall@1 fell by up to 16 points. Details: 
 ## Round 57: missing_path_hints
 
 A "File not found" from read_file, edit_file or apply_patch now names the likeliest intended file, and write_file notes when a new file nearly duplicates an existing path. On real trees the right file is suggested first in 89–100% of single-mistake cases, with 0–0.7% false hints on genuinely new paths. Inert in the scripted ablation (no misses occur). No core changes needed; needs `missing_path_hints` left on in the preset. Details: tools-round57.md.
+
+## Round 58: bash_pipe_status, bash_exit_meaning
+
+A bash result now says when a pipe hid a failure (`pytest | tail` reports tail's 0): every multi-stage pipeline's PIPESTATUS is logged by bash traps that leave exit codes untouched, and a failing earlier stage gets a one-line note. Masked failures carry an explicit signal 100% of the time (8.9% before); one in ten was otherwise invisible. 2 of 108 passing pipes get a hedged note (broken pipe after head), 0 of 50 harmless ones. A second flag explains 137/139/124/127-style exit codes. Inert in the scripted ablation (no pipes). Shell-only change, no core edits. Details: tools-round58.md.
