@@ -235,3 +235,26 @@ Restarts a dead stdio MCP server (up to 3 times), resends a call only when the t
 trusted server, otherwise says the call may or may not have happened. Bench: writes landed once 17 to 29 of 32,
 no duplicates from the harness. Ablation unchanged (23/24, 0.6857). No core-file change needed. Details:
 docs/proposals/tools-round62.md.
+
+## Round 63: `json_sql` (commit on ws/tools)
+When a JSON, JSONL or CSV output is saved because it was too long, one line outside the fence offers
+`sql_query(path, sql)` over it (in-memory SQLite, read-only, deferred until the first offer). Bench: 24/24 payload
+shapes, 24/24 questions in one query each (2/24 from the visible head), offers on 4/4 real table outputs and 0/9
+text outputs. Ablation and efficiency unchanged. Note for the lead: the offer runs after result_shaping, so
+jsonsql is imported last in harness/tools/__init__.py. Details: docs/proposals/tools-round63.md.
+
+## Round 64: `edit_xref` (commit on ws/tools)
+After a .py edit, checks what the file takes from other workspace files: imported names, module attributes and
+call arguments against the defs, plus callers elsewhere broken by a changed signature; only problems the edit
+introduced. Bench: 98–100% of seven kinds of seeded API misuse caught (edit_diagnostics 0–3% on all but one),
+0 alarms on clean edits, 0 false alarms replaying 269 real commits (914 files), one real historical bug found.
+Ablation and efficiency unchanged. No core-file change; xref is imported before jsonsql. Details:
+docs/proposals/tools-round64.md.
+
+## Round 65: `tool_transient_retry` (commit on ws/tools)
+The harness resends external tool calls that fail temporarily (rate limit, 5xx, unavailable, connection reset)
+when the tool is read-only or trusted-idempotent: 2 retries, 1 s then 2 s or the server's retry-after, 8 s cap,
+on agent.clock. Writes are never resent; their error names the call to repeat. Bench (200 tasks, real stdio MCP
+server): tasks done 55→146 for a model that gives up, 115→167 for one that retries once, with no repeated posts
+from the harness (resending everything adds 30). Ablation and efficiency unchanged. No core change; retry is
+imported after result shaping so its note sits outside the fence. Details: docs/proposals/tools-round65.md.
