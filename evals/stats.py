@@ -61,6 +61,7 @@ def cluster_bootstrap(
 
 def paired_delta(
     a: Iterable[tuple[str, int, float]], base: Iterable[tuple[str, int, float]], b: int = 2000, seed: int = 0,
+    alpha: float = 0.05,
 ) -> dict:
     """Mean of (a - base) over pairs matched on (task, repeat), with a cluster-bootstrap CI.
 
@@ -71,7 +72,7 @@ def paired_delta(
     for t, r, v in a:
         if (t, r) in bmap:
             diffs[t].append(v - bmap[(t, r)])
-    point, lo, hi = cluster_bootstrap(diffs, b=b, seed=seed)
+    point, lo, hi = cluster_bootstrap(diffs, b=b, seed=seed, alpha=alpha)
     n = sum(len(v) for v in diffs.values())
     return {"delta": point, "lo": lo, "hi": hi, "pairs": n, "tasks": len(diffs),
             "significant": n > 0 and (lo > 0 or hi < 0)}
