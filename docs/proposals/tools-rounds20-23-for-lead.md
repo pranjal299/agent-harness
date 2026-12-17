@@ -213,3 +213,25 @@ the tool-search index; without that, recall@1 fell by up to 16 points. Details: 
 ## Round 57: missing_path_hints
 
 A "File not found" from read_file, edit_file or apply_patch now names the likeliest intended file, and write_file notes when a new file nearly duplicates an existing path. On real trees the right file is suggested first in 89–100% of single-mistake cases, with 0–0.7% false hints on genuinely new paths. Inert in the scripted ablation (no misses occur). No core changes needed; needs `missing_path_hints` left on in the preset. Details: tools-round57.md.
+
+## Round 58: bash_pipe_status, bash_exit_meaning
+
+A bash result now says when a pipe hid a failure (`pytest | tail` reports tail's 0): every multi-stage pipeline's PIPESTATUS is logged by bash traps that leave exit codes untouched, and a failing earlier stage gets a one-line note. Masked failures carry an explicit signal 100% of the time (8.9% before); one in ten was otherwise invisible. 2 of 108 passing pipes get a hedged note (broken pipe after head), 0 of 50 harmless ones. A second flag explains 137/139/124/127-style exit codes. Inert in the scripted ablation (no pipes). Shell-only change, no core edits. Details: tools-round58.md.
+
+## Round 59: result_tables
+
+Shaped catalog/MCP results now write JSON lists of 3+ records as a header plus rows (keys once, nested objects flattened one level), only when that saves 10%+ and the rows are at least half filled. Lossless (round-trip tested). On ten API-shaped payloads: 36% fewer tokens by chars/4, 31% beyond minifying, 45% by a word-and-symbol proxy. Reading accuracy with a real model is unmeasured; the source study saw mixed effects by model, so consider RECOMMENDED_OFF until a real-model check. Inert in the scripted ablation. Details: tools-round59.md.
+
+## Round 60: bash_timeout_tiers
+
+When the model omits a bash timeout, test runs default to 180 s and installs or builds to 300 s; everything else, including watch, serve and dev modes, keeps 60 s. An explicit timeout always wins. Commands sorted right 62/62 on a held-out corpus. In scaled episodes through the real bash tool, tiers cut thrown-away runs 7 to 3 (kill mode) and bash calls 41 to 32 (background mode) with the same time on commands that finish; the cost is a hung test run now holding the call up to 180 s. Inert in the scripted ablation (no command passes 60 s). Shell-only change, no core edits; needs `bash_timeout_tiers` left on in the preset. Details: tools-round60.md.
+
+## Round 61: lazy_edit_guard, edit_receipts
+
+A write_file, edit_file or apply_patch whose new text adds a "rest of the code unchanged"-style comment while deleting 5+ lines is refused once (the same call sent again goes through). Real lazy edits on stdlib functions are refused 86% with phrasings never tuned on and 100% with the tuned ones. False refusals: 0 of 2,273 replayed edits from this repo, and 11 of 7,403 (0.15%) from pallets/click's history. Successful writes now carry a receipt read back from disk (changed line ranges, "no change", whole-file overwrite counts), about 11 tokens, +0.3% cost in the scripted ablation with no change in success or steps. No core edits. Details: tools-round61.md.
+
+## Round 62: `mcp_restart_crashed` (commit on ws/tools)
+Restarts a dead stdio MCP server (up to 3 times), resends a call only when the tool reads or is idempotent from a
+trusted server, otherwise says the call may or may not have happened. Bench: writes landed once 17 to 29 of 32,
+no duplicates from the harness. Ablation unchanged (23/24, 0.6857). No core-file change needed. Details:
+docs/proposals/tools-round62.md.

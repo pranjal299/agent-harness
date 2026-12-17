@@ -31,6 +31,10 @@ from ..middleware import Middleware, register
 
 SHAPING = register_flag("result_shaping", "Trim, cap and fence the results of catalog and MCP tools called "
                         "directly, as the core does for its own content tools", area="tools")
+TABLES = register_flag("result_tables", "In shaped catalog/MCP results, write each JSON list of 3+ records as a "
+                       "table (one header with the keys, one row per record) instead of repeating every key in every "
+                       "record, when that saves at least result_tables.min_saving (10%) of the tokens; lossless "
+                       "(TOON/TRON: compact notation for tool results cut input tokens 18 to 27%)", area="tools")
 CONCISE = register_flag("concise_default", "Fill response_format='concise' for tools that offer it when the "
                         "model leaves it out", area="tools")
 
@@ -54,7 +58,8 @@ def trim_json(value: Any, max_items: int, dropped: list[int]) -> Any:
     return value
 
 
-def shape(out: str, max_items: int) -> tuple[str, bool]:
+def shape(out: str, max_items: int, tables: bool = False, min_saving: float = 0.1,
+          min_rows: int = 3) -> tuple[str, bool]:
     """(new text, changed?) for a JSON tool result; other text comes back unchanged."""
     s = out.strip()
     if not s or s[0] not in "[{":
@@ -64,11 +69,22 @@ def shape(out: str, max_items: int) -> tuple[str, bool]:
     except ValueError:
         return out, False
     dropped: list[int] = []
-    trimmed = json.dumps(trim_json(value, max_items, dropped))
+    kept = trim_json(value, max_items, dropped)
+    trimmed = json.dumps(kept)
+    if tables:
+        from .tables import tabulate
+        tab = tabulate(kept, min_rows)
+        if tab is not None and tokens.count(tab) <= (1 - min_saving) * tokens.count(trimmed):
+            trimmed = tab
     if dropped:
         trimmed += (f"\n[{sum(dropped)} more list items not shown (only the first {max_items} of each list). "
                     "Narrow the query or filter, or page with offset if the tool has one.]")
     return trimmed, trimmed != s
+
+
+def _is_table(text: str) -> bool:
+    from .tables import is_table_text
+    return is_table_text(text)
 
 
 def _schema_offers_concise(tool) -> bool:
@@ -108,7 +124,12 @@ class ResultShaping(Middleware):
         if is_error or not _external(agent, call.name):
             return None
         cfg = agent.config
-        new, changed = shape(out, int(cfg.extra.get("result_shaping.max_items", 25)))
+        tab = cfg.on(TABLES)
+        tab_args = dict(tables=tab, min_saving=float(cfg.extra.get("result_tables.min_saving", 0.1)),
+                        min_rows=int(cfg.extra.get("result_tables.min_rows", 3)))
+        new, changed = shape(out, int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
+        if tab and changed and _is_table(new):
+            agent.stats["table_results"] = agent.stats.get("table_results", 0) + 1
         if changed:
             agent.stats["shaped_results"] = agent.stats.get("shaped_results", 0) + 1
         n = tokens.count(new)
@@ -121,7 +142,7 @@ class ResultShaping(Middleware):
             # a read-only tool is safe to run again: give the concise form rather than a cut-off detailed one
             try:
                 short, _ = shape(tool.fn(agent.ctx, {**args, "response_format": "concise"}),
-                                 int(cfg.extra.get("result_shaping.max_items", 25)))
+                                 int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
             except Exception:  # noqa: BLE001  fall back to truncating the detailed result
                 short = None
             if short is not None:

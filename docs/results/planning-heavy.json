@@ -1,0 +1,434 @@
+{
+ "bugfix_hard|single|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.14438128000000003,
+  "per_solved": 0.14935994482758622,
+  "steps": 31.6,
+  "time": 88.84731184043808,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single|mid": {
+  "success": 1.0,
+  "cost": 0.10580313499999999,
+  "per_solved": 0.10580313499999999,
+  "steps": 23.9,
+  "time": 68.21139915514578,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single|strong": {
+  "success": 1.0,
+  "cost": 0.088421515,
+  "per_solved": 0.088421515,
+  "steps": 19.6,
+  "time": 56.52940811832949,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single, 2x steps|weak": {
+  "success": 1.0,
+  "cost": 0.147925625,
+  "per_solved": 0.147925625,
+  "steps": 32.2,
+  "time": 90.52331184043807,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|single, 2x steps|mid": {
+  "success": 1.0,
+  "cost": 0.10579484,
+  "per_solved": 0.10579484,
+  "steps": 23.9,
+  "time": 68.21139915514578,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single, 2x steps|strong": {
+  "success": 1.0,
+  "cost": 0.088421515,
+  "per_solved": 0.088421515,
+  "steps": 19.6,
+  "time": 56.52940811832949,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single, 3x steps|weak": {
+  "success": 1.0,
+  "cost": 0.147925625,
+  "per_solved": 0.147925625,
+  "steps": 32.2,
+  "time": 90.52331184043807,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|single, 3x steps|mid": {
+  "success": 1.0,
+  "cost": 0.10579484,
+  "per_solved": 0.10579484,
+  "steps": 23.9,
+  "time": 68.21139915514578,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|single, 3x steps|strong": {
+  "success": 1.0,
+  "cost": 0.088421515,
+  "per_solved": 0.088421515,
+  "steps": 19.6,
+  "time": 56.52940811832949,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=2|weak": {
+  "success": 1.0,
+  "cost": 0.28449127,
+  "per_solved": 0.28449127,
+  "steps": 63.56666666666667,
+  "time": 98.53147940654604,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=2|mid": {
+  "success": 1.0,
+  "cost": 0.20664795,
+  "per_solved": 0.20664795,
+  "steps": 46.733333333333334,
+  "time": 72.62112129849203,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=2|strong": {
+  "success": 1.0,
+  "cost": 0.173539205,
+  "per_solved": 0.173539205,
+  "steps": 38.43333333333333,
+  "time": 58.52654370317237,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3|weak": {
+  "success": 1.0,
+  "cost": 0.426166885,
+  "per_solved": 0.426166885,
+  "steps": 94.96666666666667,
+  "time": 102.82541130302552,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3|mid": {
+  "success": 1.0,
+  "cost": 0.311068645,
+  "per_solved": 0.311068645,
+  "steps": 70.4,
+  "time": 76.5904342409348,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3|strong": {
+  "success": 1.0,
+  "cost": 0.2638625,
+  "per_solved": 0.2638625,
+  "steps": 58.3,
+  "time": 60.88154736752054,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=5|weak": {
+  "success": 1.0,
+  "cost": 0.6986584,
+  "per_solved": 0.6986584,
+  "steps": 156.36666666666667,
+  "time": 105.98743470538996,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=5|mid": {
+  "success": 1.0,
+  "cost": 0.511687835,
+  "per_solved": 0.511687835,
+  "steps": 115.76666666666667,
+  "time": 79.25105530953302,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=5|strong": {
+  "success": 1.0,
+  "cost": 0.438988565,
+  "per_solved": 0.438988565,
+  "steps": 97.3,
+  "time": 63.32447546891673,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3, no test pick|weak": {
+  "success": 1.0,
+  "cost": 0.426166885,
+  "per_solved": 0.426166885,
+  "steps": 94.96666666666667,
+  "time": 102.82541130302552,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3, no test pick|mid": {
+  "success": 1.0,
+  "cost": 0.311068645,
+  "per_solved": 0.311068645,
+  "steps": 70.4,
+  "time": 76.5904342409348,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|heavy n=3, no test pick|strong": {
+  "success": 1.0,
+  "cost": 0.2638625,
+  "per_solved": 0.2638625,
+  "steps": 58.3,
+  "time": 60.88154736752054,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|retry up to 3|weak": {
+  "success": 1.0,
+  "cost": 0.149715605,
+  "per_solved": 0.149715605,
+  "steps": 32.733333333333334,
+  "time": 92.11231184043807,
+  "wins": 1,
+  "losses": 0
+ },
+ "bugfix_hard|retry up to 3|mid": {
+  "success": 1.0,
+  "cost": 0.10580313499999999,
+  "per_solved": 0.10580313499999999,
+  "steps": 23.9,
+  "time": 68.21139915514578,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix_hard|retry up to 3|strong": {
+  "success": 1.0,
+  "cost": 0.088421515,
+  "per_solved": 0.088421515,
+  "steps": 19.6,
+  "time": 56.52940811832949,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single|weak": {
+  "success": 1.0,
+  "cost": 0.051689679999999995,
+  "per_solved": 0.051689679999999995,
+  "steps": 14.9,
+  "time": 42.12377461922669,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single|mid": {
+  "success": 1.0,
+  "cost": 0.041748235,
+  "per_solved": 0.041748235,
+  "steps": 11.566666666666666,
+  "time": 33.09874755067789,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single|strong": {
+  "success": 1.0,
+  "cost": 0.03771167499999999,
+  "per_solved": 0.03771167499999999,
+  "steps": 9.966666666666667,
+  "time": 28.937353784602642,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 2x steps|weak": {
+  "success": 1.0,
+  "cost": 0.051689679999999995,
+  "per_solved": 0.051689679999999995,
+  "steps": 14.9,
+  "time": 42.12377461922669,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 2x steps|mid": {
+  "success": 1.0,
+  "cost": 0.041748235,
+  "per_solved": 0.041748235,
+  "steps": 11.566666666666666,
+  "time": 33.09874755067789,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 2x steps|strong": {
+  "success": 1.0,
+  "cost": 0.03771167499999999,
+  "per_solved": 0.03771167499999999,
+  "steps": 9.966666666666667,
+  "time": 28.937353784602642,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 3x steps|weak": {
+  "success": 1.0,
+  "cost": 0.051689679999999995,
+  "per_solved": 0.051689679999999995,
+  "steps": 14.9,
+  "time": 42.12377461922669,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 3x steps|mid": {
+  "success": 1.0,
+  "cost": 0.041748235,
+  "per_solved": 0.041748235,
+  "steps": 11.566666666666666,
+  "time": 33.09874755067789,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|single, 3x steps|strong": {
+  "success": 1.0,
+  "cost": 0.03771167499999999,
+  "per_solved": 0.03771167499999999,
+  "steps": 9.966666666666667,
+  "time": 28.937353784602642,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=2|weak": {
+  "success": 1.0,
+  "cost": 0.106410005,
+  "per_solved": 0.106410005,
+  "steps": 30.733333333333334,
+  "time": 48.596763356877844,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=2|mid": {
+  "success": 1.0,
+  "cost": 0.08411432,
+  "per_solved": 0.08411432,
+  "steps": 23.366666666666667,
+  "time": 35.9106206285181,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=2|strong": {
+  "success": 1.0,
+  "cost": 0.07547024000000001,
+  "per_solved": 0.07547024000000001,
+  "steps": 20.133333333333333,
+  "time": 30.772021428214266,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3|weak": {
+  "success": 1.0,
+  "cost": 0.16727756000000002,
+  "per_solved": 0.16727756000000002,
+  "steps": 48.0,
+  "time": 56.2907034471459,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3|mid": {
+  "success": 1.0,
+  "cost": 0.12578042,
+  "per_solved": 0.12578042,
+  "steps": 34.53333333333333,
+  "time": 37.272163904186336,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3|strong": {
+  "success": 1.0,
+  "cost": 0.11359099,
+  "per_solved": 0.11359099,
+  "steps": 30.066666666666666,
+  "time": 32.32252145060988,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=5|weak": {
+  "success": 1.0,
+  "cost": 0.277485475,
+  "per_solved": 0.277485475,
+  "steps": 79.66666666666667,
+  "time": 60.16392429974795,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=5|mid": {
+  "success": 1.0,
+  "cost": 0.212765955,
+  "per_solved": 0.212765955,
+  "steps": 58.63333333333333,
+  "time": 39.90881910175747,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=5|strong": {
+  "success": 1.0,
+  "cost": 0.19051670999999998,
+  "per_solved": 0.19051670999999998,
+  "steps": 50.56666666666667,
+  "time": 34.878655866503614,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3, no test pick|weak": {
+  "success": 1.0,
+  "cost": 0.16727756000000002,
+  "per_solved": 0.16727756000000002,
+  "steps": 48.0,
+  "time": 56.2907034471459,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3, no test pick|mid": {
+  "success": 1.0,
+  "cost": 0.12578042,
+  "per_solved": 0.12578042,
+  "steps": 34.53333333333333,
+  "time": 37.272163904186336,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|heavy n=3, no test pick|strong": {
+  "success": 1.0,
+  "cost": 0.11359099,
+  "per_solved": 0.11359099,
+  "steps": 30.066666666666666,
+  "time": 32.32252145060988,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|retry up to 3|weak": {
+  "success": 1.0,
+  "cost": 0.051689679999999995,
+  "per_solved": 0.051689679999999995,
+  "steps": 14.9,
+  "time": 42.12377461922669,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|retry up to 3|mid": {
+  "success": 1.0,
+  "cost": 0.041748235,
+  "per_solved": 0.041748235,
+  "steps": 11.566666666666666,
+  "time": 33.09874755067789,
+  "wins": 0,
+  "losses": 0
+ },
+ "bugfix|retry up to 3|strong": {
+  "success": 1.0,
+  "cost": 0.03771167499999999,
+  "per_solved": 0.03771167499999999,
+  "steps": 9.966666666666667,
+  "time": 28.937353784602642,
+  "wins": 0,
+  "losses": 0
+ }
+}

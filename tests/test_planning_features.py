@@ -332,3 +332,27 @@ class CriticalStepsTest(unittest.TestCase):
         record_steps(a, [4])
         record_steps(a, [])
         self.assertEqual(a.stats, {"subagent_steps": 19, "critical_sub_steps": 11, "subagent_stages": 2})
+
+
+class HeavyModeTest(unittest.TestCase):
+    def test_picks_passing_attempt_and_copies_it_back(self):
+        from pathlib import Path
+        from types import SimpleNamespace as NS
+        from harness.planning.heavy import heavy_run
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d); (ws / "f.txt").write_text("start")
+            def run_one(k, w):
+                (w / "f.txt").write_text(f"attempt {k}")
+                return NS(finished=True, steps=10 - k), {}
+            verify = lambda w: ((w / "f.txt").read_text() in ("attempt 1", "attempt 2"), "")
+            best, atts = heavy_run(ws, 3, run_one, verify)
+            self.assertEqual(best.index, 2)  # both pass; fewer steps wins
+            self.assertEqual((ws / "f.txt").read_text(), "attempt 2")
+            best, atts = heavy_run(ws, 3, run_one, verify, stop_on_pass=True)
+            self.assertEqual((best.index, len(atts)), (1, 2))
+
+    def test_no_verifier_takes_first_finished(self):
+        from harness.planning.heavy import Attempt, pick
+        from types import SimpleNamespace as NS
+        a = [Attempt(0, NS(finished=False, steps=9), None), Attempt(1, NS(finished=True, steps=3), None)]
+        self.assertEqual(pick(a).index, 1)
