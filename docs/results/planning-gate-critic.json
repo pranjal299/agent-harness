@@ -1,0 +1,59 @@
+{
+ "verdict": "PASS",
+ "success": "PASS",
+ "cost": "PASS",
+ "pairs": 228,
+ "success_delta": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cost_rel": [
+  0.00472405274893257,
+  0.001665394241017792,
+  0.00930849313899976
+ ],
+ "look": 2,
+ "baseline": "recommended",
+ "candidate": "recommended|+critic_review",
+ "episodes": 456,
+ "looks": [
+  {
+   "verdict": "INCONCLUSIVE",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 114,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.00518879568761134,
+    0.0006221179069674792,
+    0.013774545814453846
+   ],
+   "look": 1
+  },
+  {
+   "verdict": "PASS",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 228,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.00472405274893257,
+    0.001665394241017792,
+    0.00930849313899976
+   ],
+   "look": 2
+  }
+ ],
+ "max_episodes": 1140,
+ "margin": 0.05,
+ "cost_margin": 0.15
+}

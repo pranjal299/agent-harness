@@ -356,3 +356,50 @@ class HeavyModeTest(unittest.TestCase):
         from types import SimpleNamespace as NS
         a = [Attempt(0, NS(finished=False, steps=9), None), Attempt(1, NS(finished=True, steps=3), None)]
         self.assertEqual(pick(a).index, 1)
+
+
+class ParallelLocateTest(unittest.TestCase):
+    def _agent(self, ws, **extra):
+        from harness.agent import Agent
+        from harness.config import HarnessConfig
+        from harness.types import ModelResponse
+        class M:
+            def complete(self, req):
+                return ModelResponse("done", [])
+        cfg = HarnessConfig.minimal().with_("parallel_locate")
+        cfg.extra.update(extra)
+        return Agent(M(), ws, cfg)
+
+    def _call(self, agent, args):
+        from harness.planning.locate import locate
+        return locate(agent.ctx, args)
+
+    def test_spans_for_each_query_and_marks_read(self):
+        from pathlib import Path
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            (ws / "pkg").mkdir()
+            (ws / "pkg" / "a.py").write_text("".join(f"def f{i}(x):\n    return x + {i}\n\n" for i in range(30)))
+            (ws / "pkg" / "b.py").write_text("def g(x):\n    return x - 1\n")
+            agent = self._agent(ws)
+            out = self._call(agent, {"queries": [r"def f17\b", r"def g\b"], "context": 1})
+            self.assertIn("pkg/a.py:51-53", out)
+            self.assertIn("return x + 17", out)
+            self.assertIn("pkg/b.py:1-2", out)
+            self.assertIn(str((ws / "pkg" / "a.py").resolve()), agent.ctx.read_state)
+            self.assertEqual(agent.stats["locate_calls"], 1)
+
+    def test_limits(self):
+        from pathlib import Path
+        from harness.tools.base import ToolError
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            (ws / "x.py").write_text("x = 1\n")
+            agent = self._agent(ws, **{"parallel_locate.max_queries": 2, "parallel_locate.max_calls": 1})
+            with self.assertRaises(ToolError):
+                self._call(agent, {"queries": ["a", "b", "c"]})
+            with self.assertRaises(ToolError):
+                self._call(agent, {"queries": ["("]})
+            self._call(agent, {"queries": ["x"]})
+            with self.assertRaises(ToolError):
+                self._call(agent, {"queries": ["x"]})
