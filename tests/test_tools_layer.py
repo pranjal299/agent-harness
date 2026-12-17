@@ -160,6 +160,17 @@ class ToolSearchTests(unittest.TestCase):
         self.assertIn("ran with id=c1", outs(res)[1])
         self.assertIn("call them directly by name", outs(res)[0])
 
+    def test_chaining_hint_only_with_flag_and_code_mode(self):
+        script = [[call("search_tools", query="send invoice", limit=1)], [call("finish", summary="x")]]
+        def first_out(cfg):
+            return outs(Agent(ScriptedModel([list(s) for s in script]), ws(), cfg, catalog=catalog()).run("t"))[0]
+        base = HarnessConfig.full()
+        self.assertNotIn("one run_code script", first_out(base))
+        on = base.with_("code_chaining_hint")
+        if on.code_mode:
+            self.assertIn("one run_code script", first_out(on))
+        off = on.without("code_mode")
+        self.assertNotIn("one run_code script", first_out(off))
 
 class MCPTests(unittest.TestCase):
     def test_adapter_roundtrip_in_agent(self):

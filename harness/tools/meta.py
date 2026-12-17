@@ -91,8 +91,12 @@ def search_tools(ctx: ToolContext, args: dict[str, Any]) -> str:
         ctx.loaded_tools.add(t.name)
     how = ("They are now in your tool list; call them directly by name." if cfg.on(ts.DIRECT)
            else "Call them with call_tool.")
-    return f"Matching tools ({how}):\n" + "\n".join(
+    text = f"Matching tools ({how}):\n" + "\n".join(
         json.dumps(t.schema.render(ctx.config.tool_examples), sort_keys=True) for t in top)
+    if ctx.config.code_mode and ctx.config.on(ts.CHAINING):
+        text += ("\nTo use several catalog tools in a row, call them inside one run_code script: "
+                 "tools.<name>(**args) returns each result as a string; print only what you need.")
+    return text
 
 
 def call_tool(ctx: ToolContext, args: dict[str, Any]) -> str:

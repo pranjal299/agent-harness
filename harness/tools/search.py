@@ -32,6 +32,9 @@ NAMESPACES = register_flag("tool_search_namespaces", "search_tools also loads th
 DIRECT = register_flag("tool_search_direct", "Append loaded catalog schemas to the tool list and call them by name, "
                        "instead of the fixed call_tool dispatcher", area="tools", default=False)
 
+CHAINING = register_flag("code_chaining_hint", "search_tools results suggest chaining several catalog tools in "
+                         "one run_code script (needs code_mode)", area="tools", default=False)
+
 _STOP = set("a an the of to for in on and or with by from is are be this that it as at your you "
             "use using can will get all any my me".split())
 # Words agents and tool authors use for the same action. Each word maps to a canonical token.

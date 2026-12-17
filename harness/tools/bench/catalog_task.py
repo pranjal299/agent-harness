@@ -140,9 +140,11 @@ class CatalogTask(Task):
         return CONFUSE.get(name, name)
 
     def check(self, ws: Path, result) -> bool:
+        """Exactly one invoice for the right customer and amount was sent (a second one would bill
+        the customer twice)."""
         st = self.state
         good = [i for i, v in st["invoices"].items() if v["customer_id"] == self.cid and v["amount"] == self.amount]
-        return any(i in st["sent"] for i in good)
+        return len([i for i in st["sent"] if i in good]) == 1
 
     # ---------------------------------------------------------------- oracle
     def _have(self, view: View, name: str) -> list[dict]:
@@ -171,7 +173,40 @@ class CatalogTask(Task):
                 return [Act("search_tools", {"query": q})]
         return [Act("search_tools", {"query": name.replace("_", " ")})]  # last resort: guess the name
 
+    # ---------------------------------------------------------------- code chaining
+    def _found(self, view: View, name: str) -> bool:
+        return view.has_tool(name) or any(f'"name": "{name}"' in (res or "")
+                                          for _, res in call_results(view, "search_tools"))
+
+    def _chain(self, view: View):
+        """With the chaining hint in view, search for every remaining tool first, then run them in
+        one run_code script. Selection confusion is drawn per tool, as for direct calls."""
+        if not (view.has_tool("run_code") and view.sees("inside one run_code script")):
+            return None
+        for _, res in call_results(view, "run_code"):
+            if res and "SENT " in res:
+                return [Finish(f"Invoiced {self.customer} {self.amount} USD and sent it.")]
+        steps = list(STEPS)
+        missing = [n for n in steps if not self._found(view, n)]
+        if missing:
+            tried = {a.get("query") for a, _ in call_results(view, "search_tools")}
+            q = next((q for q in self.phrases[missing[0]] if q not in tried), missing[0].replace("_", " "))
+            return [Act("search_tools", {"query": q})]
+        pc = min(0.9, view.profile.p_tool_confusion_per_100 * 5 / 100)
+        n = len(call_results(view, "run_code"))
+        names = {s: (self.confusable(s) if view.draw(f"chainconfuse:{s}:{n}") < pc else s) for s in steps}
+        code = (
+            "import json\n"
+            f"c = json.loads(tools.{names['crm_find_customer']}(name={self.customer!r}))\n"
+            f"i = json.loads(tools.{names['billing_create_invoice']}(customer_id=c['customer_id'], amount={self.amount}))\n"
+            f"s = json.loads(tools.{names['billing_send_invoice']}(invoice_id=i['invoice_id']))\n"
+            "print('SENT', i['invoice_id'], s['status'])\n")
+        return [Act("run_code", {"code": code})]
+
     def policy(self, view: View) -> list:
+        chained = self._chain(view)
+        if chained is not None:
+            return chained
         cust = [r for r in self._have(view, "crm_find_customer") if r.get("customer_id")]
         if not cust:
             return self._use(view, "crm_find_customer", {"name": self.customer})
