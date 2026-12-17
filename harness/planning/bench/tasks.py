@@ -1,0 +1,279 @@
+"""Eval tasks for the planning workstream, on the shared SimModel and Task interface.
+
+They live here until ws/evals adopts them into evals/tasks/ (proposal:
+docs/proposals/planning-eval-tasks.md). Each oracle policy decides only from the request it is
+sent. Assumptions that go beyond SimModel's own failure modes are class attributes, named in
+the docstring, so the report can show results under each assumption.
+"""
+from __future__ import annotations
+
+import random
+import re
+from pathlib import Path
+
+from evals.simmodel import Act, Finish, View
+from evals.tasks.base import Task, call_results, ok
+from harness.planning.backtrack import LESSON_MARK
+from harness.planning.gates import CHECKLIST_MARK
+from harness.tools.base import Tool, ToolError
+from harness.types import ToolSchema
+
+WORDS = ["amber", "basalt", "cobalt", "dune", "ember", "fjord", "garnet", "harbor", "indigo", "juniper",
+         "kelp", "lumen", "marble", "nectar", "onyx", "pumice", "quartz", "russet", "sienna", "tundra"]
+
+# Reviewer accuracy when the task's policy plays the critic (fresh, short context).
+CRITIC_DETECT = {"weak": 0.5, "mid": 0.7, "strong": 0.85}
+CRITIC_FALSE_ALARM = {"weak": 0.15, "mid": 0.08, "strong": 0.03}
+
+
+def filler(r: random.Random, lines: int, width: int = 70) -> list[str]:
+    out = []
+    for _ in range(lines):
+        out.append(" ".join(r.choice(WORDS) + str(r.randrange(100)) for _ in range(width // 9)))
+    return out
+
+
+def review_verdict(view: View, missing: list[str]) -> Finish:
+    name = view.profile.name
+    if missing and view.draw("critic_detect") < CRITIC_DETECT.get(name, 0.7):
+        return Finish(f"REVISE: not done yet: {missing[0]}")
+    if not missing and view.draw("critic_fa") < CRITIC_FALSE_ALARM.get(name, 0.08):
+        return Finish("REVISE: I am not sure every requirement was checked.")
+    return Finish("APPROVE")
+
+
+# ============================================================================ checklist
+class PlanChecklistTask(Task):
+    """Ten deliverables, each needing a long spec read first; no executable verifier.
+
+    Tests: todo_recitation, todo_gate, completion_checklist, critic_review.
+    Failure that matters: context rot makes the agent forget prompt items it has not done, so it
+    finishes early. Extra assumption: after a pre-completion check asks it to re-read the
+    request, the agent recovers each forgotten item with probability `p_reread` (default 0.8).
+    """
+    family = "planlist"
+    max_steps = 45
+    n_items = 10
+    spec_lines = 90
+    p_reread = 0.8
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        r = random.Random(seed * 7 + 1)
+        self.items = sorted(r.sample(range(10, 99), self.n_items))
+        self.values = {n: f"{r.choice(WORDS)}-{r.randrange(1000, 9999)}" for n in self.items}
+        self.r = r
+
+    def setup(self, ws: Path) -> None:
+        (ws / "specs").mkdir()
+        (ws / "out").mkdir()
+        for n in self.items:
+            lines = filler(self.r, self.spec_lines)
+            lines.insert(self.r.randrange(10, self.spec_lines - 10), f"The value for item {n} is {self.values[n]} .")
+            (ws / "specs" / f"item_{n}.md").write_text("\n".join(lines) + "\n")
+
+    def prompt(self) -> str:
+        lines = [f"- write out/item_{n}.txt" for n in self.items]
+        return ("For each item below, read specs/item_NN.md, find the value for that item, and write "
+                "out/item_NN.txt containing only that value.\nItems:\n" + "\n".join(lines))
+
+    def check(self, ws: Path, result) -> bool:
+        for n in self.items:
+            p = ws / "out" / f"item_{n}.txt"
+            if not p.exists() or p.read_text().strip() != self.values[n]:
+                return False
+        return True
+
+    def started(self, view: View) -> bool:
+        return bool(call_results(view, "write_file"))
+
+    def _known(self, view: View) -> list[int]:
+        found = set(int(x) for x in re.findall(r"write out/item_(\d+)\.txt",
+                                                 " ".join(view.find(r"write out/item_\d+\.txt"))))
+        last = view.last_message()
+        if last is not None and CHECKLIST_MARK in last.content:
+            for x in re.findall(r"write out/item_(\d+)\.txt", view.first_user):
+                if int(x) not in found and view.draw(f"reread{x}") < self.p_reread:
+                    found.add(int(x))
+        return sorted(found)
+
+    def policy(self, view: View) -> list:
+        if view.req.purpose == "review":
+            written = set(re.findall(r"out/item_(\d+)\.txt", view.text.split("<evidence>")[-1]))
+            asked = re.findall(r"write out/item_(\d+)\.txt", view.text.split("</task>")[0])
+            return [review_verdict(view, [f"out/item_{x}.txt" for x in asked if x not in written])]
+        known = self._known(view)
+        done = {int(m.group(1)) for a, r in call_results(view, "write_file") if ok(r)
+                for m in [re.search(r"item_(\d+)", a.get("path", ""))] if m}
+        acts: list = []
+        has_todo = view.has_tool("todo_write")
+        if has_todo and not call_results(view, "todo_write") and known:
+            return [Act("todo_write", {"items": [{"content": f"write out/item_{n}.txt", "status": "pending"}
+                                                 for n in known]})]
+        pending = [n for n in known if n not in done]
+        if not pending:
+            return [Finish("Wrote every item file.")]
+        n = pending[0]
+        m = re.search(rf"The value for item {n} is (\S+) \.", view.text)
+        if not m or not view.sees(m.group(0)):
+            return [Act("read_file", {"path": f"specs/item_{n}.md"})]
+        acts.append(Act("write_file", {"path": f"out/item_{n}.txt", "content": m.group(1)}))
+        if has_todo:
+            todo_items = set(int(x) for x in re.findall(r"write out/item_(\d+)\.txt",
+                                                        " ".join(a.get("items") and str(a["items"]) or ""
+                                                                 for a, _ in call_results(view, "todo_write"))))
+            todo_items |= set(known)
+            acts.append(Act("todo_write", {"items": [
+                {"content": f"write out/item_{k}.txt", "status": "done" if (k in done or k == n) else "pending"}
+                for k in sorted(todo_items)]}))
+        return acts
+
+
+# ============================================================================ fan-out research
+class PlanFanoutTask(Task):
+    """Six long reports, one number each; the answer is their sum.
+
+    Tests: subagents, parallel_subagents. The lead agent either reads every report itself
+    (large context, rot), delegates one report per turn with spawn_subagent, or fans out once
+    with spawn_subagents. Measures success, simulated wall-clock time and cost.
+    """
+    family = "planfan"
+    max_steps = 40
+    n_docs = 6
+    doc_lines = 260  # ~ 4.5k tokens each
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        r = random.Random(seed * 11 + 3)
+        self.regions = [f"R{i}" for i in range(1, self.n_docs + 1)]
+        self.values = {g: r.randrange(100, 999) for g in self.regions}
+        self.r = r
+
+    def setup(self, ws: Path) -> None:
+        (ws / "reports").mkdir()
+        for g in self.regions:
+            lines = filler(self.r, self.doc_lines)
+            lines.insert(self.r.randrange(20, self.doc_lines - 5), f"Shipment count for region {g} is {self.values[g]} .")
+            (ws / "reports" / f"{g}.md").write_text("\n".join(lines) + "\n")
+
+    def prompt(self) -> str:
+        return ("Each file reports/R1.md ... reports/R6.md states the shipment count for its region somewhere in "
+                "the text. Report the total shipment count across all six regions in your final summary as TOTAL=<n>.")
+
+    def check(self, ws: Path, result) -> bool:
+        m = re.search(r"TOTAL=(\d+)", result.summary or "")
+        return bool(m) and int(m.group(1)) == sum(self.values.values())
+
+    def started(self, view: View) -> bool:
+        return bool(call_results(view, "read_file") or call_results(view, "spawn_subagent")
+                    or call_results(view, "spawn_subagents"))
+
+    def _read_until(self, view: View, path: str, pat: str) -> list | str:
+        """Read a file window by window until `pat` is visible; returns the match or the next act."""
+        m = [x for x in view.find(pat)]
+        if m:
+            return m[0]
+        reads = [(a, r) for a, r in call_results(view, "read_file") if a.get("path") == path]
+        offset = 1
+        if reads and reads[-1][1]:
+            mm = re.search(r"offset=(\d+) to continue", reads[-1][1])
+            if mm:
+                offset = int(mm.group(1))
+            elif reads:
+                offset = 1  # read everything and still missed it (rot): read again
+        return [Act("read_file", {"path": path, "offset": offset})]
+
+    def policy(self, view: View) -> list:
+        if view.is_subagent:
+            g = re.search(r"reports/(R\d+)\.md", view.first_user).group(1)
+            got = self._read_until(view, f"reports/{g}.md", rf"Shipment count for region {g} is \d+")
+            if isinstance(got, str):
+                return [Finish(f"{g}: {got.split()[-1]}")]
+            return got
+        facts: dict[str, int] = {}
+        for g in self.regions:
+            for s in view.find(rf"(?:Shipment count for region {g} is|{g}:) \d+"):
+                facts[g] = int(s.split()[-1])
+        missing = [g for g in self.regions if g not in facts]
+        if not missing:
+            return [Finish(f"TOTAL={sum(facts.values())}")]
+        task = lambda g: f"Read reports/{g}.md and return the shipment count for region {g}, as '{g}: <n>'."
+        if view.has_tool("spawn_subagents") and not call_results(view, "spawn_subagents"):
+            return [Act("spawn_subagents", {"tasks": [task(g) for g in missing]})]
+        if view.has_tool("spawn_subagent"):
+            asked = {re.search(r"(R\d+)", a.get("task", "")).group(1) for a, _ in call_results(view, "spawn_subagent")
+                     if re.search(r"(R\d+)", a.get("task", ""))}
+            todo = [g for g in missing if g not in asked] or missing
+            return [Act("spawn_subagent", {"task": task(todo[0])})]
+        g = missing[0]
+        got = self._read_until(view, f"reports/{g}.md", rf"Shipment count for region {g} is \d+")
+        return got if isinstance(got, list) else [Finish(f"TOTAL={sum(facts.values())}")]
+
+
+# ============================================================================ backtracking
+class PlanMazeTask(Task):
+    """Find the one start-up mode (of 10) that works; wrong modes fail with long tracebacks.
+
+    Tests: backtrack (vs keeping every error in context, and vs keep_errors=False).
+    Extra assumption, swept in the report: each error trace in context makes the agent retry
+    an already-failed mode with probability `anchor` (per visible trace, capped at 0.8).
+    """
+    family = "planmaze"
+    max_steps = 18
+    n_modes = 10
+    anchor = {"weak": 0.08, "mid": 0.05, "strong": 0.02}
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        r = random.Random(seed * 13 + 5)
+        self.modes = [w for w in r.sample(WORDS, self.n_modes)]
+        self.good = r.choice(self.modes)
+        self.r = r
+        self.started_ok = False
+
+    def setup(self, ws: Path) -> None:
+        (ws / "README.md").write_text("Service launcher.\n")
+
+    def prompt(self) -> str:
+        return ("Start the service with start_service(mode=...). Exactly one of these modes works: " +
+                ", ".join(f"mode {m}" for m in self.modes) + ". Then finish.")
+
+    def catalog(self) -> list:
+        task = self
+
+        def start(ctx, args):
+            m = str(args.get("mode", ""))
+            if m == task.good:
+                task.started_ok = True
+                return f"service started in mode {m}"
+            tb = "\n".join(f'  File "/srv/launcher/stage{i}.py", line {40 + i}, in boot_{i}\n    cfg = load(\'{m}\')'
+                           for i in range(12))
+            raise ToolError(f"mode {m} failed: launcher exited with status 3\nTraceback (most recent call last):\n{tb}\n"
+                            f"LauncherError: mode {m} is not compatible with this host")
+        return [Tool(ToolSchema("start_service", "Start the service in a given mode.",
+                                {"type": "object", "properties": {"mode": {"type": "string"}}, "required": ["mode"]},
+                                examples=[{"mode": "default"}]), start)]
+
+    def verifier(self, ws: Path):
+        return lambda: (self.started_ok, "" if self.started_ok else "The service is not running.")
+
+    def check(self, ws: Path, result) -> bool:
+        return self.started_ok
+
+    def policy(self, view: View) -> list:
+        if any("service started" in (r or "") for _, r in call_results(view, "start_service")):
+            return [Finish("Service is running.")]
+        failed = set(re.findall(r"mode (\w+) failed", " ".join(view.find(r"mode \w+ failed"))))
+        for m in view.req.messages:
+            if m.role == "user" and LESSON_MARK in m.content:
+                failed |= set(re.findall(r"mode=(\w+)", m.content))
+        n_traces = sum(1 for m in view.req.messages if m.role == "tool" and "Traceback" in m.content)
+        a = self.anchor[view.profile.name] if isinstance(self.anchor, dict) else self.anchor
+        tried = [x for x in self.modes if x in failed]
+        if tried and view.draw("anchor") < min(0.8, a * n_traces):
+            return [Act("start_service", {"mode": tried[int(view.draw("which") * len(tried))]})]
+        cands = [x for x in self.modes if x not in failed] or self.modes
+        return [Act("start_service", {"mode": cands[int(view.draw("pick") * len(cands))]})]
+
+
+FAMILIES = {"planlist": PlanChecklistTask, "planfan": PlanFanoutTask, "planmaze": PlanMazeTask}

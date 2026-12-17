@@ -59,6 +59,24 @@ class TodoGateTest(unittest.TestCase):
         self.assertTrue(res.finished)
         self.assertEqual(res.steps, 4)  # todo, refused, refused, accepted
 
+    def test_progress_resets_the_count(self):
+        script = [[call("todo_write", items=[{"content": "a", "status": "pending"},
+                                             {"content": "b", "status": "pending"}])],
+                  [call("finish", summary="x")],
+                  [call("write_file", path="a.txt", content="a")],
+                  [call("finish", summary="x")],
+                  [call("finish", summary="x")]]
+        cfg = HarnessConfig.full()
+        cfg.extra["todo_gate.max_refusals"] = 1
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertEqual(res.stats["todo_gate_refusals"], 2)  # work in between gave a fresh refusal
+        self.assertEqual(res.steps, 5)
+        cfg.extra["todo_gate.reset_on_progress"] = False
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertEqual(res.stats["todo_gate_refusals"], 1)
+        self.assertEqual(res.steps, 4)
+
     def test_runs_without_verify_flag(self):
         script = [[call("todo_write", items=[{"content": "a", "status": "pending"}])],
                   [call("finish", summary="x")], [call("finish", summary="x")]]

@@ -12,6 +12,7 @@ docs/results/planning.md). Useful where no verifier exists.
 Parameters (HarnessConfig.extra):
     critic_review.max_rounds        default 1
     critic_review.evidence_chars    default 2000
+    critic_review.with_verifier     default False (skip when the task has an executable verifier)
 Request purpose is "review" (proposal docs/proposals/planning-review-purpose.md).
 """
 from __future__ import annotations
@@ -61,6 +62,9 @@ class CriticReview(Middleware):
         cfg = agent.config.extra
         if self.rounds >= int(cfg.get("critic_review.max_rounds", 1)):
             return None
+        has_verifier = agent.verifier is not None and agent.config.verify_before_finish
+        if has_verifier and not cfg.get("critic_review.with_verifier", False):
+            return None  # an executable check is stronger and cheaper than a reviewer's opinion
         body = (f"<task>\n{agent.task_prompt}\n</task>\n<summary>\n{summary}\n</summary>\n"
                 f"<evidence>\n{evidence(agent, int(cfg.get('critic_review.evidence_chars', 2000)))}\n</evidence>")
         req = ModelRequest(system=REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
