@@ -138,6 +138,23 @@ class ToolSearchTests(unittest.TestCase):
         top = [t.name for _, t in idx.search("bill the customer", 3)]
         self.assertIn("billing_create_invoice", top)
 
+    def test_index_follows_registry_contents(self):
+        from harness.tools.base import ToolRegistry
+        from harness.types import ToolSchema
+        def reg(names):
+            r = ToolRegistry()
+            for n in names:
+                r.add(Tool(ToolSchema(n, f"does {n.replace('_', ' ')}", {"type": "object", "properties": {}}),
+                           lambda c, a: "", deferred=True))
+            return r
+        r1 = reg(["alpha_send", "beta_list"])
+        self.assertEqual(ts.index_for(r1).search("alpha send", 1)[0][1].name, "alpha_send")
+        r2 = reg(["gamma_send", "delta_list"])  # same tool count, different tools
+        self.assertEqual(ts.index_for(r2).search("gamma send", 1)[0][1].name, "gamma_send")
+        r1.add(Tool(ToolSchema("eps_ping", "does eps ping", {"type": "object", "properties": {}}),
+                    lambda c, a: "", deferred=True))
+        self.assertEqual(ts.index_for(r1).search("eps ping", 1)[0][1].name, "eps_ping")
+
     def test_namespaces_load_mates(self):
         script = [[call("search_tools", query="send invoice", limit=1)], [call("finish", summary="x")]]
         a = Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("tool_search_namespaces"), catalog=catalog())
@@ -171,6 +188,38 @@ class ToolSearchTests(unittest.TestCase):
             self.assertIn("one run_code script", first_out(on))
         off = on.without("code_mode")
         self.assertNotIn("one run_code script", first_out(off))
+
+
+class ErrorClassTests(unittest.TestCase):
+    def test_classify(self):
+        from harness.tools.errors import classify
+        cases = {
+            "Error: Invalid arguments for add; the tool was not run.\n- a is required": "invalid_arguments",
+            "Error: Tool arguments are not valid JSON: '{a'": "invalid_arguments",
+            "Error: Unknown tool 'nope'.\nAvailable tools: x.": "unknown_tool",
+            "Error: File not found: a.py\nUse list_dir": "not_found",
+            "Error: No customer named 'Bob'.": "not_found",
+            "Error: Permission denied: /etc is outside the workspace.": "permission",
+            "Error: Command timed out after 30s: sleep 99": "timeout",
+            "Error: fake__fail reported an error: boom": "provider_error",
+            "Error: Script raised an exception (after 2 tool calls).": "code_error",
+            "Error: only one tool call per turn is allowed.": "harness_guard",
+            "Error: KeyError: 'x'": "unknown",
+        }
+        for text, want in cases.items():
+            self.assertEqual(classify(text), want, text)
+
+    def test_counts_include_short_circuited_errors_and_flag_off(self):
+        script = [[call("read_file", path="missing.txt")], [call("read_file", pth="a")],
+                  [call("nope")], [call("finish", summary="x")]]
+        a = Agent(ScriptedModel([list(s) for s in script]), ws(), HarnessConfig.full())
+        a.run("t")
+        self.assertEqual(a.stats.get("err_not_found"), 1)
+        self.assertEqual(a.stats.get("err_invalid_arguments"), 1)  # strict_schema short-circuits this one
+        self.assertEqual(a.stats.get("err_unknown_tool"), 1)
+        b = Agent(ScriptedModel([list(s) for s in script]), ws(), HarnessConfig.full().without("tool_error_classes"))
+        b.run("t")
+        self.assertFalse([k for k in b.stats if k.startswith("err_")])
 
 class MCPTests(unittest.TestCase):
     def test_adapter_roundtrip_in_agent(self):

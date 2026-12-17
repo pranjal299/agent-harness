@@ -129,16 +129,17 @@ class BM25Index:
         return out[:k]
 
 
-_INDEX_CACHE: dict[int, tuple[int, BM25Index]] = {}
-
-
 def index_for(registry) -> BM25Index:
+    """BM25 index of the registry's deferred tools, kept on the registry itself.
+
+    (An earlier cache keyed on id(registry) could hand a new registry the index of a freed one
+    that had reused its id and had the same number of tools.)"""
     deferred = registry.deferred()
-    key = id(registry)
-    hit = _INDEX_CACHE.get(key)
-    if hit is None or hit[0] != len(deferred):
-        hit = (len(deferred), BM25Index(deferred))
-        _INDEX_CACHE[key] = hit
+    key = tuple(t.name for t in deferred)
+    hit = getattr(registry, "_bm25_index", None)
+    if hit is None or hit[0] != key:
+        hit = (key, BM25Index(deferred))
+        registry._bm25_index = hit
     return hit[1]
 
 
