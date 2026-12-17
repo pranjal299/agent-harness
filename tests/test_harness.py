@@ -297,3 +297,17 @@ class AdapterTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class BytecodeTest(unittest.TestCase):
+    def test_same_size_edit_is_not_masked_by_stale_pyc(self):
+        import subprocess, sys
+        d = tempfile.mkdtemp()
+        Path(d, "m.py").write_text("def f():\n    return 1 - 1\n")
+        run = lambda: subprocess.run([sys.executable, "-c", "import m; print(m.f())"], cwd=d,
+                                     capture_output=True, text=True).stdout.strip()
+        self.assertEqual(run(), "0")  # writes __pycache__/m.*.pyc
+        model = ScriptedModel([[call("edit_file", path="m.py", old_string="1 - 1", new_string="1 + 1")],
+                               [call("finish", summary="x")]])
+        Agent(model, d, HarnessConfig.full().without("stale_edit_check")).run("t")
+        self.assertEqual(run(), "2")

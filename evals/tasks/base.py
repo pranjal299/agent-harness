@@ -73,7 +73,7 @@ def strip_numbers(text: str) -> str:
 
 
 def run_tests(ws: Path) -> tuple[bool, str]:
-    r = subprocess.run([sys.executable, "-m", "unittest", "-q"], cwd=ws, capture_output=True, text=True, timeout=120)
+    r = subprocess.run([sys.executable, "-B", "-m", "unittest", "-q"], cwd=ws, capture_output=True, text=True, timeout=120)
     out = (r.stdout + r.stderr).strip()
     return r.returncode == 0, out[-2500:]
 

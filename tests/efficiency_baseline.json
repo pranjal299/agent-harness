@@ -1,36 +1,36 @@
 {
  "bugfix/0/full/strong": {
-  "input_tokens": 25745,
+  "input_tokens": 27004,
   "steps": 11,
   "success": true,
   "tool_calls": 10
  },
  "bugfix/0/full/weak": {
-  "input_tokens": 33052,
+  "input_tokens": 34527,
   "steps": 13,
   "success": true,
   "tool_calls": 12
  },
  "bugfix/1/full/strong": {
-  "input_tokens": 35370,
+  "input_tokens": 36862,
   "steps": 12,
   "success": true,
   "tool_calls": 12
  },
  "bugfix/1/full/weak": {
-  "input_tokens": 155142,
-  "steps": 31,
-  "success": false,
-  "tool_calls": 30
+  "input_tokens": 87454,
+  "steps": 22,
+  "success": true,
+  "tool_calls": 21
  },
  "bugfix/2/full/strong": {
-  "input_tokens": 41555,
+  "input_tokens": 43139,
   "steps": 15,
   "success": true,
   "tool_calls": 13
  },
  "bugfix/2/full/weak": {
-  "input_tokens": 53889,
+  "input_tokens": 55778,
   "steps": 19,
   "success": true,
   "tool_calls": 16

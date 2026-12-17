@@ -88,12 +88,15 @@ class Finish:
 class View:
     """What the simulated model can perceive in one request."""
 
-    def __init__(self, req: ModelRequest, profile: Profile, draw: Callable[[str], float]) -> None:
+    def __init__(self, req: ModelRequest, profile: Profile, draw: Callable[[str], float],
+                 normalize: Callable[[str], str] | None = None) -> None:
         self.req = req
         self.profile = profile
         self._draw = draw
         parts = [req.system] + [m.text() for m in req.messages]
         self.text = "\n".join(parts)
+        if normalize is not None:
+            self.text = normalize(self.text)
         self.n_tokens = tokens.count(self.text) + sum(tokens.count(json.dumps(t.render(req.tool_examples))) for t in req.tools)
         self.recent_chars = profile.recent_tokens * 4
         self.tool_names = {t.name for t in req.tools}
@@ -159,6 +162,7 @@ class SimModel:
         self._ids = 0
         self._tag_counts: dict[str, int] = {}
         self.events: dict[str, int] = {}
+        self.workspace: str | None = None  # set by the runner; hidden from draws so episodes are repeatable
 
     # deterministic per (seed, tag, occurrence) so configs are paired as far as possible
     def _draw(self, tag: str) -> float:
@@ -166,6 +170,15 @@ class SimModel:
         self._tag_counts[tag] = k + 1
         h = zlib.crc32(f"{self.seed}|{self.task.id}|{tag}|{k}".encode())
         return (h % 1_000_003) / 1_000_003
+
+    _TIMING = re.compile(r"Ran (\d+) tests? in [0-9.]+s")
+
+    def _normalize(self, text: str) -> str:
+        """Remove what differs between processes (temp paths, test timings) so the same episode
+        gives the same draws in any process, and configs stay paired."""
+        if self.workspace:
+            text = text.replace(self.workspace, "/workspace")
+        return self._TIMING.sub(r"Ran \1 tests in 0.000s", text)
 
     def _ev(self, name: str) -> None:
         self.events[name] = self.events.get(name, 0) + 1
@@ -182,7 +195,7 @@ class SimModel:
             raise TransientModelError("529 overloaded (simulated)")
         if req.purpose == "compact":
             return self._compact(req)
-        view = View(req, self.p, self._draw)
+        view = View(req, self.p, self._draw, self._normalize)
         if view.n_tokens > self.p.window:
             from harness.types import ContextOverflowError
 

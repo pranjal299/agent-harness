@@ -48,6 +48,17 @@ def _check_stale(ctx: ToolContext, p: Path) -> None:
         )
 
 
+def _drop_stale_bytecode(p: Path) -> None:
+    """Python checks .pyc freshness by mtime (whole seconds) and size, so a same-size edit within
+    the second after a run keeps executing the old code. Delete the cached bytecode on every edit."""
+    if p.suffix == ".py":
+        for pyc in (p.parent / "__pycache__").glob(p.stem + ".*.pyc"):
+            try:
+                pyc.unlink()
+            except OSError:
+                pass
+
+
 def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | None) -> str:
     err = _lint(p, new_text) if ctx.config.edit_lint else None
     if err:
@@ -57,6 +68,7 @@ def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | Non
         )
     p.parent.mkdir(parents=True, exist_ok=True)
     p.write_text(new_text)
+    _drop_stale_bytecode(p)
     ctx.read_state[str(p)] = ctx.digest(p)
     ctx.edit_counts[str(p)] = ctx.edit_counts.get(str(p), 0) + 1
     return ""

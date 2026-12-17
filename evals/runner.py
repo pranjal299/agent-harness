@@ -46,6 +46,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         task.setup(ws)
         cfg = replace(config, max_steps=task.max_steps, context_window=PROFILES[profile].window)
         sim = SimModel(task, PROFILES[profile], seed=sim_seed)
+        sim.workspace = str(ws)
         model = CrashingModel(sim, getattr(task, "crash_at", None))
         clock = SimClock()
         kw = dict(verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
