@@ -27,7 +27,7 @@ from . import middleware as mw
 from .fence import fence
 from .planning import subagents
 from .config import HarnessConfig, register_flag
-from .loop import LoopDetector
+from .loop import LoopDetector, normalize_text, repeated_chunk
 from .permissions import PermissionPolicy
 from .repair import parse_args, validate
 from .tools import fs, meta, shell
@@ -73,8 +73,14 @@ CONTINUE_ON_CAP = register_flag(
     "continue_on_cap",
     "A reply cut off at the output cap is continued, not taken as the final answer (up to 3 times in a row)",
     area="core")
+TEXT_LOOPS = register_flag(
+    "text_loop_detection",
+    "Loop detection also checks the model's own text: a passage repeated many times in one reply, or the same reply "
+    "written 3 times in 4 turns",
+    area="core")
 CAP_STOP_REASONS = ("max_tokens", "length")
 MAX_CAP_CONTINUES = 3
+MAX_TEXT_REFUSALS = 2
 CAP_NOTE = ("[harness] Your last reply hit the output limit and was cut off. Continue from exactly where it "
             "stopped; do not repeat what you already wrote.")
 
@@ -147,7 +153,7 @@ class Agent:
         self.task_prompt = ""
         self.step = 0
         self.stats: dict[str, Any] = {
-            "model_calls": 0, "tool_calls": 0, "tool_errors": 0, "repaired_args": 0, "loops": 0,
+            "model_calls": 0, "tool_calls": 0, "tool_errors": 0, "repaired_args": 0, "loops": 0, "text_loops": 0,
             "compactions": 0, "clears": 0, "verify_rejections": 0, "retries": 0, "spills": 0,
             "truncations": 0, "peak_context": 0, "subagents": 0, "denied": 0, "budget_warnings": 0,
             "dropped_errors": 0, "code_runs": 0, "parallel_batches": 0, "capped_replies": 0, "cap_continues": 0,
@@ -229,7 +235,17 @@ class Agent:
         capped = (resp.stop_reason or "").lower() in CAP_STOP_REASONS
         if capped:
             self.stats["capped_replies"] += 1
+        text_nudge = None
+        if self.config.loop_detection and self.config.on(TEXT_LOOPS) and resp.text:
+            text_nudge = self.loops.observe_text(resp.text)
+            if text_nudge:
+                self.stats["text_loops"] += 1
         if not resp.tool_calls:
+            if text_nudge and repeated_chunk(normalize_text(resp.text, mask=False)) and self.stats["text_loops"] <= MAX_TEXT_REFUSALS:
+                # a degenerate reply is not taken as the final answer; bounded so a run cannot spin on it
+                self._cap_streak = 0
+                self.messages.append(Message("user", text_nudge + " Write your final answer again, once."))
+                return
             if capped and self.config.on(CONTINUE_ON_CAP) and self._cap_streak < MAX_CAP_CONTINUES:
                 self._cap_streak += 1
                 self.stats["cap_continues"] += 1
@@ -237,6 +253,8 @@ class Agent:
                 return
             self._cap_streak = 0
             self._handle_text_only(resp.text)
+            if text_nudge and not self.ctx.finished:
+                self.messages[-1].content += "\n\n" + text_nudge
             return
         self._cap_streak = 0
         calls = resp.tool_calls
@@ -256,7 +274,7 @@ class Agent:
             for c in calls:
                 results.append(self._execute_call(c))
                 self.clock.advance(self._latency(c))
-        nudges: list[str] = []
+        nudges: list[str] = [text_nudge] if text_nudge else []
         kept_calls = []
         for call, out, is_err in results:
             if is_err and not self.config.keep_errors:
