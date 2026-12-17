@@ -39,8 +39,9 @@ to the plain rule.
 - bugfix: unchanged everywhere.
 - With notes_memory off, eviction never fires and `use` changes nothing (checked on all three families).
 
-Why it works in the sim: the SimModel sometimes drops or garbles a note (`p_compact_drop`-style noise on note text).
-Under the plain rule the read is then evicted and the fact is lost; under `use` it stays until the note actually holds it.
+Why it works in the sim: a note call is sometimes malformed and fails (`p_malformed`: 8% weak, 3% mid, 0.5% strong), and
+the oracle does not retry it. Under the plain rule the read is evicted at the next successful action anyway and the fact
+is lost; under `use` it stays until a note actually holds it.
 A real model also skips or garbles notes, so the mechanism should carry over, but the size of the gain tracks the sim's
 note-failure rate. Identifier matching can also give false "used" hits on common tokens in a real repo, which makes it
 evict more, not less. Worth a live check before trusting the numbers.
