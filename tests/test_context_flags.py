@@ -256,3 +256,31 @@ class EvictRequiresUseTest(unittest.TestCase):
     def test_default_requires_use(self):
         from harness.context.flags import DEFAULTS
         self.assertTrue(DEFAULTS["evict_requires_use"])
+
+
+class EvictCommonIdentsTest(unittest.TestCase):
+    """An identifier shared by many results (a header, a config path) is no evidence that a note used one."""
+
+    def _run(self, common_min):
+        ws = _workspace(n_files=5)
+        for p in ws.glob("f*.txt"):
+            p.write_text("Applies to config/shared_conf.yaml\n" + p.read_text())
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.evict_requires_use": True,
+                                              "context.evict_common_min": common_min})
+        script = [call("read_file", path=f"f{i}.txt") for i in range(4)] + [
+            call("note", text="config/shared_conf.yaml: f3 ends with MARKER-3"), call("read_file", path="f4.txt"),
+            call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), ws, cfg, clock=SimClock())
+        a.run("read")
+        return [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+
+    def test_shared_identifier_does_not_count(self):
+        reads = self._run(common_min=4)
+        self.assertIn("MARKER-0", reads[0].content)                     # only shared header matched: kept
+        self.assertTrue(reads[3].content.startswith("[evicted after use"))  # MARKER-3 is its own: evicted
+
+    def test_without_the_filter_the_header_fakes_a_use(self):
+        reads = self._run(common_min=0)
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))

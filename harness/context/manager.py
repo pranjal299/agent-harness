@@ -75,7 +75,8 @@ def evict_episodes(agent: "Agent") -> int:
             if msgs[i].role == "tool" and msgs[i].name in EXPLORE and not msgs[i].meta.get("cleared")
             and tokens.count(msgs[i].content) >= 100]
     if param(agent.config, "evict_requires_use"):
-        todo = [m for m in todo if _used_later(msgs, m, failed)]
+        common = _common_idents(msgs, int(param(agent.config, "evict_common_min")))
+        todo = [m for m in todo if _used_later(msgs, m, failed, common)]
     if not _worth_it(agent, todo):
         return 0
     n = 0
@@ -100,10 +101,26 @@ def _idents(text: str) -> set[str]:
     return {t.strip(".:-") for t in _IDENT.findall(text) if any(ch.isdigit() or ch in "_./=:" for ch in t)} - {""}
 
 
-def _used_later(msgs: list, m: Message, failed: set) -> bool:
+def _common_idents(msgs: list, at_least: int) -> set[str]:
+    """Identifiers found in at least `at_least` distinct tool results (headers, shared config paths,
+    version strings). An action that mentions one says nothing about which result it used. 0 = off."""
+    if at_least <= 0:
+        return set()
+    seen: dict[str, int] = {}
+    for x in msgs:
+        if x.role == "tool" and not x.meta.get("cleared"):
+            for t in _idents(x.content):
+                seen[t] = seen.get(t, 0) + 1
+    return {t for t, k in seen.items() if k >= at_least}
+
+
+def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) -> bool:
     """True when a later successful action carries an identifier from this result, or names the file
-    it read. A result with no identifiers at all falls back to the plain rule (any later action)."""
+    it read. Identifiers shared by many results don't count. A result with no identifiers at all
+    falls back to the plain rule (any later action)."""
     ids = _idents(m.content)
+    if ids and common:
+        ids = (ids - common) or {""}  # only boilerplate: needs the path (or nothing matches)
     path = str(m.meta.get("args", {}).get("path", "")) if isinstance(m.meta.get("args"), dict) else ""
     start = next(i for i, x in enumerate(msgs) if x is m)
     acted = []
@@ -116,7 +133,7 @@ def _used_later(msgs: list, m: Message, failed: set) -> bool:
     if not ids:
         return True
     blob = "\n".join(acted)
-    return (bool(path) and path in blob) or any(t in blob for t in ids)
+    return (bool(path) and path in blob) or any(t and t in blob for t in ids)
 
 
 def _worth_it(agent: "Agent", todo: list) -> bool:

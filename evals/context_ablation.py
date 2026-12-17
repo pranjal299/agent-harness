@@ -82,6 +82,8 @@ def configs() -> dict[str, HarnessConfig]:
     out["-notes_memory"] = nonotes
     out["-notes_memory,+episode_eviction,use"] = replace(nonotes.with_("episode_eviction"), extra={**nonotes.extra, "context.evict_requires_use": True})
     out["-notes_memory,+episode_eviction,plain"] = replace(nonotes.with_("episode_eviction"), extra={**nonotes.extra, "context.evict_requires_use": False})
+    # round 10: the boilerplate filter (evict_common_min) on and off
+    out["+episode_eviction,use,nocommon"] = replace(full.with_("episode_eviction"), extra={**use, "context.evict_common_min": 0})
     return out
 
 
@@ -92,6 +94,9 @@ def task_family(name: str):
     if name == "benchreport":
         from evals.tasks.benchreport import BenchReportTask
         return BenchReportTask
+    if name == "benchreport_bp":
+        from evals.tasks.benchreport import BenchReportBoilerplateTask
+        return BenchReportBoilerplateTask
     if name == "bugfix":
         from evals.tasks.bugfix import BugfixTask
         return BugfixTask

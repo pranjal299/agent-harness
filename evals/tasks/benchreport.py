@@ -49,6 +49,8 @@ class BenchReportTask(Task):
     PARTS: dict = {}  # task id -> which parts were right (read by evals/context_ablation.py in the same process)
     max_steps = 60
     fact_patterns = [r"TUNE-\d+=[a-z0-9]+", r"BASELINE-P95=\d+ms", r"(?<!BASELINE-)P95=\d+ms"]
+    HEADER = ""       # shared boilerplate line in every doc (BenchReportBoilerplateTask)
+    NOTE_PREFIX = ""  # how the oracle labels its notes
 
     def __init__(self, seed: int) -> None:
         super().__init__(seed)
@@ -60,7 +62,7 @@ class BenchReportTask(Task):
         for i in range(N_DOCS):
             lines = [" ".join(r.choice(WORDS) for _ in range(r.randint(11, 15))) + "." for _ in range(46)]
             lines.insert(r.randrange(5, 40), f"Recommended setting: TUNE-{i}={self.tune[i]}.")
-            self.docs[i] = f"# Tuning note {i}\n\n" + "\n".join(lines) + "\n"
+            self.docs[i] = f"# Tuning note {i}\n\n" + self.HEADER + "\n".join(lines) + "\n"
 
     def path(self, i: int) -> str:
         return f"docs/tuning_{i:02d}.md"
@@ -119,7 +121,7 @@ class BenchReportTask(Task):
                 fresh = re.findall(r"TUNE-\d+=[a-z0-9]+|BASELINE-P95=\d+ms|(?<!BASELINE-)P95=\d+ms", last.content)
                 new = [f for f in fresh if f not in noted]
                 if new:
-                    acts.append(Act("note", {"text": "; ".join(new)}))
+                    acts.append(Act("note", {"text": self.NOTE_PREFIX + "; ".join(new)}))
         read_paths = {a.get("path") for a, r in reads if r is None or ok(r)}
         tune_known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")}
         read_paths |= {self.path(i) for i in range(N_DOCS) if f"TUNE-{i}" in tune_known}
@@ -174,3 +176,12 @@ class BenchReportTask(Task):
         guess = newest[0] if newest else "300"
         return [Act("write_file", {"path": "report.txt", "content": f"baseline={guess}\nafter={newest[-1] if newest else guess}\n"}),
                 Finish("Wrote report.txt.")]
+
+
+class BenchReportBoilerplateTask(BenchReportTask):
+    """Same task, but every doc carries the same header naming config/tuning.txt, and the oracle labels each
+    note with that file, as people do. A note about one doc then also mentions an identifier from every other
+    doc, which is what fools a naive "a later action used this result" check (context-round10.md)."""
+    family = "benchreport_bp"
+    HEADER = "Applies to config/tuning.txt (owner=perf_team, rev=v2.3, ticket=PERF-1182).\n\n"
+    NOTE_PREFIX = "config/tuning.txt: "
