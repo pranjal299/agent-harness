@@ -1,8 +1,10 @@
 """bash tool. Commands are screened by the permission policy when `permissions` is on."""
 from __future__ import annotations
 
+import atexit
 import os
 import signal
+import tempfile
 import subprocess
 import sys
 from typing import Any
@@ -15,13 +17,93 @@ CLEANUP = register_flag("bash_timeout_cleanup", "Run each bash command in its ow
                         "whole group (not just the shell, whose children otherwise keep running and writing after "
                         "the agent was told the command failed) and return the tail of what it printed, so the model "
                         "sees where it stalled", area="tools")
+BACKGROUND = register_flag("bash_background_ok", "Let a bash command start a background job (`server &`) and return "
+                           "when the shell exits, instead of waiting for the job to close the output pipe and timing "
+                           "out; say which jobs are still running, and stop them at exit. Needs bash_timeout_cleanup",
+                           area="tools")
 TAIL_LINES, TAIL_CHARS = 30, 3000
+_LIVE_GROUPS: set[int] = set()  # background process groups started by bash, stopped at interpreter exit
+
+
+def _group_alive(pgid: int) -> bool:
+    """True if a process other than a zombie is in the group (a killed job whose parent shell has
+    exited stays a zombie until init reaps it, and kill(pgid, 0) still counts it)."""
+    try:
+        os.killpg(pgid, 0)
+    except (ProcessLookupError, PermissionError):
+        return False
+    proc = "/proc"
+    if not os.path.isdir(proc):
+        return True
+    for d in os.listdir(proc):
+        if not d.isdigit():
+            continue
+        try:
+            with open(f"{proc}/{d}/stat") as f:
+                fields = f.read().rsplit(")", 1)[1].split()
+        except OSError:
+            continue
+        if int(fields[2]) == pgid and fields[0] != "Z":
+            return True
+    return False
+
+
+def stop_background(groups=None) -> int:
+    """Kill background process groups that bash commands left running. Returns how many were alive."""
+    n = 0
+    for pgid in list(_LIVE_GROUPS if groups is None else groups):
+        if _group_alive(pgid):
+            n += 1
+            try:
+                os.killpg(pgid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+        _LIVE_GROUPS.discard(pgid)
+    return n
+
+
+atexit.register(stop_background)
 
 
 def _tail(text: str) -> str:
     lines = text.strip().splitlines()[-TAIL_LINES:]
     out = "\n".join(lines)
     return out[-TAIL_CHARS:]
+
+
+def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedProcess:
+    """Output goes to temp files and only the shell is waited for, so a background job that keeps
+    running (and keeps its copy of stdout open) does not hold the call until the timeout."""
+    with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+        p = subprocess.Popen(cmd, shell=True, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
+                             start_new_session=True)
+
+        def read() -> tuple[str, str]:
+            fo.seek(0)
+            fe.seek(0)
+            return fo.read().decode("utf-8", "replace"), fe.read().decode("utf-8", "replace")
+        try:
+            p.wait(timeout=timeout)
+        except subprocess.TimeoutExpired:
+            try:
+                os.killpg(p.pid, signal.SIGKILL)
+            except ProcessLookupError:
+                pass
+            p.wait()
+            out, err = read()
+            partial = _tail(out + (("\n" + err) if err else ""))
+            shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
+            raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
+                            + shown, "Run a narrower command, or raise timeout (max 300).")
+        out, err = read()
+    if _group_alive(p.pid):
+        _LIVE_GROUPS.add(p.pid)
+        groups = ctx.__dict__.setdefault("bash_background", [])
+        groups.append(p.pid)
+        err = (err + "\n" if err else "") + (
+            f"[background job still running (process group {p.pid}); its later output is not captured, so "
+            f"redirect it to a file to read it, e.g. `cmd > job.log 2>&1 &`. Stop it with `kill -- -{p.pid}`.]")
+    return subprocess.CompletedProcess(cmd, p.returncode, out, err)
 
 
 def _run_group(cmd: str, cwd, env, timeout: int) -> subprocess.CompletedProcess:
@@ -72,7 +154,10 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         "PYTHON": sys.executable,
     }
     if ctx.config.on(CLEANUP):
-        r = _run_group(cmd, ctx.workspace, env, timeout)
+        if ctx.config.on(BACKGROUND):
+            r = _run_files(cmd, ctx.workspace, env, timeout, ctx)
+        else:
+            r = _run_group(cmd, ctx.workspace, env, timeout)
         return _format(r)
     try:
         r = subprocess.run(cmd, shell=True, cwd=ctx.workspace, capture_output=True, text=True,

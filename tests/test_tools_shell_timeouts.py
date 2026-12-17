@@ -59,3 +59,46 @@ class ShellTimeoutTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ShellBackgroundTest(unittest.TestCase):
+    def setUp(self):
+        self.ws = Path(tempfile.mkdtemp())
+        self.ctx = ToolContext(workspace=self.ws, config=HarnessConfig.full())
+
+    def tearDown(self):
+        from harness.tools import shell
+        shell.stop_background(self.ctx.__dict__.get("bash_background", []))
+        shutil.rmtree(self.ws, ignore_errors=True)
+
+    def test_background_job_returns_and_is_stopped(self):
+        from harness.tools import shell
+        t0 = time.monotonic()
+        out = bash(self.ctx, {"command": f"{PY} -c \"import time; time.sleep(30)\" & echo started", "timeout": 5})
+        self.assertLess(time.monotonic() - t0, 3)
+        self.assertIn("started", out)
+        self.assertIn("background job still running", out)
+        (pgid,) = self.ctx.bash_background
+        self.assertTrue(shell._group_alive(pgid))
+        self.assertEqual(shell.stop_background([pgid]), 1)
+        time.sleep(0.2)
+        self.assertFalse(shell._group_alive(pgid))
+
+    def test_no_note_without_background_job(self):
+        out = bash(self.ctx, {"command": "echo plain"})
+        self.assertEqual(out, "plain")
+        self.assertNotIn("bash_background", self.ctx.__dict__)
+
+    def test_stdin_is_closed(self):
+        self.assertEqual(bash(self.ctx, {"command": "cat", "timeout": 3}), "[no output, exit code 0]")
+
+    def test_flag_off_times_out(self):
+        ctx = ToolContext(workspace=self.ws, config=HarnessConfig.full().without("bash_background_ok"))
+        with self.assertRaises(ToolError):
+            bash(ctx, {"command": f"{PY} -c \"import time; time.sleep(30)\" & echo started", "timeout": 1})
+
+    def test_bench_default(self):
+        from harness.tools.bench import shell_background
+        r = shell_background.episode(HarnessConfig.full())
+        self.assertTrue(r["start_ok"] and r["reached"])
+        self.assertFalse(r["left_running"])
