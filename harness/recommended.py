@@ -4,6 +4,9 @@ Evidence: docs/EVAL_REPORT.md (16,170 simulated episodes, 11 task types, leave-o
 plus the workstream write-ups in docs/proposals/. Every number comes from the simulated model
 (evals/simmodel.py), not a real model.
 
+Round 5 rerun (48,450 episodes from `recommended`, 19 families incl. rulekeep): no change. No flag that is
+on hurts, and no flag that is off helps; memory_folder and status_footer would each add cost with no gain.
+
 Off, with the reason:
 - compaction_rehydrate: ws/context round 1, success fell (30% to 10% on its task).
 - critic_review, completion_checklist: ws/planning, no gain and extra cost.
