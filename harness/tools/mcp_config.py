@@ -35,6 +35,7 @@ from ..config import HarnessConfig, register_flag
 from ..middleware import Middleware, register
 from .base import Tool, ToolError
 from .mcp import MCPClient, MCPHTTPClient
+from .mcp_caps import client_capabilities, workspace_roots
 
 SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model APIs, strip invisible characters "
                          "from descriptions, cap their length and flag instruction-like text", area="tools")
@@ -168,8 +169,10 @@ def prepare_tool(t: Tool, trusted: bool, cfg: HarnessConfig, taken: set[str], wa
     return t
 
 
-def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_timeout_s: float = 30.0) -> LoadedServers:
-    """Start every enabled server and collect its tools. Pass `out.tools` as Agent(catalog=...)."""
+def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_timeout_s: float = 30.0,
+         workspace: str | Path | None = None) -> LoadedServers:
+    """Start every enabled server and collect its tools. Pass `out.tools` as Agent(catalog=...).
+    workspace: the agent's workspace, answered to roots/list from the start (mcp_roots)."""
     if not isinstance(config, dict):
         config = json.loads(Path(config).read_text())
     cfg = cfg or HarnessConfig.full()
@@ -194,6 +197,9 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             client.list_ttl = cfg.on(TTL)
             client.ttl_max_s = float(cfg.extra.get("mcp_list_ttl.max_s", 3600))
             client.max_call_s = float(cfg.extra.get("mcp.max_call_s", spec.get("maxCallSeconds", 300)))
+            client.client_capabilities = client_capabilities(cfg, isinstance(client, MCPHTTPClient), spec)
+            if "roots" in client.client_capabilities:
+                client.roots = workspace_roots(workspace, cfg.extra.get("mcp_roots.extra", ()))
             client.start()
             tools = client.as_tools()
         except Exception as e:  # noqa: BLE001  one bad server must not stop the others

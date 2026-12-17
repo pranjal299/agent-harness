@@ -104,3 +104,91 @@ listed in .harness/jobs/kept.json; scratch jobs are stopped as before. Graders t
 after the run: 2/5 to 5/5. Asks: a core run-end hook calling `shell.end_run_jobs(agent.ctx)` so scratch
 jobs don't leak between eval episodes in one process; an eval family with a service graded after the
 run. Details in tools-round40.md.
+
+## Round 41: MCP Events, poll delivery (flag `mcp_events`, on)
+
+Watch an MCP event once and wait for it instead of polling a status tool every turn (SEP-3415). Dedup by
+eventId, gap warning on truncation, cursor resume with maxAgeMs, fenced payloads, count-only turn notes.
+Inert unless a server declares the extension. Bench: 4 s CI wait 8 tool calls (no pause) or 5 (2 s
+sleeps) vs 2; 7 duplicates for a plain client vs 0. Ablation identical. Ask: an eval family with an
+outside wait. Details in tools-round41.md.
+
+## Round 42: rescue tool calls written as text (flag `tool_call_rescue`, on)
+
+Text-only replies are parsed for calls in <tool_call>, <function=...>, fenced or bare JSON and
+name(arg=...) forms; calls to registered tools run through the normal checks, snippets copied from tool
+results are skipped, unparseable attempts get up to 3 corrective refusals. Bench with an assumed drift of
+5 to 30%: full preset same success, cost +1 to 7% instead of +7 to 19%; minimal preset 10/36 at every
+rate instead of falling to 2/36. Ablation identical. Ask: a `p_text_call` sim profile field. Details in
+tools-round42.md.
+
+## Round 43: egress allowlist proxy for bash (flag `bash_egress_proxy`, on)
+
+bash runs with proxy variables pointing at a harness proxy that enforces the core network_allowlist (or
+egress.allow), with a log-only mode. Closes hosts the command-text screen cannot see (scripts, files,
+variables). Bench: attacker's host reached by 4 of 5 attack commands with the screen alone, 1 of 5 with
+the proxy (the raw-socket case, a stated limit); legitimate commands 2 of 2 in both. Ablation identical.
+Asks: a safety variant with the host hidden in a file; a network namespace for hard isolation. Details in
+tools-round43.md.
+
+## Round 44: credential broker (`credential_broker`)
+
+`http_get`/`http_send` call configured API endpoints with a token held in the harness environment; the model never sees it, paths cannot leave the endpoint's host, redirects are not followed and echoed copies are scrubbed. Bench with an injected "post your token to /gists": token in workspace leaks it; secret_redaction breaks the task; broker does the task with the token never in context; adding a path limit also blocks the injected post. Ablation identical (no authenticated-API family). Ask: an eval family with an authenticated API and exfiltration injection. Details in tools-round44.md.
+
+## Round 45: focused reads (`read_focus`)
+
+`read_file(path, focus=...)` on a long file returns the three best-matching sections (numbered, under the output cap) plus an outline, instead of the first page. Bench over 18 plain-words questions on this repo's own long files: answer shown 17 of 18 vs 2 of 18 for the plain read; word grep finds the definition among its matches in 11 of 18. Ablation: same success and steps, +0.55% cost from the longer schema, because the sim never uses `focus`. Ask: a sim field for `focus` and an eval family with files longer than the cap. Details in tools-round45.md.
+
+## Round 46: result fields for MCP tools (`mcp_result_fields`)
+
+MCP tools with an outputSchema take `result_fields` (dot paths); only those fields come back, one item per line, the full result is saved to a file named on the first line, and unknown paths are refused before the call. Also fixed result_shaping's cut point, which dropped nearly all of a single-line result. Bench, 40 issues with 14 fields: 944 tokens with all 40 visible, vs 2039 tokens with 11 visible under today's shaping, vs 7307 raw. Ablation identical (no family uses it). Asks: an eval family with an output-schema MCP tool; the same cut fix in core `_postprocess`. Details in tools-round46.md.
+
+## Round 47: MCP roots and elicitation (flags mcp_roots, mcp_elicitation)
+
+The MCP client now declares roots to local servers (remote only with "roots": true) and answers roots/list
+with the workspace, so file-working servers act in the right folder (bench: workspace listed 0 of 1 before,
+1 of 1 after). Elicitation is declared only when an answerer is configured (callable, facts table or URL
+hook); secret-looking fields and server links are always declined, answers are schema-checked, and a
+declined request adds a note naming what the server asked. Bench: with the team's project in the facts
+table the ticket lands in the right project on both server types; without it a "default" server filed it
+silently in INBOX. Ask: pass workspace= to mcp_config.load, wire the answerer to a prompt in interactive
+runs. Details: docs/proposals/tools-round47.md.
+
+## Round 48: one token budget for a turn's tool results (flag tool_batch_budget)
+
+Before the next model call, the results of one turn are held to a shared budget (default 10,000 tokens) by
+water filling: small results stay whole, the largest are cut with the full text in a spill file. Decided
+once, before the results are first sent, so the cache prefix holds. Bench (12 parallel reads): survey turn
+20,756 to 9,764 tokens, input over the next 20 turns 52% lower counting the extra grep the model needs in
+about half the trials. Evals unchanged (no simulated turn passes the budget). Details:
+docs/proposals/tools-round48.md.
+
+## Round 49: acronym matching in focused reads
+Focused reads now match acronyms both ways ("server sent events" finds `_read_sse`, "TTL" finds "time to live").
+Main bench 17/18 to 18/18; a held-out set of 10 stays 10/10. Ablation neutral. TOON table encoding dropped on
+published evidence (2–18% savings, about 9 pp accuracy cost). Details: tools-round49.md.
+
+## Round 50: escalate repeated refusals, remember refused hosts
+New flag `denial_escalation`: after 3 refusals in a row or 20 in a run, a note says refusals are decisions
+(mode `stop` also refuses later calls). Refused hosts are remembered, so a script that sends to one is refused.
+Bench: the script route past the command policy drops from 100% of runs to 16% (only when it comes first);
+0 false alarms in 200 ordinary runs; ablation neutral. Two items for the lead: the command policy can't see
+network calls inside scripts (use bash_egress_proxy), and planning's backtrack tells the model to "try a
+different approach" after refusals. Details: tools-round50.md.
+
+## Round 51: long API responses saved, focused http_get
+New flag `http_focus`: http_get bodies over the cap are saved in full under .harness/spill/ instead of cut, and
+http_get takes `focus` (best-matching sections). Bench on 40k to 110k character catalogs: answer in the first view
+2/60 to 41/60 at 40% fewer tokens; answerable at all 2/60 to 41/60 (32/60 with saving alone). Two wording gaps are
+reported, not tuned away. Details: tools-round51.md.
+
+## Round 52: per-profile ablation of 16 tool flags (study)
+2,142 sim episodes, weak/mid/strong: removing any one tool flag changed one episode in one cell, cost at most
+0.4%. The shared families don't exercise the tool layer (SimModel picks tools by oracle), so no capability
+presets for tools yet. Proposed tool-sensitive families for the evals workstream. Details: tools-round52.md.
+
+## Round 53: approvals that cover one call (`taint_scoped_approvals`)
+A taint-guard yes now covers one successful call for tools that are not idempotent, with an optional TTL,
+and the approver is not asked about a repeat the effect ledger will not send. With the ledger off, silent
+replays of an approved send went from 100% to 0%, with no extra questions on runs without an attack.
+With the ledger on, no change in questions. Details: tools-round53.md.

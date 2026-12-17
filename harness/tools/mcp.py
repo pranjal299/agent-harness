@@ -86,6 +86,11 @@ class MCPClient:
         self.tools_fresh_until: float | None = None  # earliest page expiry, when every page gave ttlMs > 0
         self.counters.update({"list_hits": 0, "list_fetches": 0, "list_stale_served": 0,
                               "list_invalidations": 0, "ttl_clamped": 0})
+        # round 47: client capabilities (set by the loader from mcp_roots / mcp_elicitation)
+        self.client_capabilities: dict = {}  # declared in initialize
+        self.roots: list[dict] = []  # the answer to roots/list when "roots" is declared
+        self.on_elicit = None  # callable(params) -> result; None declines every elicitation/create
+        self.counters.update({"roots_listed": 0, "elicitations": 0})
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -99,7 +104,7 @@ class MCPClient:
     def _initialize(self) -> "MCPClient":
         res = self.request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
+            "capabilities": dict(self.client_capabilities),
             "clientInfo": {"name": "agent-harness", "version": "0.1"},
         })
         self.server_info = res.get("serverInfo", {})
@@ -194,11 +199,47 @@ class MCPClient:
             self.stderr_tail = (self.stderr_tail + [line.rstrip()])[-20:]
 
     def _answer_server_request(self, msg: dict) -> None:
-        if msg["method"] == "ping":
+        method = msg["method"]
+        if method == "ping":
             self._send({"jsonrpc": "2.0", "id": msg["id"], "result": {}})
+        elif method == "roots/list" and "roots" in self.client_capabilities:
+            self.counters["roots_listed"] += 1
+            self._send({"jsonrpc": "2.0", "id": msg["id"], "result": {"roots": list(self.roots)}})
+        elif method == "elicitation/create" and "elicitation" in self.client_capabilities:
+            self.counters["elicitations"] += 1
+            # answered off the read loop: an answerer may take time, and the loop must keep reading
+            threading.Thread(target=self._elicit, args=(msg,), daemon=True).start()
         else:
             self._send({"jsonrpc": "2.0", "id": msg["id"],
                         "error": {"code": -32601, "message": f"method {msg['method']} not supported"}})
+
+    def _elicit(self, msg: dict) -> None:
+        result: dict = {"action": "decline"}
+        handler = self.on_elicit
+        if handler is not None:
+            try:
+                got = handler(msg.get("params") or {})
+                if isinstance(got, dict) and got.get("action") in ("accept", "decline", "cancel"):
+                    result = got
+            except Exception:  # noqa: BLE001  a broken answerer declines; it never breaks the call
+                result = {"action": "decline"}
+        try:
+            self._send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+        except Exception:  # noqa: BLE001  the server went away meanwhile
+            pass
+
+    def set_roots(self, roots: list[dict]) -> bool:
+        """Replace the roots; tell the server when they changed and it was told we can say so."""
+        if roots == self.roots:
+            return False
+        self.roots = list(roots)
+        caps = self.client_capabilities.get("roots")
+        if isinstance(caps, dict) and caps.get("listChanged"):
+            try:
+                self.notify("notifications/roots/list_changed")
+            except Exception:  # noqa: BLE001  not started or gone: the next roots/list reads the new list
+                pass
+        return True
 
     def request(self, method: str, params: dict | None = None, timeout: float | None = None,
                 track_progress: bool = False) -> dict:
@@ -570,6 +611,18 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
 
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
         cfg = getattr(ctx, "config", None)
+        paths = None
+        if "result_fields" in args and getattr(t, "result_fields_ok", False) and cfg is not None \
+                and cfg.on("mcp_result_fields"):  # tools round 46: the server never sees the argument
+            from .result_fields import parse_fields
+            raw = args["result_fields"]
+            args = {k: v for k, v in args.items() if k != "result_fields"}
+            try:
+                paths = parse_fields(raw, out_schema)
+            except ToolError:
+                if ctx.agent is not None:
+                    ctx.agent.stats["result_fields_refused"] = ctx.agent.stats.get("result_fields_refused", 0) + 1
+                raise
         store = TaskStore(ctx.state_dir) if (getattr(client, "tasks_enabled", False) and cfg is not None
                                              and cfg.on("mcp_tasks")) else None
         if store is None:
@@ -592,6 +645,9 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
                                     "Do not rely on its fields; try again or use another tool.")
                 text += (f"\n[harness] This result does not match the output schema {t.schema.name} declares "
                          f"({problem}); do not rely on its fields.")
+        if paths:
+            from .result_fields import apply
+            return apply(ctx, t.schema.name, paths, text, structured)
         return text
 
     desc = spec.get("description") or spec.get("title") or remote
@@ -599,6 +655,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t = Tool(ToolSchema(local, desc, schema), call,
              read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    t.output_schema = out_schema  # type: ignore[attr-defined]  # read by result_fields (round 46)
     t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     t.open_world = ann.get("openWorldHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true

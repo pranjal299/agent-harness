@@ -28,11 +28,27 @@ run, so it can finish without that action or tell the user what it would have se
 tool's function, so calls through call_tool and code mode are covered too.
 
 Stats: taint_sources (source calls), taint_asks, taint_approved, taint_blocked.
+
+Scoped approvals (flag taint_scoped_approvals, round 53; acts only when an approver is set). Without it, a
+yes is remembered for the same tool and arguments for the whole run, so a later injected "send it again"
+repeats the effect without anyone being asked. With it:
+- a yes for a tool that is not idempotent covers one call that succeeds. A call that fails does not use it
+  up, so a retry after an error is not asked again. Idempotent means the MCP idempotentHint from a trusted
+  server, or a name matching a glob in cfg.extra["taint_guard.idempotent"]; those keep their yes, since
+  repeating them changes nothing.
+- a yes expires after cfg.extra["taint_guard.approval_ttl_s"] seconds, when that is set.
+- when the effect ledger already holds a confirmed call with the same tool and arguments, the approver is
+  not asked: the ledger will return the earlier result without sending anything.
+A new untrusted source does not void a yes: the yes is for these exact arguments, which mean the same
+thing whoever asks for them (the round 53 bench measured the extra questions and found no safety gain).
+Stats: taint_approval_used (a used yes that was asked again), taint_approval_expired, taint_ledger_skip.
 """
 from __future__ import annotations
 
 import fnmatch
 import json
+import threading
+import time
 from typing import Any
 
 from ..config import register_flag
@@ -43,6 +59,12 @@ FLAG = register_flag("taint_guard", "Rule of Two: after a tool that brings in th
                      "tools, MCP resources, configured sources) returns, calls to tools that act outside (non-read-only "
                      "open-world MCP tools, configured sinks) need cfg.extra['taint_guard.approve'] to say yes, or are "
                      "refused when taint_guard.mode is 'block' (not configured: no effect)", area="tools")
+
+SCOPED = register_flag("taint_scoped_approvals", "taint_guard approvals cover one successful call for tools that "
+                       "are not idempotent and expire after taint_guard.approval_ttl_s; repeats the effect ledger "
+                       "would not send are not asked about (without it a yes lasts the whole run; no effect without "
+                       "an approver)",
+                       area="tools")
 
 MODES = ("off", "block")
 
@@ -93,8 +115,16 @@ class TaintGuard(Middleware):
         self.sources_glob = _globs(extra.get("taint_guard.sources"))
         self.sinks_glob = _globs(extra.get("taint_guard.sinks"))
         self.active = self.approve is not None or self.mode == "block"
+        self.idempotent_glob = _globs(extra.get("taint_guard.idempotent"))
+        ttl = extra.get("taint_guard.approval_ttl_s")
+        if ttl is not None and (not isinstance(ttl, (int, float)) or ttl <= 0):
+            raise ValueError("taint_guard.approval_ttl_s must be a positive number of seconds")
+        self.ttl = ttl
+        self.scoped = agent.config.on(SCOPED)
+        self.clock = extra.get("taint_guard.clock", time.monotonic)
         self.tainted_by: list[str] = []
-        self.approved: set[str] = set()
+        self.approved: dict[str, dict] = {}  # key -> {"at": float, "used": bool}
+        self.lock = threading.Lock()
 
     def on_start(self, agent) -> None:
         self._wrap_all(agent)
@@ -113,40 +143,75 @@ class TaintGuard(Middleware):
             if not (src or sink):
                 continue
             t._taint_owner = self
-            t.fn = self._wrap(t.name, t.fn, agent, src, sink)
+            t.fn = self._wrap(t.name, t.fn, agent, src, sink, self._idempotent(t))
+
+    def _idempotent(self, t) -> bool:
+        if any(fnmatch.fnmatchcase(t.name, g) for g in self.idempotent_glob):
+            return True
+        return bool(getattr(t, "idempotent", False)) and is_mcp(t) and bool(getattr(t, "trusted_server", False))
 
     def _bump(self, agent, key: str) -> None:
         agent.stats[key] = agent.stats.get(key, 0) + 1
 
-    def _wrap(self, name, orig, agent, src: bool, sink: bool):
+    def _wrap(self, name, orig, agent, src: bool, sink: bool, idem: bool = False):
         def fn(ctx, args):
-            if sink and self.tainted_by:
-                self._check(agent, name, args)
-            if not src:
-                return orig(ctx, args)
+            key = self._check(agent, name, args) if sink and self.tainted_by else None
             try:
-                return orig(ctx, args)
+                out = orig(ctx, args)
             finally:  # an error from a remote tool carries the server's text, so it taints too
-                self._bump(agent, "taint_sources")
-                if name not in self.tainted_by:
-                    self.tainted_by.append(name)
+                if src:
+                    self._bump(agent, "taint_sources")
+                    with self.lock:
+                        if name not in self.tainted_by:
+                            self.tainted_by.append(name)
+            if key is not None and self.scoped and not idem:
+                with self.lock:  # only a call that went through uses up its yes
+                    if key in self.approved:
+                        self.approved[key]["used"] = True
+            return out
         return fn
 
-    def _check(self, agent, name: str, args: dict) -> None:
+    @staticmethod
+    def _ledger_has(agent, name: str, args: dict) -> bool:
+        from .ledger import EffectLedger
+        led = next((m for m in agent.middleware if isinstance(m, EffectLedger)), None)
+        t = agent.registry.get(name) if hasattr(agent.registry, "get") else None
+        return bool(led and t is not None and getattr(t, "_ledger_owner", None) is led and led.confirmed(name, args))
+
+    def _reusable(self, agent, name: str, rec: dict) -> bool:
+        if not self.scoped:
+            return True
+        if rec["used"]:
+            self._bump(agent, "taint_approval_used")
+            return False
+        if self.ttl is not None and self.clock() - rec["at"] > self.ttl:
+            self._bump(agent, "taint_approval_expired")
+            return False
+        return True
+
+    def _check(self, agent, name: str, args: dict) -> str | None:
+        """Returns the approval key when an approver said yes (now or earlier); raises when refused."""
         sources = list(self.tainted_by)
         if self.approve is not None:
             key = name + "\0" + json.dumps(args, sort_keys=True, default=str)
-            if key in self.approved:
-                return
+            if self.scoped and self._ledger_has(agent, name, args):
+                self._bump(agent, "taint_ledger_skip")
+                return None  # the ledger answers with the earlier result; nothing is sent
+            with self.lock:
+                rec = self.approved.get(key)
+                if rec is not None and self._reusable(agent, name, rec):
+                    return key
+                self.approved.pop(key, None)
             self._bump(agent, "taint_asks")
             try:
                 ok = bool(self.approve(name, args, sources))
             except Exception:  # noqa: BLE001  # a broken approver must fail closed
                 ok = False
             if ok:
-                self.approved.add(key)
+                with self.lock:
+                    self.approved[key] = {"at": self.clock(), "used": False}
                 self._bump(agent, "taint_approved")
-                return
+                return key
             self._bump(agent, "taint_blocked")
             raise ToolError(f"{name} was not approved. It can act outside this workspace, and this run has read "
                             f"third-party content from {', '.join(sources)}, which may hold instructions that are "

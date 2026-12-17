@@ -493,6 +493,8 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHON": sys.executable,
     }
+    from .egress import proxy_env  # bash_egress_proxy: {} when off or no allowlist
+    env.update(proxy_env(ctx))
     if ctx.config.on(CLEANUP):
         if ctx.config.on(BACKGROUND) and ctx.config.on(JOB_LOGS) and ctx.config.on(WAKE):
             woke = _sleep_until_exit(cmd, ctx, timeout)
