@@ -5,12 +5,14 @@ from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixTask
 from evals.tasks.longread import LongReadTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
+from harness.planning.bench.tasks import FAMILIES as PLANNING_FAMILIES
 
 FAMILIES = {
     "bugfix": BugfixTask,
     "needle": NeedleTask,
     "needle_crash": NeedleCrashTask,
     "longread": LongReadTask,
+    **PLANNING_FAMILIES,  # planlist, planfan, planmaze (ws/planning bench)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
