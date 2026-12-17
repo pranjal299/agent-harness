@@ -24,6 +24,8 @@ from dataclasses import replace
 from pathlib import Path
 
 from harness.agent import Agent
+from evals.runner import _spy_claims, claim_metrics
+from evals.session import follow_up
 from harness.models.anthropic import AnthropicModel
 from harness.models.openai_compat import OpenAICompatModel
 
@@ -48,10 +50,20 @@ def run_one(model, task_cls, seed: int, cfg) -> dict:
         cfg = replace(cfg, max_steps=task.max_steps * 2)  # real models get slack over the oracle budget
         agent = Agent(model, ws, cfg, verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
                       task_hooks=task.hooks(ws), seed=seed)
+        claims: list = []
+        _spy_claims(agent, task, ws, claims)  # grade every "done" claim, as the simulated runner does
         t0 = time.time()
         res = agent.run(task.prompt())
+        for turn in getattr(task, "follow_ups", lambda: [])():  # multi-turn tasks such as rulekeep
+            if not res.finished:
+                break
+            claims.clear()
+            res = follow_up(agent, turn)
         u = res.usage
-        return {"family": task.family, "seed": seed, "success": bool(task.check(ws, res)), "finished": res.finished,
+        success = bool(task.check(ws, res))
+        return {"family": task.family, "seed": seed, "success": success, "finished": res.finished,
+                "claims": claim_metrics(claims, success),
+                "task": task.metrics(ws) if hasattr(task, "metrics") else {},
                 "error": res.error, "steps": res.steps, "input_tokens": u.total_input, "cache_read": u.cache_read_tokens,
                 "output_tokens": u.output_tokens, "cost": u.cost(), "wall_s": time.time() - t0,
                 "stats": {k: v for k, v in res.stats.items() if isinstance(v, (int, float))}}
