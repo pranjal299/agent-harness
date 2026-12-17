@@ -9,7 +9,9 @@
   verifier already gives a stronger, objective check.
 
 Parameters (HarnessConfig.extra):
-    todo_gate.max_refusals          default 2   (then let it finish, to avoid deadlocks)
+    todo_gate.reset_on_progress     default True  a successful tool call since the last refusal starts a fresh count
+    todo_gate.max_refusals          default 4   consecutive refusals with no progress in between,
+                                                then let it finish (no deadlock on an impossible item)
     completion_checklist.with_verifier  default False
 """
 from __future__ import annotations
@@ -30,23 +32,30 @@ CHECKLIST_MARK = "[harness] Pre-completion check"
 class TodoGate(Middleware):
     def __init__(self, agent):
         super().__init__(agent)
-        self.refusals = 0
+        self.refusals = 0          # consecutive refusals with no successful tool call in between
+        self.progress_mark = -1
 
     def on_finish(self, agent, summary):
         open_items = [t for t in agent.ctx.todos if t["status"] != "done"]
-        limit = int(agent.config.extra.get("todo_gate.max_refusals", 2))
+        limit = int(agent.config.extra.get("todo_gate.max_refusals", 4))
+        progress = agent.stats["tool_calls"] - agent.stats["tool_errors"]
+        reset = agent.config.extra.get("todo_gate.reset_on_progress", True)
+        if reset and progress != self.progress_mark:
+            self.refusals = 0  # work happened since the last refusal: this is a new claim
         if not open_items or self.refusals >= limit:
             return None
         self.refusals += 1
+        self.progress_mark = progress
         agent.stats["todo_gate_refusals"] = agent.stats.get("todo_gate_refusals", 0) + 1
         return (False, "[harness] Your todo list still has open items:\n" + render_todos(open_items) +
                 "\nDo them, or update the list with todo_write if they no longer apply, then call finish again.")
 
     def state(self):
-        return {"refusals": self.refusals}
+        return {"refusals": self.refusals, "progress_mark": self.progress_mark}
 
     def load_state(self, data):
         self.refusals = data.get("refusals", 0)
+        self.progress_mark = data.get("progress_mark", -1)
 
 
 @register(CHECKLIST)
