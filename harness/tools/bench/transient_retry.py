@@ -11,7 +11,11 @@ Model policies, after a failed call:
   p224      sends it again with probability 0.224 each time (the paper's pooled retry rate), else stops
 Harness arms: off; on (reads resent, writes never); unsafe (resend every call, the obvious naive design);
 verify (round 66, tool_verify_retry: a failed post is checked with the read-only shop__log tool, reported as done
-if its line is there, else sent once more).
+if its line is there, else sent once more); settle (round 70: the same, but a check that does not show the line
+waits and looks again after 1 s and 2 s before calling it absent).
+
+--lag W0,W1,... makes the log eventually consistent (round 70): each written line stays out of shop__log for k
+reads, k drawn with these weights (e.g. 50,30,20: half the lines show at once, 30% after one read, 20% after two).
 
 A task succeeds when every price came back and every post landed exactly once. Also counted: duplicate posts,
 lost posts, model turns and simulated seconds (backoff waits run on the eval clock).
@@ -38,7 +42,8 @@ FLAKY = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "fake_mcp_f
 POLICIES = ("quit", "retry1", "p224")
 VERIFY_CHECKS = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}", "resend": True}]
 ARMS = {"off": {}, "on": {}, "unsafe": {"tool_transient_retry.unsafe_too": True},
-        "verify": {"tool_verify_retry.checks": VERIFY_CHECKS}}
+        "verify": {"tool_verify_retry.checks": VERIFY_CHECKS},
+        "settle": {"tool_verify_retry.checks": [{**VERIFY_CHECKS[0], "settle_s": [1, 2]}]}}
 
 
 def make_task(rng: random.Random, i: int, post_rate: float = 0.5) -> tuple[list[tuple[str, dict]], dict]:
@@ -90,15 +95,17 @@ class PolicyModel:
         return self._call()
 
 
-def episode(calls, plan, policy, arm, seed, tmp: Path) -> dict:
+def episode(calls, plan, policy, arm, seed, tmp: Path, lag: str = "") -> dict:
     log = tmp / "post.log"
     log.write_text("")
     conf = {"mcpServers": {"shop": {"command": sys.executable, "args": [str(FLAKY)], "trusted": True,
-                                    "env": {"FLAKY_LOG": str(log), "FLAKY_PLAN": json.dumps(plan)}}}}
+                                    "env": {"FLAKY_LOG": str(log), "FLAKY_PLAN": json.dumps(plan),
+                                            "FLAKY_LAG": json.dumps([float(w) for w in lag.split(",")]) if lag else "",
+                                            "FLAKY_SEED": str(seed)}}}}
     cfg = HarnessConfig.full()
     if arm == "off":
         cfg = cfg.without("tool_transient_retry", "tool_verify_retry")
-    elif arm != "verify":
+    elif arm not in ("verify", "settle"):
         cfg = cfg.without("tool_verify_retry")
     cfg = replace(cfg, extra={**cfg.extra, **ARMS[arm]})
     with mcp_config.load(conf, cfg, request_timeout_s=5) as loaded:
@@ -116,15 +123,15 @@ def episode(calls, plan, policy, arm, seed, tmp: Path) -> dict:
             "turns": model.n, "secs": agent.clock.now(), "outage": bool(plan)}
 
 
-def run(episodes: int, seed: int, post_rate: float = 0.5) -> dict:
+def run(episodes: int, seed: int, post_rate: float = 0.5, lag: str = "", arms=None) -> dict:
     rng = random.Random(seed)
     tasks = [make_task(rng, i, post_rate) for i in range(episodes)]
     out = {}
     tmp = Path(tempfile.mkdtemp())
     try:
         for policy in POLICIES:
-            for arm in ARMS:
-                rows = [episode(c, p, policy, arm, seed * 1000 + i, tmp) for i, (c, p) in enumerate(tasks)]
+            for arm in arms or ARMS:
+                rows = [episode(c, p, policy, arm, seed * 1000 + i, tmp, lag) for i, (c, p) in enumerate(tasks)]
                 hit = [r for r in rows if r["outage"]]
                 out[(policy, arm)] = {
                     "ok": sum(r["ok"] for r in rows), "n": len(rows),
@@ -141,8 +148,10 @@ def main() -> None:
     ap.add_argument("--episodes", type=int, default=120)
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--post-rate", type=float, default=0.5, help="share of tasks with a post (round 66 uses 1.0 too)")
+    ap.add_argument("--lag", default="", help="weights for 0, 1, 2... reads a written line stays out of the log")
+    ap.add_argument("--arms", default="", help="comma list, default all")
     a = ap.parse_args()
-    r = run(a.episodes, a.seed, a.post_rate)
+    r = run(a.episodes, a.seed, a.post_rate, a.lag, [x for x in a.arms.split(",") if x] or None)
     print(f"{'policy':<8}{'arm':<8}{'tasks ok':>10}{'ok, outage tasks':>18}{'dup posts':>11}{'lost posts':>12}"
           f"{'turns':>7}{'sim s':>7}")
     for (policy, arm), v in r.items():

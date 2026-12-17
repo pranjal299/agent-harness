@@ -286,3 +286,10 @@ changed, refusing if one changed since. Bench (64 real-repo scenarios: sed over 
 F`, `git checkout -- .`, mv, cp -r, retab, each with uncommitted work present): the inverse command restores
 41-50%, git checkout 72-84%, undo 100% at 11 output chars; `git checkout -- .` is recoverable only by undo.
 Cost: about 9 ms per bash call (p95 13 ms), +0.07% in the ablation. Details: docs/proposals/tools-round69.md.
+
+## Round 70: write checks for slow-to-update services (`settle_s`), checks in server config
+A verify check that does not show a failed write now waits and looks again (settle_s) before calling it absent,
+so a write that landed on an eventually consistent service is not sent twice; MCP server entries can carry
+their own verify pairs. Bench (200 tasks, real MCP server, log hiding new lines for 1-2 reads): duplicate posts
+16-17 to 0 and tasks done back to no-lag levels (175 / 200 / 185); with lag past the last look, 26-33 to 4.
+Inert without config; ablation unchanged. Details: docs/proposals/tools-round70.md.

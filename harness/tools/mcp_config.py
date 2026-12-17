@@ -228,11 +228,36 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             continue
         out.clients[name] = client
         client.trusted = spec.get("trusted") is True  # type: ignore[attr-defined]
+        client.verify_pairs = spec.get("verify")  # type: ignore[attr-defined]
+        mine = []
         for t in tools:
             t = prepare_tool(t, client.trusted, cfg, taken, out.warnings)  # type: ignore[attr-defined]
             if t is not None:
                 out.tools.append(t)
+                mine.append(t)
+        attach_verify(name, spec.get("verify"), mine, out.warnings)
     return out
+
+
+def attach_verify(server: str, pairs, tools: list, warnings: list[str]) -> int:
+    """Give each write tool its server-configured check (tools round 70). Names are the server's own tool
+    names; the check must be a read-only tool of the same server."""
+    if not pairs:
+        return 0
+    by_remote = {getattr(t, "remote_name", t.name): t for t in tools}
+    n = 0
+    for pair in pairs if isinstance(pairs, list) else []:
+        if not isinstance(pair, dict):
+            continue
+        write, check = by_remote.get(str(pair.get("tool"))), by_remote.get(str(pair.get("check")))
+        if write is None or check is None or not getattr(check, "read_only", False) or not pair.get("expect"):
+            warnings.append(f"{server}: verify pair {pair.get('tool')!r} -> {pair.get('check')!r} dropped (the "
+                            "check must be a read-only tool of this server, which needs the server marked trusted so its "
+                            "read-only hints count, and expect must be set)")
+            continue
+        write.verify_check = {**pair, "tool": write.name, "check": check.name}  # type: ignore[attr-defined]
+        n += 1
+    return n
 
 
 def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None = None) -> tuple[list[str], list[str], list[str]]:
@@ -280,6 +305,9 @@ def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None
         reg.add(t)
         taken.add(t.name)
         added.append(t.name)
+    if added and getattr(client, "verify_pairs", None):  # a write tool listed later still gets its check
+        attach_verify(getattr(client, "name", ""), client.verify_pairs,
+                      [t for t in reg.all() if getattr(t, "mcp_client", None) is client], [])
     return added, removed, changed
 
 
