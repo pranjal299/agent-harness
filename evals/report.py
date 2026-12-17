@@ -87,6 +87,15 @@ def flag_effects(eps: list[dict]) -> dict:
             if not full or not off:
                 continue
             eff = {m: paired_delta(_series(full, m), _series(off, m)) for m in METRICS}
+            # Bonferroni over flags x profiles: does the success effect survive multiple comparisons?
+            n_tests = max(1, len(flags) * len(profiles))
+            eff["success_strict"] = paired_delta(_series(full, "success"), _series(off, "success"),
+                                                 b=4000, alpha=0.05 / n_tests)
+            eff["by_family"] = {}
+            for fam in sorted({r["family"] for r in full}):
+                fa = [r for r in full if r["family"] == fam]
+                fo = [r for r in off if r["family"] == fam]
+                eff["by_family"][fam] = mean(_val(r, "success") for r in fa) - mean(_val(r, "success") for r in fo) if fo else 0.0
             fmap = {_key(r): r for r in full}
             pairs = [(fmap[_key(r)], r) for r in off if _key(r) in fmap]
             changed = sum(any(_val(a, m) != _val(b, m) for m in METRICS) for a, b in pairs)
@@ -97,24 +106,34 @@ def flag_effects(eps: list[dict]) -> dict:
 
 
 def verdict(per_profile: dict) -> tuple[str, str]:
-    helps, harms, notes = [], [], []
+    helps, cost_helps, harms, notes = [], [], [], []
     exercised = any(e["changed_share"] > 0 for e in per_profile.values())
+    robust = False
     for p, e in per_profile.items():
         s, c = e["success"], e["cost"]
+        strict = e.get("success_strict", {}).get("significant", False)
         if s["significant"] and s["delta"] > 0:
             helps.append(f"+{100 * s['delta']:.0f}pp success on {p}")
+            robust |= strict
         elif c["significant"] and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
-            helps.append(f"cuts cost ${-c['delta']:.4f}/episode on {p}")
+            cost_helps.append(f"cuts cost ${-c['delta']:.4f}/episode on {p}")
         if s["significant"] and s["delta"] < 0:
             harms.append(f"{100 * s['delta']:.0f}pp success on {p}")
+            robust |= strict
         elif c["significant"] and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
             notes.append(f"adds ${c['delta']:.4f}/episode on {p} with no significant success gain")
+    tag = " (survives correction for multiple comparisons)" if robust else (
+        " (not significant after correcting for multiple comparisons)" if helps or harms else "")
     if helps and harms:
-        return "MIXED", "; ".join(helps + harms)
+        return "MIXED", "; ".join(helps + harms) + tag
     if helps:
-        return "KEEP", "; ".join(helps + notes)
+        return "KEEP", "; ".join(helps + cost_helps + notes) + tag
     if harms:
-        return "DROP", "; ".join(harms + notes)
+        return "DROP", "; ".join(harms + notes) + tag
+    if cost_helps and not notes:
+        return "KEEP", "; ".join(cost_helps)
+    if cost_helps:
+        return "NO EVIDENCE", "cost moves both ways: " + "; ".join(cost_helps + notes)
     if not exercised:
         return "NO EVIDENCE", "not exercised by current tasks"
     return "NO EVIDENCE", "; ".join(notes) or "no significant effect"
@@ -165,6 +184,17 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
         mc = mean(s["mean_cost"] for s in cfgs[c].values())
         hb = sum(s["harness_bugs"] for s in cfgs[c].values())
         L.append(f"| {c} | " + " | ".join(cells) + f" | ${mc:.4f} | {hb} |")
+    fams = a["families"]
+    L += ["", "## Where the success effects come from (full minus -flag, all profiles pooled)", "",
+          "| flag | " + " | ".join(fams) + " |", "|---|" + "---|" * len(fams)]
+    for f, v in sorted(a["verdicts"].items()):
+        if v["verdict"] == "NO EVIDENCE":
+            continue
+        cells = []
+        for fam in fams:
+            vals = [pp[p]["by_family"].get(fam, 0.0) for p in pp if fam in pp[p]["by_family"]] if (pp := a["effects"][f]) else []
+            cells.append(f"{100 * mean(vals):+.0f}pp" if vals else "–")
+        L.append(f"| `{f}` | " + " | ".join(cells) + " |")
     L += ["", "## Flag effects by profile", "",
           "| flag | profile | Δ success | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |",
           "|---|---|---|---|---|---|---|"]
