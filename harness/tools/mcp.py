@@ -208,6 +208,16 @@ class MCPClient:
         return [mcp_tool(self, spec, prefix, latency_s) for spec in self.list_tools()]
 
 
+def output_problem(schema: dict, structured: Any) -> str:
+    """Why structuredContent breaks a tool's outputSchema, or "" when it fits (MCP 2025-06-18:
+    a tool with an outputSchema MUST return structuredContent that conforms; clients SHOULD check)."""
+    from .schema import validate as check
+    if not structured:
+        return "no structuredContent"
+    _, errors = check(structured, schema, coerce=False)
+    return "; ".join(f"{e.path or 'result'}: {e.message}" for e in errors[:3])
+
+
 def result_text(res: dict) -> str:
     parts: list[str] = []
     for c in res.get("content", []) or []:
@@ -231,11 +241,24 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     ann = spec.get("annotations", {}) or {}
     local = f"{client.name}__{remote}" if prefix else remote
 
+    out_schema = spec.get("outputSchema")
+
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
-        text, is_error, _ = client.call_tool(remote, args)
+        text, is_error, structured = client.call_tool(remote, args)
         if is_error:
             raise ToolError(f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
+        cfg = getattr(ctx, "config", None)
+        if out_schema and cfg is not None and cfg.on("mcp_output_schema"):
+            problem = output_problem(out_schema, structured)
+            if problem:
+                if ctx.agent is not None:
+                    ctx.agent.stats["mcp_bad_output"] = ctx.agent.stats.get("mcp_bad_output", 0) + 1
+                if cfg.extra.get("mcp_output_schema.strict"):
+                    raise ToolError(f"{t.schema.name} returned data that breaks its declared output schema: {problem}",
+                                    "Do not rely on its fields; try again or use another tool.")
+                text += (f"\n[harness] This result does not match the output schema {t.schema.name} declares "
+                         f"({problem}); do not rely on its fields.")
         return text
 
     desc = spec.get("description") or spec.get("title") or remote

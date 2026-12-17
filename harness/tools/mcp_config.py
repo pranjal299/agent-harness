@@ -42,6 +42,8 @@ SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model AP
 REFRESH = register_flag("mcp_list_changed", "When an MCP server says its tool list changed, re-list it before the "
                         "next turn: add new tools (through the same trust, lint and sanitize steps), drop removed "
                         "ones, and tell the model what changed", area="tools")
+OUTPUT = register_flag("mcp_output_schema", "Check MCP results against the tool's declared outputSchema and tell "
+                       "the model when they do not match (mcp_output_schema.strict makes it an error)", area="tools")
 LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
                      "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
 

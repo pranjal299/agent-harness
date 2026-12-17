@@ -74,5 +74,43 @@ class McpRefreshTest(unittest.TestCase):
         self.assertIsNotNone(agent.registry.get("fake__fail"))
 
 
+class McpOutputSchemaTest(unittest.TestCase):
+    CONF = {"mcpServers": {"fake": {"command": sys.executable, "args": [SERVER], "env": {"FAKE_STATS": "1"}}}}
+
+    def setUp(self):
+        self.ws = Path(tempfile.mkdtemp())
+
+    def tearDown(self):
+        shutil.rmtree(self.ws, ignore_errors=True)
+
+    def outputs(self, cfg):
+        with mcp_config.load(self.CONF, cfg, request_timeout_s=5) as loaded:
+            script = [[call("fake__stats", xs=[1, 2, 3])], [call("fake__stats", xs=[1], mode="bad")],
+                      [call("finish", summary="x")]]
+            res = Agent(ScriptedModel(script), self.ws, cfg, catalog=loaded.tools).run("t")
+            return [m.content for m in res.messages if m.role == "tool"], res
+
+    def test_mismatch_flagged(self):
+        outs, res = self.outputs(HarnessConfig.full())
+        self.assertNotIn("does not match", outs[0])
+        self.assertIn("does not match the output schema", outs[1])
+        self.assertEqual(res.stats.get("mcp_bad_output"), 1)
+
+    def test_strict_and_off(self):
+        cfg = HarnessConfig.full()
+        cfg.extra["mcp_output_schema.strict"] = True
+        outs, _ = self.outputs(cfg)
+        self.assertIn("breaks its declared output schema", outs[1])
+        outs, _ = self.outputs(HarnessConfig.full().without("mcp_output_schema"))
+        self.assertNotIn("output schema", outs[1])
+
+    def test_output_problem(self):
+        from harness.tools.mcp import output_problem
+        sch = {"type": "object", "properties": {"n": {"type": "integer"}}, "required": ["n"]}
+        self.assertEqual(output_problem(sch, {"n": 2}), "")
+        self.assertEqual(output_problem(sch, {}), "no structuredContent")
+        self.assertTrue(output_problem(sch, {"n": "2"}))
+
+
 if __name__ == "__main__":
     unittest.main()
