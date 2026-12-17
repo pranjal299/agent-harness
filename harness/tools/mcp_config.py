@@ -36,6 +36,9 @@ from .mcp import MCPClient, MCPHTTPClient
 SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model APIs, strip invisible characters "
                          "from descriptions, cap their length and flag instruction-like text", area="tools")
 
+LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
+                     "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
+
 _NAME_OK = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 _SUSPICIOUS = re.compile(
     r"<\s*/?\s*(important|system|instructions?|secret)\b|ignore (all |any )?(previous|prior|above) instructions"
@@ -63,6 +66,23 @@ def clean_description(text: str, max_len: int) -> str:
     text = "".join(ch for ch in (text or "") if ch in "\n\t" or unicodedata.category(ch)[0] != "C")
     text = re.sub(r"[ \t]+", " ", text).strip()
     return text if len(text) <= max_len else text[: max_len - 1].rstrip() + "…"
+
+
+def lint_description(remote_name: str, description: str, schema: dict, min_words: int = 5) -> list[str]:
+    """Reasons a tool's description is too thin to search or choose by. Empty list means fine."""
+    words = re.findall(r"[A-Za-z0-9]+", description or "")
+    name_words = {w.lower() for w in re.findall(r"[A-Za-z0-9]+", remote_name.replace("_", " "))}
+    out = []
+    if len(words) < min_words:
+        out.append(f"description has {len(words)} words (under {min_words})")
+    elif {w.lower() for w in words} <= name_words | {"a", "an", "the", "tool", "for", "to", "this"}:
+        out.append("description only repeats the tool name")
+    props = (schema or {}).get("properties", {}) or {}
+    bare = [k for k in (schema or {}).get("required", []) or []
+            if not (props.get(k) or {}).get("description") and k in props]
+    if bare:
+        out.append("required parameters with no description: " + ", ".join(sorted(bare)))
+    return out
 
 
 def suspicious(text: str) -> bool:
@@ -96,6 +116,8 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
     sanitize = cfg.on(SANITIZE)
     max_desc = int(cfg.extra.get("mcp_sanitize.max_description", 1024))
     drop = bool(cfg.extra.get("mcp_sanitize.drop_suspicious", False))
+    lint = cfg.on(LINT)
+    min_words = int(cfg.extra.get("mcp_description_lint.min_words", 5))
     out = LoadedServers()
     taken: set[str] = set()
     for name, spec in (config.get("mcpServers") or {}).items():
@@ -121,6 +143,10 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             continue
         out.clients[name] = client
         for t in tools:
+            if lint:
+                remote = t.schema.name.split("__", 1)[-1]
+                for why in lint_description(remote, t.schema.description, t.schema.parameters, min_words):
+                    out.warnings.append(f"{t.name}: {why}")
             if sanitize:
                 desc = clean_description(t.schema.description, max_desc)
                 if suspicious(t.schema.description):

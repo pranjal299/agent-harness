@@ -310,6 +310,28 @@ class MCPHTTPTests(unittest.TestCase):
 
 
 class MCPConfigTests(unittest.TestCase):
+    def test_description_lint(self):
+        from harness.tools.mcp_config import lint_description
+        good = {"type": "object", "properties": {"q": {"type": "string", "description": "search words"}},
+                "required": ["q"]}
+        self.assertEqual(lint_description("search_docs", "Search the team wiki and return page titles.", good), [])
+        self.assertIn("under 5", lint_description("add", "Add two integers.", good)[0])
+        self.assertEqual(lint_description("get_user", "Get the user tool for a user.", good),
+                         ["description only repeats the tool name"])
+        bare = {"type": "object", "properties": {"a": {}, "b": {"description": "x"}}, "required": ["a", "b"]}
+        self.assertEqual(lint_description("sum", "Add up two whole numbers and return the total.", bare),
+                         ["required parameters with no description: a"])
+
+    def test_lint_warnings_from_loader_and_flag_off(self):
+        from harness.tools import mcp_config
+        conf = {"mcpServers": {"fake": {"command": sys.executable,
+                                        "args": [str(HERE / "fixtures" / "fake_mcp_server.py")]}}}
+        with mcp_config.load(conf) as loaded:
+            self.assertTrue(any(w.startswith("fake__add:") and "under 5" in w for w in loaded.warnings))
+            self.assertTrue(any("no description: a, b" in w for w in loaded.warnings))
+        with mcp_config.load(conf, HarnessConfig.full().without("mcp_description_lint")) as loaded:
+            self.assertEqual(loaded.warnings, [])
+
     def test_load_mixed_servers_and_sanitize(self):
         from harness.tools import mcp_config
         from tests.fixtures.fake_mcp_http import FakeMCPHTTP
