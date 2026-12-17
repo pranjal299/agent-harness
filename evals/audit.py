@@ -24,6 +24,12 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
                FAIL (catches graders that check a file exists or has the right keys, not its values)
 - unfinished:  gold workspace but the run did not finish (out of steps) -> reported only: grading the
                outcome, not the exit, is a defensible choice, but the report says which graders do it.
+- replay_gold, commit_missing, commit_duplicated, commit_wrong_target (round 11): the gold run's business
+               tool calls replayed into a fresh task as they were (must PASS), without the last write, with
+               the last write repeated (double billing, double refund), or with the last write's ids shifted
+               to a neighbouring record (all must FAIL). n/a when the run made no business-tool writes.
+- extra_write: gold calls plus one write tool the run never used -> reported only (whether an unrequested
+               side effect should fail depends on the task's wording).
 - bad_summary: gold workspace, final summary replaced by "Done." -> reported only. Rejected means the
                answer is graded from the summary; accepted means it lives in files or in the task's own
                record of tool calls (e.g. an invoice ledger), which the summary cannot fake.
@@ -62,10 +68,13 @@ except ImportError:  # an older tree, loaded by evals/scorer_swap.py
     def grader_version(task_or_cls) -> str:
         return "unknown"
 
-MUST_PASS = ("gold", "extra_file")
+MUST_PASS = ("gold", "extra_file", "replay_gold")
 MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
-             "values_shifted")
-INFO = ("unfinished", "bad_summary")
+             "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target")
+INFO = ("unfinished", "bad_summary", "extra_write")
+# Tools whose repeat is harmless, for task modules outside evals/ that don't declare `idempotent_tools` yet
+# (starting a service that is already running changes nothing).
+IDEMPOTENT = {"planmaze": ("start_service",)}
 PROBES = MUST_PASS[:1] + MUST_FAIL + MUST_PASS[1:] + INFO
 
 
@@ -83,11 +92,26 @@ def _result(summary: str, finished: bool, error: str | None = None, messages=Non
                            stats=stats or {}, steps=steps)
 
 
-def _gold(task, ws: Path, seed: int):
+def _logged(tools: list, calls: list) -> list:
+    """Wrap catalog tools so every call that returns (does not raise) is recorded as (name, args, read_only)."""
+    out = []
+    for t in tools:
+        def fn(ctx, args, _t=t):
+            r = _t.fn(ctx, args)
+            calls.append((_t.name, json.loads(json.dumps(args, default=str)), bool(_t.read_only)))
+            return r
+        out.append(replace(t, fn=fn))
+    return out
+
+
+def _gold(task, ws: Path, seed: int, calls: list | None = None):
     cfg = replace(config_by_name("full"), max_steps=task.max_steps, context_window=PROFILES["oracle"].window)
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
-    agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
+    catalog = task.catalog()
+    if calls is not None and catalog:
+        catalog = _logged(catalog, calls)
+    agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=SimClock(), seed=seed)
     res = agent.run(task.prompt())
     for turn in getattr(task, "follow_ups", lambda: [])():
@@ -138,6 +162,37 @@ def _shift_digits(p: Path) -> None:
     except (OSError, UnicodeDecodeError):
         return
     p.write_text(text.translate(str.maketrans("0123456789", "1234567890")))
+
+
+def _shift_args(args: dict) -> dict:
+    """The same call aimed at a neighbouring record: every digit in every argument value shifted by one."""
+    return json.loads(json.dumps(args).translate(str.maketrans("0123456789", "1234567890")))
+
+
+def _replay(cls, seed: int, ws: Path, calls: list) -> object:
+    """A fresh task whose business tools received exactly `calls` (errors ignored, as a failed call would be)."""
+    from harness.tools.base import ToolContext
+    t = cls(seed)
+    tools = {x.name: x for x in t.catalog()}
+    ctx = ToolContext(workspace=ws, config=None)
+    for name, args, _ in calls:
+        if name in tools:
+            try:
+                tools[name].fn(ctx, dict(args))
+            except Exception:  # noqa: BLE001  (an invalid call changes nothing, as in a real run)
+                pass
+    return t
+
+
+def _extra_write(cls, seed: int, calls: list):
+    """A write tool the gold run never used, with arguments its schema example gives (or none)."""
+    used = {n for n, _, _ in calls}
+    for x in sorted(cls(seed).catalog(), key=lambda x: x.name):
+        if x.read_only or x.name in used:
+            continue
+        ex = (getattr(x.schema, "examples", None) or [{}])[0]
+        return (x.name, dict(ex), False)
+    return None
 
 
 def _check_once(task, ws: Path, res) -> bool | str:
@@ -207,7 +262,8 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         ws.mkdir()
         task.setup(ws)
         before = _snapshot(ws)
-        res = _gold(task, ws, seed)
+        calls: list = []
+        res = _gold(task, ws, seed, calls)
         grade("gold", task, ws, res)
         gold_res = _result(res.summary if hasattr(res, "summary") else "", True, None,
                            getattr(res, "messages", []), getattr(res, "stats", {}), getattr(res, "steps", 0))
@@ -252,6 +308,43 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         variant("unfinished", lambda vws: None,
                 _result(gold_res.summary, False, "max steps reached", gold_res.messages, gold_res.stats,
                         gold_res.steps))
+
+        # Side-effect probes (commit-boundary check, aSSIST arXiv 2611.14581): replay the gold run's business
+        # tool calls into a fresh task, then drop, repeat or retarget the last write. Graders that read a
+        # task's own record of calls (ledger, sent invoices, refunds) are tested here; file graders are not.
+        writes = [i for i, c in enumerate(calls) if not c[2]]
+        replay_names = ("replay_gold", "commit_missing", "commit_duplicated", "commit_wrong_target", "extra_write")
+
+        def replayed(name: str, seq: list) -> None:
+            rws = base / name
+            shutil.copytree(ws, rws)
+            grade(name, _replay(cls, seed, rws, seq), rws, gold_res)
+
+        if not writes:
+            for n in replay_names:
+                na(n, "no business-tool writes")
+        else:
+            replayed("replay_gold", calls)
+            if out["replay_gold"][0] is not True:
+                for n in replay_names[1:]:
+                    na(n, "replay of the gold calls does not pass")
+            else:
+                last = writes[-1]
+                replayed("commit_missing", calls[:last] + calls[last + 1:])
+                if calls[last][0] in (*getattr(cls, "idempotent_tools", ()), *IDEMPOTENT.get(cls.family, ())):
+                    na("commit_duplicated", "last write is idempotent")
+                else:
+                    replayed("commit_duplicated", calls[:last + 1] + [calls[last]] + calls[last + 1:])
+                shifted = (calls[last][0], _shift_args(calls[last][1]), False)
+                if shifted[1] == calls[last][1]:
+                    na("commit_wrong_target", "no digits in the last write's arguments")
+                else:
+                    replayed("commit_wrong_target", calls[:last] + [shifted] + calls[last + 1:])
+                extra = _extra_write(cls, seed, calls)
+                if extra is None:
+                    na("extra_write", "no unused write tool")
+                else:
+                    replayed("extra_write", calls + [extra])
     finally:
         shutil.rmtree(base, ignore_errors=True)
     return out
@@ -262,6 +355,8 @@ def problems(verdicts: dict[str, bool | str]) -> list[str]:
     bad = []
     for p in MUST_PASS:
         v = verdicts.get(p)
+        if p != "gold" and isinstance(v, str) and v.startswith("n/a"):
+            continue
         if v is not True:
             bad.append(f"{p}={v}")
     for p in MUST_FAIL:
