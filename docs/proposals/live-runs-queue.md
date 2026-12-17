@@ -66,6 +66,16 @@ up to $1 per episode. Other workstreams can add their own sections.
   ignores the summary prompt, so only a real model can answer.
 - Not ready: the template is not written yet. Will add scope and cap when it is.
 
+### C6 (priority 2): compaction by rule vs by summary, and the read ledger (context-round24.md, context-round25.md)
+- Question: in the sim, `rule_compaction` (no summary call) cuts the forced-compaction loss from 14 to 6 points and
+  `compaction_read_ledger` to 10. Both rest on how a model uses exact calls and a "files already read" line, which
+  the sim can only assume. Needs compaction to fire, so cap the window.
+- Scope: the lead's default live model; family `longread,needle`; configs
+  `recommended|context_window=64000|compaction_trigger=0.15` with and without `|+rule_compaction`, and with
+  `|+compaction_read_ledger`; 5 seeds. 30 episodes.
+- Spend cap: **$35**.
+- Decision it feeds: which compaction the preset uses.
+
 ## Evals workstream
 
 ### E1 (priority 1, top candidate): does the finish check hold its value on a real model? (evals-round5-verify-report.md, evals-round6-variance-report.md)

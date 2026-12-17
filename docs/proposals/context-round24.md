@@ -35,7 +35,7 @@ count a visible notes block after compaction.
 
 ## Caveat
 The gain rests on an oracle assumption that a model uses a visible "files already read" line. A real-model check belongs in
-the live-runs queue (C6) once there is a key and Pranjal's yes.
+the live-runs queue (C6, docs/proposals/live-runs-queue.md) once there is a key and Pranjal's yes.
 
 ## Proposal
 Turn `compaction_read_ledger` on in `recommended`. It costs nothing when no compaction happens and helps when one does.

@@ -40,6 +40,13 @@ READ_LEDGER = register_flag(
     "so the model does not re-read files whose facts the summary or notes already hold",
     area="context", default=False)
 
+RULE_COMPACTION = register_flag(
+    "rule_compaction",
+    "Compact by rule with no model call: older tool outputs and assistant text are cut to their first lines, "
+    "long call arguments are cut, the task, notes, todos and recent turns stay, and the oldest turns are dropped "
+    "(listed as an exact action log) only if still too large (CliffCompaction, arXiv 2609.26779)",
+    area="context", default=False)
+
 ANCHORED_COMPACTION = register_flag(
     "anchored_compaction",
     "On the second and later compactions, keep the earlier summary word for word and summarize only the span "
@@ -63,9 +70,13 @@ DEFAULTS = {
     "rehydrate_files": 3,
     "rehydrate_tokens": 6_000,
     "episode_trigger_tokens": 8_000,  # was 16k; 8k = 4k with batched_clearing on, cheaper suite-wide (context-round13.md)
-    "clear_at_least": 4_000,
-    "anchor_max_tokens": 6_000,
-    "read_ledger_max": 80,  # compaction_read_ledger: newest paths kept when a session reads more files  # anchored_compaction: past this, re-summarize everything once
+    "clear_at_least": 4_000,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
+    "anchor_max_tokens": 6_000,  # anchored_compaction: past this, re-summarize everything once
+    "read_ledger_max": 80,  # compaction_read_ledger: newest paths kept when a session reads more files
+    "rule_result_chars": 400,   # rule_compaction: head of each older tool output that is kept
+    "rule_text_chars": 300,     # rule_compaction: head of each older assistant text that is kept
+    "rule_arg_chars": 300,      # rule_compaction: longer string arguments of older calls are cut to this
+    "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined
     "repo_map_live_max": 6,    # repo_map: most definition sites per note
@@ -73,7 +84,7 @@ DEFAULTS = {
     "evict_max_age": 0,      # evict_requires_use: evict an unused result anyway after this many later actions (0 = never)
     "evict_common_min": 4,   # evict_requires_use: identifiers in this many results are boilerplate (0 = off)
     "reset_log": True,       # context_reset: include the action log (False = pure discard)
-    "reset_log_entries": 40,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
+    "reset_log_entries": 40,  # context_reset: most action-log lines kept
 }
 
 

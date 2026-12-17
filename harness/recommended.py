@@ -80,7 +80,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
-    "compaction_read_ledger",
+    "compaction_read_ledger", "rule_compaction",
     "stop_when_stuck",
     "tool_search_direct",
 )
