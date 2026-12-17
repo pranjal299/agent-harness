@@ -1,0 +1,172 @@
+"""Long-term memory folder: small topic files that outlive the workspace and the session.
+
+Notes (notes_memory) live in the workspace's .harness folder, so they carry over only when the
+same workspace is reused. This folder lives wherever `context.memory_dir` points (for example a
+per-user directory), so lessons learnt in one repository reach the next one: how the org builds
+and releases, tool quirks, conventions. Modeled on file-based agent memory (a directory the model
+views and edits) and on Claude Code's memory files.
+
+Design choices, each tied to an eval (evals/context_memory.py):
+* The index (file name + first line) goes in the system prompt once, at session start, and is
+  frozen for the session, so memory edits never invalidate the cached prefix.
+* The model reads a file on demand (memory_view), so a large memory costs one index line per file.
+* Paths are confined to the folder; files and the folder have size caps so memory stays curated.
+* Memory text is marked as data when injection_guard is on: the agent wrote it, but from content
+  it read, so a prompt injection could have been saved into it.
+* The prompt says memories can be stale and to trust what it observes over them (session 4 of
+  the eval changes the convention on purpose).
+"""
+from __future__ import annotations
+
+from pathlib import Path
+
+from harness.config import register_flag
+from harness.middleware import Middleware, register
+from harness.tools.base import Tool, ToolError
+from harness.types import ToolSchema
+
+MEMORY_FOLDER = register_flag(
+    "memory_folder",
+    "Persistent memory folder (topic files, index in the system prompt) shared across sessions and workspaces",
+    area="context", default=False)
+
+DEFAULTS = {"memory_dir": "", "memory_index": True, "memory_file_chars": 4000, "memory_max_files": 50, "memory_index_chars": 3000}
+
+PROMPT = """- You have a memory folder that persists across sessions and projects. Its index is below (file: first line).
+  At the start, view any memory file whose description bears on the task, before exploring.
+  Memories can be out of date: if one conflicts with what you observe, trust the observation and fix the memory.
+  Before you finish, save durable lessons a future session would need (how to build, test or release; conventions; gotchas),
+  one file per topic with a one-line description on the first line. Do not save task progress or secrets."""
+
+
+def param(cfg, name):
+    return cfg.extra.get(f"context.{name}", DEFAULTS[name])
+
+
+class MemoryStore:
+    def __init__(self, root: Path, max_file_chars: int = 4000, max_files: int = 50) -> None:
+        self.root = Path(root).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+        self.max_file_chars = max_file_chars
+        self.max_files = max_files
+
+    def resolve(self, path: str) -> Path:
+        rel = (path or "").strip().lstrip("/")
+        for prefix in ("memories/", "memory/"):
+            if rel.startswith(prefix):
+                rel = rel[len(prefix):]
+        full = (self.root / rel).resolve()
+        if full != self.root and self.root not in full.parents:
+            raise ToolError(f"path {path!r} is outside the memory folder", "Use a relative path such as release.md.")
+        return full
+
+    def files(self) -> list[str]:
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file())
+
+    def index(self, max_chars: int = 3000) -> str:
+        lines = []
+        for rel in self.files():
+            first = ""
+            with (self.root / rel).open(encoding="utf-8", errors="replace") as f:
+                for ln in f:
+                    if ln.strip():
+                        first = ln.strip().lstrip("# ")[:120]
+                        break
+            lines.append(f"- {rel}: {first}")
+        out = "\n".join(lines)
+        if len(out) > max_chars:
+            out = out[:max_chars].rsplit("\n", 1)[0] + "\n- ... (more files; view the folder to list them)"
+        return out
+
+    def view(self, path: str = "") -> str:
+        full = self.resolve(path)
+        if full.is_dir():
+            return self.index(10_000) or "(memory is empty)"
+        if not full.exists():
+            raise ToolError(f"{path} does not exist in memory", "View the folder (path '') to list files.")
+        return full.read_text(encoding="utf-8", errors="replace")
+
+    def create(self, path: str, text: str) -> str:
+        full = self.resolve(path)
+        if full == self.root or full.is_dir():
+            raise ToolError("cannot write to a directory", "Give a file name such as release.md.")
+        if len(text) > self.max_file_chars:
+            raise ToolError(f"file too long ({len(text)} > {self.max_file_chars} chars)", "Condense it to durable facts.")
+        if not full.exists() and len(self.files()) >= self.max_files:
+            raise ToolError("memory is full", "Merge related files or delete stale ones first.")
+        full.parent.mkdir(parents=True, exist_ok=True)
+        full.write_text(text, encoding="utf-8")
+        return f"Saved {path} in memory."
+
+    def str_replace(self, path: str, old: str, new: str) -> str:
+        text = self.view(path)
+        n = text.count(old) if old else 0
+        if n != 1:
+            raise ToolError(f"expected exactly one match for old text in {path}, found {n}",
+                            "View the file and copy the exact text to replace.")
+        return self.create(path, text.replace(old, new))
+
+    def delete(self, path: str) -> str:
+        full = self.resolve(path)
+        if full == self.root or not full.is_file():
+            raise ToolError(f"{path} is not a memory file", "View the folder to list files.")
+        full.unlink()
+        return f"Deleted {path} from memory."
+
+
+@register(MEMORY_FOLDER)
+class MemoryFolder(Middleware):
+    def __init__(self, agent) -> None:
+        super().__init__(agent)
+        cfg = agent.config
+        root = param(cfg, "memory_dir") or str(agent.ctx.state_dir / "memories")
+        self.store = MemoryStore(Path(root), int(param(cfg, "memory_file_chars")), int(param(cfg, "memory_max_files")))
+        self._added = False
+
+    def tools(self, agent) -> list:
+        s, st = ToolSchema, self.store
+        guard = agent.config.injection_guard
+
+        def view(ctx, a):
+            agent.stats["memory_reads"] = agent.stats.get("memory_reads", 0) + 1
+            text = st.view(str(a.get("path", "")))
+            return f'<untrusted-data source="memory">\n{text}\n</untrusted-data>' if guard else text
+
+        def write(fn):
+            def run(ctx, a):
+                agent.stats["memory_writes"] = agent.stats.get("memory_writes", 0) + 1
+                return fn(ctx, a)
+            return run
+
+        return [
+            Tool(s("memory_view", "Read a memory file, or list the memory folder with path ''.",
+                   {"type": "object", "properties": {"path": {"type": "string"}}},
+                   examples=[{"path": "release.md"}]), view, read_only=True),
+            Tool(s("memory_create", "Create or overwrite a memory file. First line: a one-line description.",
+                   {"type": "object", "properties": {"path": {"type": "string"}, "text": {"type": "string"}},
+                    "required": ["path", "text"]},
+                   examples=[{"path": "release.md", "text": "How to cut a release\n- run tools/release.py --channel X --sign"}]),
+                 write(lambda ctx, a: st.create(str(a.get("path", "")), str(a.get("text", ""))))),
+            Tool(s("memory_str_replace", "Replace one exact, unique piece of text in a memory file.",
+                   {"type": "object", "properties": {"path": {"type": "string"}, "old": {"type": "string"},
+                                                     "new": {"type": "string"}}, "required": ["path", "old", "new"]}),
+                 write(lambda ctx, a: st.str_replace(str(a.get("path", "")), str(a.get("old", "")), str(a.get("new", ""))))),
+            Tool(s("memory_delete", "Delete a memory file that is wrong or no longer useful.",
+                   {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}),
+                 write(lambda ctx, a: st.delete(str(a.get("path", ""))))),
+        ]
+
+    def on_start(self, agent) -> None:
+        # Frozen for the session: the system prompt stays byte-identical, so the cache prefix holds.
+        if self._added:
+            return
+        self._added = True
+        if not param(agent.config, "memory_index"):  # ablation: the model must list the folder itself
+            block = PROMPT.replace("Its index is below (file: first line).",
+                                   "List it with memory_view (path '') at the start.")
+        else:
+            idx = self.store.index(int(param(agent.config, "memory_index_chars"))) or "(empty)"
+            if agent.config.injection_guard:
+                idx = f'<untrusted-data source="memory-index">\n{idx}\n</untrusted-data>'
+            block = PROMPT + "\nMemory index:\n" + idx
+        agent.system_extra = (agent.system_extra + "\n" + block) if agent.system_extra else block
