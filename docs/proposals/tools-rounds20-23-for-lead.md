@@ -371,3 +371,12 @@ gives unused slots back to the head, and says which positions it kept. Bench ove
 records: marked records in view 15 to 25% before, 100% after, +3 to 15 tokens; an unmarked record 19.6% vs
 19.2%; 0.65 false picks per list. No eval family cuts a list, so the ablation is unchanged. A real-model run over
 listing tools would give the downstream number. Details: docs/proposals/tools-round79.md.
+
+## Round 80: ranked code search over the workspace (`code_search`)
+search_code(query, path?, glob?): BM25 over 30-line windows in an in-memory SQLite FTS5 index, identifiers
+split into words, refreshed per call from mtimes (2 to 7 ms on 394 files). Hidden until the workspace has 150
+files or two greps in a row find nothing. On this repo, 24 plain-word questions: right file 75% in one call and
+689 tokens vs 25% (one OR'd grep, 1,769 tokens) and 33% (word-by-word greps, 3.3 calls, 5,368 tokens).
+Ablations identical (no eval workspace is big enough). Two lead items: add search_code to the core's content
+tools so it gets the output cap (it fences itself for now), and an eval family with a large workspace would
+give the downstream number. Details: docs/proposals/tools-round80.md.
