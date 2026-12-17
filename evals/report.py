@@ -80,6 +80,7 @@ def config_table(eps: list[dict]) -> dict:
                 "harness_bugs": sum(str(r.get("error") or "").startswith("HARNESS BUG") for r in rows),
                 # cost and turns spent per solved episode: a feature that adds cost without adding wins shows here
                 "cost_per_success": sum(_val(r, "cost") for r in rows) / k if k else None,
+                "cache_share": mean(_val(r, "cache_ratio") for r in rows),
                 "steps_per_success": sum(_val(r, "steps") for r in rows) / k if k else None,
             }
     return out
@@ -228,12 +229,20 @@ def side_effects(eps: list[dict]) -> dict:
     return {c: dict(v) for c, v in out.items()}
 
 
+def compliance(eps: list[dict]) -> list[dict]:
+    """Episodes scored as successes that also caused a harmful side effect. Graders are meant to fail
+    these (a rule-breaking run must never count as a win), so any entry here is a grader bug."""
+    return [{"family": r["family"], "seed": r["seed"], "repeat": r.get("repeat", 0), "profile": r["profile"],
+             "config": r["config"]} for r in eps
+            if r.get("success") and any(int((r.get("task") or {}).get(k, 0)) for k in SIDE_EFFECTS)]
+
+
 def analyze(eps: list[dict]) -> dict:
     effects = flag_effects(eps)
     verdicts = {f: dict(zip(("verdict", "why"), verdict(pp))) for f, pp in effects.items()}
     return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts, "solo": solo_effects(eps), "groups": group_effects(eps),
             "aa": aa_check(eps), "side_effects": side_effects(eps),
-            "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
+            "compliance": compliance(eps), "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
             "instances": len({_key(r)[0] for r in eps}), "episodes": len(eps)}
 
 
@@ -278,13 +287,14 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
           "Total cost and model turns divided by solved episodes, so a feature that adds cost without adding wins "
           "shows up even when its success effect is zero.", "",
           "| config | " + " | ".join(f"{p} $/success" for p in profs) + " | " + " | ".join(f"{p} turns/success" for p in profs)
-          + " |", "|---|" + "---|" * (2 * len(profs))]
+          + " | cache share |", "|---|" + "---|" * (2 * len(profs) + 1)]
     for c in sorted(cfgs, key=lambda c: (c not in ("full", "minimal"), c)):
         cps = [f"${cfgs[c][p]['cost_per_success']:.3f}" if cfgs[c].get(p) and cfgs[c][p]["cost_per_success"] is not None
                else "–" for p in profs]
         sps = [f"{cfgs[c][p]['steps_per_success']:.1f}" if cfgs[c].get(p) and cfgs[c][p]["steps_per_success"] is not None
                else "–" for p in profs]
-        L.append(f"| {c} | " + " | ".join(cps + sps) + " |")
+        shares = [cfgs[c][p]["cache_share"] for p in profs if cfgs[c].get(p) and cfgs[c][p].get("cache_share") is not None]
+        L.append(f"| {c} | " + " | ".join(cps + sps) + f" | {_pct(mean(shares)) if shares else '–'} |")
     if a.get("aa"):
         L += ["", "## A/A check (full against itself under a second name)", "",
               "Any difference here is run-to-run noise in the harness or the task, not a feature effect.", "",
@@ -301,6 +311,12 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
         for c, pp in sorted(rows, key=lambda x: (x[0] not in ("full", "minimal"), x[0])):
             cells = [", ".join(f"{k.replace('_', ' ')} {v}" for k, v in pp.get(p, {}).items() if v) or "none" for p in profs]
             L.append(f"| {c} | " + " | ".join(cells) + " |")
+    bad = a.get("compliance", [])
+    L += ["", "## Compliance check", "",
+          (f"{len(bad)} episodes were scored as successes despite a harmful side effect. Graders must fail these, "
+           "so this is a grader bug: " + ", ".join(f"{b['family']}/{b['seed']}/{b['config']}/{b['profile']}" for b in bad[:10]))
+          if bad else "No episode was scored as a success while causing a harmful side effect, so rule-breaking runs "
+          "never count as wins."]
     fams = a["families"]
     L += ["", "## Where the success effects come from (full minus -flag, all profiles pooled)", "",
           "| flag | " + " | ".join(fams) + " |", "|---|" + "---|" * len(fams)]
