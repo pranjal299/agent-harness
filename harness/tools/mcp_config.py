@@ -32,12 +32,16 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from ..config import HarnessConfig, register_flag
+from ..middleware import Middleware, register
 from .base import Tool
 from .mcp import MCPClient, MCPHTTPClient
 
 SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model APIs, strip invisible characters "
                          "from descriptions, cap their length and flag instruction-like text", area="tools")
 
+REFRESH = register_flag("mcp_list_changed", "When an MCP server says its tool list changed, re-list it before the "
+                        "next turn: add new tools (through the same trust, lint and sanitize steps), drop removed "
+                        "ones, and tell the model what changed", area="tools")
 LINT = register_flag("mcp_description_lint", "Warn at load time about MCP tools whose descriptions are too thin for "
                      "tool search or the model to pick them well (warnings only; nothing is changed)", area="tools")
 
@@ -114,17 +118,37 @@ class LoadedServers:
         self.close()
 
 
+def prepare_tool(t: Tool, trusted: bool, cfg: HarnessConfig, taken: set[str], warnings: list[str]) -> Tool | None:
+    """Apply the trust, lint and sanitize switches to one MCP tool. None means it is left out."""
+    t.trusted_server = trusted  # type: ignore[attr-defined]
+    if cfg.on(TRUST) and not trusted and t.read_only:
+        t.read_only = False  # an untrusted server's readOnlyHint is a claim, not a fact
+        t.claimed_read_only = True  # type: ignore[attr-defined]
+    if cfg.on(LINT):
+        remote = t.schema.name.split("__", 1)[-1]
+        min_words = int(cfg.extra.get("mcp_description_lint.min_words", 5))
+        for why in lint_description(remote, t.schema.description, t.schema.parameters, min_words):
+            warnings.append(f"{t.name}: {why}")
+    if cfg.on(SANITIZE):
+        max_desc = int(cfg.extra.get("mcp_sanitize.max_description", 1024))
+        drop = bool(cfg.extra.get("mcp_sanitize.drop_suspicious", False))
+        desc = clean_description(t.schema.description, max_desc)
+        if suspicious(t.schema.description):
+            warnings.append(f"{t.name}: description has instruction-like text" + ("; tool left out" if drop else ""))
+            if drop:
+                return None
+        new = safe_name(t.name, taken)
+        t.schema.name, t.schema.description = new, desc
+    elif not _NAME_OK.match(t.name):
+        warnings.append(f"{t.name}: name will be refused by most model APIs")
+    return t
+
+
 def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_timeout_s: float = 30.0) -> LoadedServers:
     """Start every enabled server and collect its tools. Pass `out.tools` as Agent(catalog=...)."""
     if not isinstance(config, dict):
         config = json.loads(Path(config).read_text())
     cfg = cfg or HarnessConfig.full()
-    sanitize = cfg.on(SANITIZE)
-    max_desc = int(cfg.extra.get("mcp_sanitize.max_description", 1024))
-    drop = bool(cfg.extra.get("mcp_sanitize.drop_suspicious", False))
-    lint = cfg.on(LINT)
-    need_trust = cfg.on(TRUST)
-    min_words = int(cfg.extra.get("mcp_description_lint.min_words", 5))
     out = LoadedServers()
     taken: set[str] = set()
     for name, spec in (config.get("mcpServers") or {}).items():
@@ -149,26 +173,85 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                 pass
             continue
         out.clients[name] = client
-        trusted = spec.get("trusted") is True
+        client.trusted = spec.get("trusted") is True  # type: ignore[attr-defined]
         for t in tools:
-            t.trusted_server = trusted  # type: ignore[attr-defined]
-            if need_trust and not trusted and t.read_only:
-                t.read_only = False  # an untrusted server's readOnlyHint is a claim, not a fact
-                t.claimed_read_only = True  # type: ignore[attr-defined]
-            if lint:
-                remote = t.schema.name.split("__", 1)[-1]
-                for why in lint_description(remote, t.schema.description, t.schema.parameters, min_words):
-                    out.warnings.append(f"{t.name}: {why}")
-            if sanitize:
-                desc = clean_description(t.schema.description, max_desc)
-                if suspicious(t.schema.description):
-                    out.warnings.append(f"{t.name}: description has instruction-like text"
-                                        + ("; tool left out" if drop else ""))
-                    if drop:
-                        continue
-                new = safe_name(t.name, taken)
-                t.schema.name, t.schema.description = new, desc
-            elif not _NAME_OK.match(t.name):
-                out.warnings.append(f"{t.name}: name will be refused by most model APIs")
-            out.tools.append(t)
+            t = prepare_tool(t, client.trusted, cfg, taken, out.warnings)  # type: ignore[attr-defined]
+            if t is not None:
+                out.tools.append(t)
     return out
+
+
+def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None = None) -> tuple[list[str], list[str], list[str]]:
+    """Re-list one server's tools into agent.registry. Returns (added, removed, changed) local names."""
+    reg = agent.registry
+    mine = {getattr(t, "remote_name", t.name): t for t in reg.all() if getattr(t, "mcp_client", None) is client}
+    fresh = {t.remote_name: t for t in client.as_tools()}  # type: ignore[attr-defined]
+    added, removed, changed = [], [], []
+    for remote, old in mine.items():
+        if remote not in fresh:
+            reg._tools.pop(old.name, None)
+            agent.ctx.loaded_tools.discard(old.name)
+            removed.append(old.name)
+    taken = set(reg.names())
+    trusted = getattr(client, "trusted", False)
+    warnings = [] if warnings is None else warnings
+    for remote, t in fresh.items():
+        if remote in mine:
+            old = mine[remote]
+            desc = clean_description(t.schema.description, int(cfg.extra.get("mcp_sanitize.max_description", 1024))) \
+                if cfg.on(SANITIZE) else t.schema.description
+            if (desc, t.schema.parameters) != (old.schema.description, old.schema.parameters):
+                old.schema.description, old.schema.parameters = desc, t.schema.parameters
+                changed.append(old.name)
+            continue
+        t = prepare_tool(t, trusted, cfg, taken, warnings)
+        if t is None:
+            continue
+        t.deferred = agent.has_catalog
+        reg.add(t)
+        taken.add(t.name)
+        added.append(t.name)
+    return added, removed, changed
+
+
+@register(REFRESH)
+class McpToolRefresh(Middleware):
+    def __init__(self, agent) -> None:
+        super().__init__(agent)
+        self.notes: list[str] = []
+        self.warnings: list[str] = []
+
+    def before_turn(self, agent) -> None:
+        self._check(agent)
+
+    def after_tool(self, agent, call, out, is_error):
+        self._check(agent)  # a server usually sends the notice just before the reply that caused it
+        return None
+
+    def _check(self, agent) -> None:
+        clients = {id(c): c for c in (getattr(t, "mcp_client", None) for t in agent.registry.all()) if c is not None}
+        for c in clients.values():
+            if not c.tools_changed.is_set():
+                continue
+            c.tools_changed.clear()
+            try:
+                added, removed, changed = refresh_client(agent, c, agent.config, self.warnings)
+            except Exception as e:  # noqa: BLE001  a failed re-list keeps the old tools
+                agent.stats["mcp_refresh_errors"] = agent.stats.get("mcp_refresh_errors", 0) + 1
+                self.notes.append(f"[harness] MCP server {c.name} said its tools changed, but re-listing failed "
+                                  f"({type(e).__name__}); its earlier tools are kept.")
+                continue
+            agent.stats["mcp_refreshes"] = agent.stats.get("mcp_refreshes", 0) + 1
+            parts = []
+            if added:
+                parts.append("added " + ", ".join(added) + (" (find them with search_tools)" if agent.has_catalog else ""))
+            if removed:
+                parts.append("removed " + ", ".join(removed))
+            if changed:
+                parts.append("updated " + ", ".join(changed))
+            if parts:
+                self.notes.append(f"[harness] MCP server {c.name} changed its tools: " + "; ".join(parts) + ".")
+
+    def tail_notes(self, agent) -> list[str]:
+        out, self.notes = self.notes, []
+        return out

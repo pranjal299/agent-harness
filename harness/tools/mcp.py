@@ -54,6 +54,7 @@ class MCPClient:
         self.server_capabilities: dict = {}
         self.instructions: str = ""
         self.stderr_tail: list[str] = []
+        self.tools_changed = threading.Event()
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -137,7 +138,9 @@ class MCPClient:
                 q.put(msg)
         elif "method" in msg and "id" in msg:
             self._answer_server_request(msg)
-        # notifications (logging, list_changed, progress) are ignored for now
+        elif msg.get("method") == "notifications/tools/list_changed":
+            self.tools_changed.set()  # the mcp_list_changed middleware re-lists before the next turn
+        # other notifications (logging, progress) are ignored
 
     def _stderr_loop(self) -> None:
         assert self._proc
@@ -240,6 +243,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t = Tool(ToolSchema(local, desc, schema), call,
              read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     return t
 

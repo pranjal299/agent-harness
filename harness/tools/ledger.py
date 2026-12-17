@@ -92,11 +92,19 @@ class EffectLedger(Middleware):
     def on_start(self, agent) -> None:
         self.scope = hashlib.sha1((agent.task_prompt or "").encode()).hexdigest()[:12]
         self._load()
+        self._wrap_all(agent)
+
+    def _wrap_all(self, agent) -> None:
+        """Wrap guarded tools; also picks up tools added later (an MCP server's list changed)."""
         for t in agent.registry.all():
-            if guarded(t, agent.config):
+            if getattr(t, "_ledger_owner", None) is not self and guarded(t, agent.config):
                 orig = getattr(t, "_ledger_orig", t.fn)
-                t._ledger_orig = orig
+                t._ledger_orig, t._ledger_owner = orig, self
                 t.fn = self._wrap(t.name, orig)
+
+    def before_tool(self, agent, call):
+        self._wrap_all(agent)
+        return None
 
     def _wrap(self, name, orig):
         def fn(ctx, args):
