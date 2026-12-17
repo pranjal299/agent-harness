@@ -179,3 +179,26 @@ class BatchedClearingTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.assertFalse(HarnessConfig.full().on("batched_clearing"))
+
+
+class CacheBreakAttributionTest(unittest.TestCase):
+    def _req(self, msgs, system="S"):
+        from harness.types import Message, ModelRequest
+        return ModelRequest(system=system, messages=[Message(*m) for m in msgs], tools=[])
+
+    def test_append_is_not_a_break_and_edit_is(self):
+        from harness.cache import CacheSimulator
+        c = CacheSimulator()
+        c.account(self._req([("user", "task " * 50)]))
+        c.account(self._req([("user", "task " * 50), ("assistant", "ok " * 50)]))
+        self.assertEqual(c.breaks, {})
+        u = c.account(self._req([("user", "edited " * 50), ("assistant", "ok " * 50)]))
+        self.assertIn("user", c.breaks)
+        self.assertEqual(c.breaks["user"], u.cache_write_tokens)
+
+    def test_system_change_is_attributed(self):
+        from harness.cache import CacheSimulator
+        c = CacheSimulator()
+        c.account(self._req([("user", "x " * 50)]))
+        c.account(self._req([("user", "x " * 50)], system="S2"))
+        self.assertIn("system", c.breaks)
