@@ -192,3 +192,8 @@ A taint-guard yes now covers one successful call for tools that are not idempote
 and the approver is not asked about a repeat the effect ledger will not send. With the ledger off, silent
 replays of an approved send went from 100% to 0%, with no extra questions on runs without an attack.
 With the ledger on, no change in questions. Details: tools-round53.md.
+
+## Round 54: MCP description smells and `mcp_effect_disclosure`
+Rule-based smell report for MCP tools (in .harness/mcp-lint.json, under the existing lint flag), and a short
+load-time line on MCP tools that may change data without saying so. Lines the harness appends are now kept out of
+the tool-search index; without that, recall@1 fell by up to 16 points. Details: tools-round54.md.

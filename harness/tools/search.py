@@ -96,7 +96,10 @@ def _doc(tool) -> str:
     s = tool.schema
     props = " ".join((s.parameters or {}).get("properties", {}).keys())
     readable = s.name.replace("__", " ").replace("_", " ")
-    return " ".join([readable, readable, namespace_of(tool), s.description, props])
+    # lines the harness appended (mcp_description_lint's warning) say nothing about what the tool is for, and the
+    # same words on many tools pull the right one down the ranking (tools round 54), so they are not indexed
+    desc = "\n".join(ln for ln in s.description.splitlines() if not ln.lstrip().startswith("[harness]"))
+    return " ".join([readable, readable, namespace_of(tool), desc, props])
 
 
 class BM25Index:
