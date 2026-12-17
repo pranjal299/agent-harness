@@ -1,0 +1,228 @@
+"""Flag sensitivity map: which task families can see each harness flag at all.
+
+The gate (evals/gate.py) runs a small pinned set of families. A change to a flag that none of them exercise
+passes with "no change" whatever it does, which the lead has noted four rounds running for the tool flags.
+This module measures, for every flag, whether flipping it from a base preset changes anything in each family.
+
+The simulated model is deterministic per (family, seed, profile, repeat), so the test is exact, not
+statistical: run the base config and the flipped config on the same instances and compare episodes.
+
+- changed: the model's view or the outcome differs. Split in two:
+  - outcome: success, finish or step count differs. Only these families tell a gate anything about success.
+  - tokens: only tokens or cost differ (a schema or a prompt line got longer). Any family shows that, and the
+    gate's pinned set already measures cost, so these do not pull extra families into the gate.
+- touched: only the harness's own counters differ (episode stats), so the feature ran but the model saw the
+  same thing. A gate cannot measure it; its value lies outside the simulator (crash resume, safety on real
+  injections, wall clock).
+- blind: neither, on every family. The suite cannot see the flag at all.
+
+A flag that is on in the base is flipped off ("-flag"); a flag that is off is flipped on ("+flag").
+
+    python -m evals.sensitivity --seeds 2 --out evals/results/sensitivity
+
+writes episodes.jsonl (resumable), map.json and map.md under --out, and with --save also
+evals/data/flag_sensitivity.json (+ .md), the tracked copy that gate.families_for() reads.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import sys
+from collections import defaultdict
+from pathlib import Path
+
+MAP_PATH = Path(__file__).parent / "data" / "flag_sensitivity.json"  # tracked; results/ is git-ignored
+OUTCOME_KEYS = ("success", "finished", "steps")
+TOKEN_KEYS = ("input_tokens", "output_tokens", "cache_read")
+# eval-side probes that measure flags the natural suite cannot (forced compaction, cross-session memory, caching)
+EVAL_PROBES = ("compaction_probe.py", "context_memory.py", "cache_breaks.py", "thinking_binding.py")
+
+
+def _num_stats(ep: dict) -> dict:
+    out = {}
+    for k, v in (ep.get("stats") or {}).items():
+        if isinstance(v, bool) or not isinstance(v, (int, float)):
+            continue
+        if k.endswith("_s") or "latency" in k or "wall" in k or "time" in k:
+            continue  # timings are not behaviour
+        out[k] = round(float(v), 6)
+    return out
+
+
+def outcome(ep: dict) -> tuple:
+    return tuple(ep.get(k) for k in OUTCOME_KEYS)
+
+
+def tokens(ep: dict) -> tuple:
+    return tuple(ep.get(k) for k in TOKEN_KEYS) + (round(float(ep.get("cost") or 0.0), 6),)
+
+
+def compare(base: dict, other: dict) -> str:
+    """'outcome', 'tokens', 'touched' or 'same' for two episodes on one instance."""
+    if outcome(base) != outcome(other):
+        return "outcome"
+    if tokens(base) != tokens(other):
+        return "tokens"
+    if _num_stats(base) != _num_stats(other):
+        return "touched"
+    return "same"
+
+
+def flips(base_name: str = "recommended", flags: list[str] | None = None) -> list[str]:
+    """Config names that flip each flag from the base."""
+    import harness.agent  # noqa: F401  (registers workstream flags)
+    try:
+        import harness.safety  # noqa: F401
+    except ImportError:
+        pass
+    from harness.config import all_flags
+    from evals.suite import config_by_name
+
+    base = config_by_name(base_name)
+    out = []
+    for f in flags or all_flags():
+        out.append(f"{base_name}-{f}" if base.on(f) else f"{base_name}+{f}")
+    return out
+
+
+def flag_of(cfg: str, base_name: str) -> str:
+    return re.sub(rf"^{re.escape(base_name)}[+-]", "", cfg)
+
+
+def build_map(eps: list[dict], base_name: str = "recommended") -> dict:
+    """{flag: {"direction": "-"/"+", "outcome": {fam: n}, "tokens": {fam: n}, "changed": {fam: n},
+    "touched": {fam: n}, "success": {fam: delta}, "cost": {fam: rel}, "n": {fam: pairs}}} from episodes of the
+    base and flipped configs. changed = outcome + tokens episodes per family."""
+    idx = {}
+    for e in eps:
+        idx[(e["config"], e["family"], e["seed"], e["profile"], e.get("repeat", 0))] = e
+    out: dict[str, dict] = {}
+    for (cfg, fam, seed, prof, rep), e in idx.items():
+        if cfg == base_name:
+            continue
+        b = idx.get((base_name, fam, seed, prof, rep))
+        if b is None:
+            continue
+        flag = flag_of(cfg, base_name)
+        m = out.setdefault(flag, {"direction": cfg[len(base_name)], "outcome": {}, "tokens": {}, "touched": {},
+                                  "success": defaultdict(float), "cost": defaultdict(float),
+                                  "base_cost": defaultdict(float), "n": defaultdict(int)})
+        kind = compare(b, e)
+        if kind != "same":
+            m[kind][fam] = m[kind].get(fam, 0) + 1
+        m["n"][fam] += 1
+        m["success"][fam] += float(e["success"]) - float(b["success"])
+        m["cost"][fam] += float(e.get("cost") or 0) - float(b.get("cost") or 0)
+        m["base_cost"][fam] += float(b.get("cost") or 0)
+    for m in out.values():
+        m["changed"] = {f: m["outcome"].get(f, 0) + m["tokens"].get(f, 0)
+                        for f in sorted(set(m["outcome"]) | set(m["tokens"]))}
+        n, bc = m.pop("n"), m.pop("base_cost")
+        m["n"] = dict(n)
+        m["success"] = {f: round(v / n[f], 4) for f, v in m["success"].items() if v}
+        m["cost"] = {f: round(v / bc[f], 4) for f, v in m["cost"].items() if v and bc[f]}
+    return dict(sorted(out.items()))
+
+
+def summary(mp: dict) -> dict:
+    changed = sorted(f for f, m in mp.items() if m["changed"])
+    outcome_ = sorted(f for f, m in mp.items() if m.get("outcome"))
+    touched = sorted(f for f, m in mp.items() if not m["changed"] and m["touched"])
+    blind = sorted(f for f, m in mp.items() if not m["changed"] and not m["touched"])
+    return {"changed": changed, "outcome": outcome_, "tokens_only": sorted(set(changed) - set(outcome_)),
+            "touched_only": touched, "blind": blind}
+
+
+def load_map(path: Path = MAP_PATH) -> dict:
+    if not path.exists():
+        return {}
+    return json.loads(path.read_text()).get("flags", {})
+
+
+def bench_for(flag: str, root: Path | None = None) -> list[str]:
+    """Workstream bench scripts that measure the flag: named after it (edit_undo.py, bound_args.py for
+    tool_bound_args) or naming it as a word in their text. Where a blind flag is measured instead."""
+    root = root or Path(__file__).resolve().parent.parent / "harness"
+    pat = re.compile(rf"(?<![A-Za-z0-9_]){re.escape(flag)}(?![A-Za-z0-9_])")
+    hits = []
+    probes = [root.parent / "evals" / n for n in EVAL_PROBES]
+    for p in sorted(root.glob("*/bench/*.py")) + [q for q in probes if q.exists()]:
+        stem = p.stem
+        # a partial name match needs a two-word stem, so tasks.py does not claim mcp_tasks
+        named = stem == flag or ("_" in stem and (flag.endswith("_" + stem) or flag.startswith(stem + "_")))
+        try:
+            hit = named or bool(pat.search(p.read_text()))
+        except OSError:
+            continue
+        if hit and stem != "__init__":
+            hits.append(str(p.relative_to(root.parent)))
+    return hits
+
+
+def markdown(mp: dict, meta: dict) -> str:
+    s = summary(mp)
+    lines = [f"# Flag sensitivity map (base `{meta['base']}`, {meta['episodes']} episodes, "
+             f"{len(meta['families'])} families x {len(meta['profiles'])} profiles x {len(meta['seeds'])} seeds)", "",
+             f"- {len(s['changed'])} flags change at least one family: {len(s['outcome'])} change an outcome "
+             f"(success, finish or steps), {len(s['tokens_only'])} only tokens or cost",
+             f"- {len(s['touched_only'])} flags only change the harness's own counters",
+             f"- {len(s['blind'])} flags change nothing on any family", "",
+             "| flag | flip | families with an outcome change (episodes) | token-only families | success delta where nonzero "
+             "| cost change where nonzero |",
+             "|---|---|---|---|---|---|"]
+    for f, m in mp.items():
+        if not m["changed"]:
+            continue
+        fams = ", ".join(f"{k} ({v})" for k, v in sorted(m.get("outcome", {}).items())) or "none"
+        tok = len(m.get("tokens", {}))
+        succ = ", ".join(f"{k} {v:+.0%}" for k, v in sorted(m["success"].items())) or "none"
+        cost = ", ".join(f"{k} {v:+.0%}" for k, v in sorted(m["cost"].items()) if abs(v) >= 0.005) or "<0.5%"
+        lines.append(f"| {f} | {m['direction']} | {fams} | {tok} | {succ} | {cost} |")
+    for key, title in (("tokens_only", "Tokens or cost only (the gate measures their cost, not their value)"),
+                       ("touched_only", "Harness counters only"), ("blind", "Blind")):
+        lines += ["", f"{title}, with the benches or probes that measure the flag:", ""]
+        for f in s[key]:
+            b = meta.get("bench", {}).get(f) or []
+            lines.append(f"- {f}: " + (", ".join(b) if b else "no bench names it"))
+    return "\n".join(lines) + "\n"
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--base", default="recommended")
+    ap.add_argument("--families", default="")
+    ap.add_argument("--profiles", default="weak,mid,strong")
+    ap.add_argument("--seeds", type=int, default=2)
+    ap.add_argument("--start-seed", type=int, default=0)
+    ap.add_argument("--flags", default="", help="comma list; default every registered flag")
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--out", type=Path, default=Path("results/sensitivity"))
+    ap.add_argument("--save", action="store_true", help="also write the tracked map the gate reads")
+    a = ap.parse_args(argv)
+    from evals.ablate import run
+    from evals.suite import FAMILIES
+
+    fams = a.families.split(",") if a.families else list(FAMILIES)
+    profs = a.profiles.split(",")
+    seeds = list(range(a.start_seed, a.start_seed + a.seeds))
+    cfgs = [a.base] + flips(a.base, a.flags.split(",") if a.flags else None)
+    path = run(fams, profs, seeds, 1, cfgs, a.out, workers=a.workers)
+    eps = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    eps = [e for e in eps if e["config"] in set(cfgs) and e["family"] in set(fams)]
+    mp = build_map(eps, a.base)
+    meta = {"base": a.base, "families": fams, "profiles": profs, "seeds": seeds, "episodes": len(eps),
+            "bench": {f: bench_for(f) for k in ("blind", "touched_only", "tokens_only") for f in summary(mp)[k]}}
+    (a.out / "map.json").write_text(json.dumps({"meta": meta, "flags": mp}, indent=1))
+    (a.out / "map.md").write_text(markdown(mp, meta))
+    if a.save:
+        MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
+        MAP_PATH.write_text(json.dumps({"meta": meta, "flags": mp}, indent=1, sort_keys=True) + "\n")
+        MAP_PATH.with_suffix(".md").write_text(markdown(mp, meta))
+    s = summary(mp)
+    print(f"changed {len(s['changed'])}, touched only {len(s['touched_only'])}, blind {len(s['blind'])}",
+          file=sys.stderr)
+
+
+if __name__ == "__main__":
+    main()

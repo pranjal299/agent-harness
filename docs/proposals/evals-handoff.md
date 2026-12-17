@@ -210,3 +210,14 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   simulated result changes, 0 of 180 runs sent twice). After the fix: 0/306 cheats accepted, 0/126 correct runs
   rejected. Open question: should catalog fail any unrequested write? Details:
   docs/proposals/evals-round11-side-effect-probes.md.
+
+## Round 12 handoff: flag sensitivity map and auto gate families
+
+- New `python -m evals.sensitivity --save` maps, for every flag of recommended, which families change outcome,
+  only cost, only counters or nothing (tracked in evals/data/flag_sensitivity.*). 38 flags change an outcome,
+  15 only cost, 66 nothing visible; only 4 tool flags change any outcome.
+- The gate's `--families auto` (default) adds families the changed flags move, names the bench for flags no
+  family sees, and a per-family check (`--family-margin`, default 0.10) fails one collapsed family. Permissions
+  off: old gate PASS, new gate INCONCLUSIVE; A/A PASS.
+- Needle oracle now reads its notes after compaction: forced-compaction loss 5/36 to 0/36, normal runs
+  unchanged. Details: docs/proposals/evals-round12-flag-sensitivity.md.
