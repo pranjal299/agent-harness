@@ -65,6 +65,13 @@ MASK = register_flag("mcp_mask_removed_tools", "When an MCP server drops a tool 
                      "deleting a tool changes the tool block and re-bills every later tool, the system prompt "
                      "and the whole conversation at cache-write price (Manus: mask, don't remove). At most "
                      "mcp_mask.max_masked (16) per server; a tool the server brings back is restored", area="tools")
+TTL = register_flag("mcp_list_ttl", "Honour MCP cache hints (SEP-2549 ttlMs and cacheScope) on tools/list, "
+                    "resources/list, resources/templates/list, prompts/list and resources/read: a fresh result is "
+                    "reused instead of asked for again, a change notice drops it at once, a tools list whose TTL "
+                    "has run out is re-listed at the next turn (so a server without change notices can still add "
+                    "tools), an unknown-tool error drops the tools list, and a stale copy stands in when the "
+                    "server stops answering. Servers that send no ttlMs are treated exactly as before. ttlMs is "
+                    "capped at mcp_list_ttl.max_s (3600)", area="tools")
 
 _NAME_OK = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 _SUSPICIOUS = re.compile(
@@ -184,6 +191,8 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             client.progress_resets_timeout = cfg.on(PROGRESS)
             client.cancel_on_timeout = cfg.on(CANCEL)
             client.tasks_enabled = cfg.on(TASKS)
+            client.list_ttl = cfg.on(TTL)
+            client.ttl_max_s = float(cfg.extra.get("mcp_list_ttl.max_s", 3600))
             client.max_call_s = float(cfg.extra.get("mcp.max_call_s", spec.get("maxCallSeconds", 300)))
             client.start()
             tools = client.as_tools()
@@ -283,9 +292,13 @@ class McpToolRefresh(Middleware):
     def _check(self, agent) -> None:
         clients = {id(c): c for c in (getattr(t, "mcp_client", None) for t in agent.registry.all()) if c is not None}
         for c in clients.values():
-            if not c.tools_changed.is_set():
+            notified = c.tools_changed.is_set()
+            expired = agent.config.on(TTL) and getattr(c, "tools_stale", lambda: False)()  # SEP-2549: TTL ran out
+            if not notified and not expired:
                 continue
             c.tools_changed.clear()
+            if not notified:
+                agent.stats["mcp_ttl_relists"] = agent.stats.get("mcp_ttl_relists", 0) + 1
             try:
                 added, removed, changed = refresh_client(agent, c, agent.config, self.warnings)
             except Exception as e:  # noqa: BLE001  a failed re-list keeps the old tools

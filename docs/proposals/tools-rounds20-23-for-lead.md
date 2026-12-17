@@ -89,3 +89,10 @@ allowed-tools is ignored. Code-running tools and cross-server reads need an appr
 is loaded. In the bench, tampered or unlisted content reached the agent in 4 of 5 cases off and 0 on.
 Asks: merge remote skills into the core skills list, and add a compaction hook to end the loaded window.
 Details in tools-round36.md.
+
+## Round 39: MCP cache hints (`mcp_list_ttl`, on)
+
+Honours SEP-2549 `ttlMs`/`cacheScope` on list and read results: 23 to 8 server requests in a 17-step
+session with no stale reads, a server without change notices can now add tools (seen 2 turns later), and
+an outage costs one timeout instead of five errors. Inert for servers that send no `ttlMs`. Details in
+tools-round39.md. Nothing needed in core files.
