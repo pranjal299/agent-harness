@@ -12,7 +12,7 @@ class AblateTests(unittest.TestCase):
         from harness.config import all_flags
 
         names = ablate.config_names("loo")
-        self.assertEqual(names[:2], ["full", "minimal"])
+        self.assertEqual(names[:3], ["full", "full~aa", "minimal"])
         self.assertEqual(len(names), 2 + len(all_flags()))
         self.assertIn("+edit_lint", ablate.config_names("solo"))
         self.assertEqual(ablate.config_names("full,-edit_lint"), ["full", "-edit_lint"])

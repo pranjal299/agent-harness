@@ -93,5 +93,11 @@ class RegistrationTests(unittest.TestCase):
             self.assertIn(f, FAMILIES)
 
 
+class AATests(unittest.TestCase):
+    def test_alias_is_same_config(self):
+        self.assertEqual(config_by_name("full~aa"), config_by_name("full"))
+        self.assertEqual(config_by_name("-compaction~x"), config_by_name("-compaction"))
+
+
 if __name__ == "__main__":
     unittest.main()
