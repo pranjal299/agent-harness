@@ -258,3 +258,9 @@ on agent.clock. Writes are never resent; their error names the call to repeat. B
 server): tasks done 55→146 for a model that gives up, 115→167 for one that retries once, with no repeated posts
 from the harness (resending everything adds 30). Ablation and efficiency unchanged. No core change; retry is
 imported after result shaping so its note sits outside the fence. Details: docs/proposals/tools-round65.md.
+
+## Round 66: check before resending a write (`tool_verify_retry`)
+When a configured write tool fails temporarily or with an unknown outcome, the harness runs its read-only check
+tool: if the effect is there it reports success, if not it resends once. Bench (200 tasks, real MCP server):
+tasks done 176 / 200 / 181 vs round 65's 146 / 167 / 151 across three model habits, and 0 duplicate posts vs
+30 to 35 for resend-everything. Inert without config; ablation unchanged. Details: docs/proposals/tools-round66.md.
