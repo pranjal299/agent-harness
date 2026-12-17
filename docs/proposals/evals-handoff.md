@@ -173,3 +173,13 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - evals/gate.py: PASS/FAIL/INCONCLUSIVE regression gate on success (5-point margin) and cost (+15%), sequential
   looks with early stopping, exit codes for CI. A/A passes; removing the verifier fails in 72 episodes.
   Details: docs/proposals/evals-round7-audit-gate.md.
+
+## Round 8 (ws/evals)
+
+- evals/compaction_probe.py forces one compaction at 25/50/75% of each run and reports success change,
+  facts kept and extra cost per config (CompAct-Bench protocol plus evidence retention).
+- With notes on, 99 to 100% of facts survive, yet one compaction costs the recommended preset 13 to 17 points,
+  almost all in the weak (64k) profile, half from running out of steps. compaction_rehydrate is worst late
+  (-28 points) because it refills small windows: keep it off or scale it to the window. context_reset is no
+  better than summaries. benchreport excluded (oracle artifact, fix belongs to ws/context).
+  Details: docs/proposals/evals-round8-compaction-probe.md.
