@@ -31,3 +31,8 @@ needs a core change.
 ## Round 27 (bash_output_clean, on)
 bash results and timeout tails drop ANSI codes, resolve `\r` progress redraws and fold repeated lines.
 Progress-bar output 2051 to 36 tokens; plain output unchanged. No core change needed. See tools-round27.md.
+
+## Round 28 (bash_job_logs, on)
+Background job output is kept in `.harness/jobs/` and later bash calls report its new output and when it
+exits. A worker's crash reason now reaches the model (off: never). Also fixes a shared-offset overwrite in the
+round 23 temp files. No core change needed. See tools-round28.md.

@@ -25,7 +25,12 @@ BACKGROUND = register_flag("bash_background_ok", "Let a bash command start a bac
 CLEAN = register_flag("bash_output_clean", "Clean bash output before the model sees it: drop ANSI colour and cursor "
                       "codes, keep only the final state of lines redrawn with carriage returns (progress bars), and "
                       "fold runs of identical lines into one line with a count", area="tools")
+JOB_LOGS = register_flag("bash_job_logs", "Keep the output of background jobs started by bash in files under "
+                         ".harness/jobs/ (instead of an unlinked temp file nobody can read), name them in the note, "
+                         "and on each later bash call report a job's new output and when it exits. Needs "
+                         "bash_background_ok", area="tools")
 TAIL_LINES, TAIL_CHARS = 30, 3000
+JOB_NOTE_LINES = 5
 _ANSI = re.compile(r"\x1b\[[0-?]*[ -/]*[@-~]|\x1b\][^\x07\x1b]*(?:\x07|\x1b\\)|\x1b[@-Z\\-_]")
 
 
@@ -109,10 +114,27 @@ def _tail(text: str, clean: bool = False) -> str:
     return out[-TAIL_CHARS:]
 
 
+def _job_files(ctx):
+    """Named output files for one bash call when job logs are on, else anonymous temp files."""
+    if not ctx.config.on(JOB_LOGS):
+        return tempfile.TemporaryFile(), tempfile.TemporaryFile(), None
+    d = ctx.state_dir.resolve() / "jobs"
+    d.mkdir(exist_ok=True)
+    n = ctx.__dict__.get("bash_job_seq", 0) + 1
+    ctx.__dict__["bash_job_seq"] = n
+    paths = (d / f"job_{n}.out", d / f"job_{n}.err")
+    for path in paths:
+        path.write_bytes(b"")
+    # append mode: the job shares these file offsets, and our seek(0) to read must not make it overwrite
+    return open(paths[0], "a+b"), open(paths[1], "a+b"), (n, paths)
+
+
 def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedProcess:
     """Output goes to temp files and only the shell is waited for, so a background job that keeps
     running (and keeps its copy of stdout open) does not hold the call until the timeout."""
-    with tempfile.TemporaryFile() as fo, tempfile.TemporaryFile() as fe:
+    fo, fe, named = _job_files(ctx)
+    keep = False
+    with fo, fe:
         p = subprocess.Popen(cmd, shell=True, cwd=cwd, env=env, stdin=subprocess.DEVNULL, stdout=fo, stderr=fe,
                              start_new_session=True)
 
@@ -131,17 +153,76 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx) -> subprocess.CompletedPro
             out, err = read()
             partial = _tail(out + (("\n" + err) if err else ""), ctx.config.on(CLEAN))
             shown = f"\nLast output before it was stopped:\n{partial}" if partial else "\nIt printed nothing first."
+            _drop(named)
             raise ToolError(f"Command timed out after {timeout}s and was stopped with all its child processes: {cmd}"
                             + shown, "Run a narrower command, or raise timeout (max 300).")
         out, err = read()
+        sizes = (fo.tell(), fe.tell())
     if _group_alive(p.pid):
         _LIVE_GROUPS.add(p.pid)
         groups = ctx.__dict__.setdefault("bash_background", [])
         groups.append(p.pid)
+        if named:
+            keep = True
+            n, (po, pe) = named
+            ctx.__dict__.setdefault("bash_jobs", []).append(
+                {"n": n, "pgid": p.pid, "out": po, "err": pe, "pos": list(sizes), "done": False})
+            where = (f"its output keeps going to {ctx.rel(po)} (stderr: {ctx.rel(pe)}), and later bash calls "
+                     f"report its new output and when it exits")
+        else:
+            where = ("its later output is not captured, so redirect it to a file to read it, e.g. "
+                     "`cmd > job.log 2>&1 &`")
         err = (err + "\n" if err else "") + (
-            f"[background job still running (process group {p.pid}); its later output is not captured, so "
-            f"redirect it to a file to read it, e.g. `cmd > job.log 2>&1 &`. Stop it with `kill -- -{p.pid}`.]")
+            f"[background job still running (process group {p.pid}); {where}. Stop it with `kill -- -{p.pid}`.]")
+    if not keep:
+        _drop(named)
     return subprocess.CompletedProcess(cmd, p.returncode, out, err)
+
+
+def _drop(named) -> None:
+    if named:
+        for path in named[1]:
+            try:
+                path.unlink()
+            except OSError:
+                pass
+
+
+def _read_from(path, pos: int) -> tuple[str, int]:
+    try:
+        with open(path, "rb") as f:
+            f.seek(pos)
+            data = f.read()
+    except OSError:
+        return "", pos
+    return data.decode("utf-8", "replace"), pos + len(data)
+
+
+def job_notices(ctx, skip_pgids=()) -> str:
+    """One note per tracked background job that printed something new or exited since the last call."""
+    notes = []
+    for job in ctx.__dict__.get("bash_jobs", []):
+        if job["done"] or job["pgid"] in skip_pgids:
+            continue
+        alive = _group_alive(job["pgid"])  # check first, so output written before it exited is read below
+        new_out, job["pos"][0] = _read_from(job["out"], job["pos"][0])
+        new_err, job["pos"][1] = _read_from(job["err"], job["pos"][1])
+        text = clean_output(new_out + (("\n" + new_err) if new_err.strip() else "")).strip()
+        if not text and alive:
+            continue
+        lines = text.splitlines()
+        head = f"[background job {job['n']} (process group {job['pgid']})"
+        if not alive:
+            job["done"] = True
+            head += " has exited"
+        if lines:
+            more = len(lines) - JOB_NOTE_LINES
+            shown = "\n".join(lines[-JOB_NOTE_LINES:])
+            extra = f"; {more} earlier new lines are in {ctx.rel(job['out'])}" if more > 0 else ""
+            notes.append(f"{head}, new output{extra}:]\n{shown}")
+        else:
+            notes.append(head + ", no new output]")
+    return "\n".join(notes)
 
 
 def _run_group(cmd: str, cwd, env, timeout: int, clean: bool = False) -> subprocess.CompletedProcess:
@@ -193,7 +274,15 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
     }
     if ctx.config.on(CLEANUP):
         if ctx.config.on(BACKGROUND):
+            before = set(ctx.__dict__.get("bash_background", []))
             r = _run_files(cmd, ctx.workspace, env, timeout, ctx)
+            result = _format(r, ctx.config.on(CLEAN))
+            if ctx.config.on(JOB_LOGS):
+                started = set(ctx.__dict__.get("bash_background", [])) - before
+                notes = job_notices(ctx, skip_pgids=started)
+                if notes:
+                    result = f"{result}\n{notes}"
+            return result
         else:
             r = _run_group(cmd, ctx.workspace, env, timeout, ctx.config.on(CLEAN))
         return _format(r, ctx.config.on(CLEAN))
