@@ -46,20 +46,30 @@ def _external(agent, name: str) -> bool:
     return bool(getattr(tool, "external", False)) or any(t.name == name for t in getattr(agent, "catalog", ()))
 
 
-def trim_json(value: Any, max_items: int, dropped: list[int]) -> Any:
-    """Drop empty fields and cut long lists; `dropped` collects how many list items were cut."""
+def trim_json(value: Any, max_items: int, dropped: list[int], picker=None, notes: list[str] | None = None) -> Any:
+    """Drop empty fields and cut long lists; `dropped` collects how many list items were cut.
+
+    `picker(items, max_items)` -> (kept indexes, reasons) chooses which items of a long list stay (default: the
+    first max_items); `notes` collects a sentence for each list the picker did not cut at the top only."""
     if isinstance(value, dict):
-        return {k: trim_json(v, max_items, dropped) for k, v in value.items() if v not in _EMPTY}
+        return {k: trim_json(v, max_items, dropped, picker, notes) for k, v in value.items() if v not in _EMPTY}
     if isinstance(value, list):
         if len(value) > max_items:
             dropped.append(len(value) - max_items)
-            value = value[:max_items]
-        return [trim_json(v, max_items, dropped) for v in value]
+            if picker is None:
+                value = value[:max_items]
+            else:
+                keep, why = picker(value, max_items)
+                if why and notes is not None:
+                    from .salient import describe
+                    notes.append(describe(len(value), keep, why))
+                value = [value[i] for i in keep]
+        return [trim_json(v, max_items, dropped, picker, notes) for v in value]
     return value
 
 
 def shape(out: str, max_items: int, tables: bool = False, min_saving: float = 0.1,
-          min_rows: int = 3) -> tuple[str, bool]:
+          min_rows: int = 3, picker=None) -> tuple[str, bool]:
     """(new text, changed?) for a JSON tool result; other text comes back unchanged."""
     s = out.strip()
     if not s or s[0] not in "[{":
@@ -69,17 +79,41 @@ def shape(out: str, max_items: int, tables: bool = False, min_saving: float = 0.
     except ValueError:
         return out, False
     dropped: list[int] = []
-    kept = trim_json(value, max_items, dropped)
+    notes: list[str] = []
+    kept = trim_json(value, max_items, dropped, picker, notes)
     trimmed = json.dumps(kept)
     if tables:
         from .tables import tabulate
         tab = tabulate(kept, min_rows)
         if tab is not None and tokens.count(tab) <= (1 - min_saving) * tokens.count(trimmed):
             trimmed = tab
-    if dropped:
+    if dropped and notes:
+        trimmed += (f"\n[{sum(dropped)} more list items not shown ({'; '.join(notes)}; other lists show their "
+                    f"first {max_items}). Narrow the query or filter, or page with offset if the tool has one.]"
+                    if len(notes) < len(dropped) else
+                    f"\n[{sum(dropped)} more list items not shown ({'; '.join(notes)}). "
+                    "Narrow the query or filter, or page with offset if the tool has one.]")
+    elif dropped:
         trimmed += (f"\n[{sum(dropped)} more list items not shown (only the first {max_items} of each list). "
                     "Narrow the query or filter, or page with offset if the tool has one.]")
     return trimmed, trimmed != s
+
+
+def _picker(cfg, call):
+    """The salient-record picker for this call, or None (cut at the top) when result_keep_salient is off."""
+    from . import salient
+    if not cfg.on(salient.FLAG):
+        return None
+    args = call.args if isinstance(call.args, dict) else {}
+    if call.name == "call_tool" and isinstance(args.get("arguments"), dict):
+        args = args["arguments"]
+    terms = salient.terms_from_args(args)
+    head = cfg.extra.get("result_keep_salient.head")
+    z = float(cfg.extra.get("result_keep_salient.z", 3.5))
+
+    def pick(items, budget):
+        return salient.pick(items, budget, terms, None if head is None else int(head), z)
+    return pick
 
 
 def _is_table(text: str) -> bool:
@@ -126,7 +160,8 @@ class ResultShaping(Middleware):
         cfg = agent.config
         tab = cfg.on(TABLES)
         tab_args = dict(tables=tab, min_saving=float(cfg.extra.get("result_tables.min_saving", 0.1)),
-                        min_rows=int(cfg.extra.get("result_tables.min_rows", 3)))
+                        min_rows=int(cfg.extra.get("result_tables.min_rows", 3)),
+                        picker=_picker(cfg, call))
         new, changed = shape(out, int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
         if tab and changed and _is_table(new):
             agent.stats["table_results"] = agent.stats.get("table_results", 0) + 1

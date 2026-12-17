@@ -111,7 +111,8 @@ class ContextTests(unittest.TestCase):
         self.assertLess(len(out), 2_100 * 4 + 400)
 
     def test_clearing_and_compaction_keep_task(self):
-        d = ws({f"f{i}.txt": "y" * 9000 for i in range(12)})
+        # distinct contents: twelve identical outputs would be folded by result_dedup and never fill the window
+        d = ws({f"f{i}.txt": chr(97 + i) * 9000 for i in range(12)})
         cfg = HarnessConfig.full(context_window=20_000, clear_trigger_tokens=8_000, tool_output_cap_tokens=3000)
         script = [[call("bash", command=f"cat f{i}.txt")] for i in range(12)] + [[call("finish", summary="x")]]
         agent = Agent(ScriptedModel(script, compact_text="SUMMARY-OK"), d, cfg)
@@ -120,7 +121,7 @@ class ContextTests(unittest.TestCase):
         self.assertGreater(res.stats["clears"] + res.stats["compactions"], 0)
         self.assertIn("THE-TASK", res.messages[0].content)
         # without any context management the same run overflows the window
-        res2 = Agent(ScriptedModel(script), ws({f"f{i}.txt": "y" * 9000 for i in range(12)}),
+        res2 = Agent(ScriptedModel(script), ws({f"f{i}.txt": chr(97 + i) * 9000 for i in range(12)}),
                      cfg.without("clear_old_tool_results", "compaction", "tool_output_cap")).run("THE-TASK")
         self.assertFalse(res2.finished)
         self.assertIn("overflow", res2.error)
