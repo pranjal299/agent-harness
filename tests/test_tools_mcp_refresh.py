@@ -112,5 +112,37 @@ class McpOutputSchemaTest(unittest.TestCase):
         self.assertTrue(output_problem(sch, {"n": "2"}))
 
 
+class McpHttpListenTest(unittest.TestCase):
+    def test_notice_between_requests_reaches_client(self):
+        import time
+        from tests.fixtures.fake_mcp_http import FakeMCPHTTP
+        srv = FakeMCPHTTP()
+        srv.get_stream = True
+        self.addCleanup(srv.stop)
+        with mcp_config.load({"mcpServers": {"web": {"url": srv.url}}}, HarnessConfig.full(), request_timeout_s=5) as loaded:
+            c = loaded.clients["web"]
+            for _ in range(100):
+                if c.listening:
+                    break
+                time.sleep(0.02)
+            self.assertTrue(c.listening)
+            srv.push({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"})
+            self.assertTrue(c.tools_changed.wait(3))
+
+    def test_no_stream_when_server_says_405_or_switch_off(self):
+        import time
+        from tests.fixtures.fake_mcp_http import FakeMCPHTTP
+        srv = FakeMCPHTTP()
+        self.addCleanup(srv.stop)
+        with mcp_config.load({"mcpServers": {"web": {"url": srv.url}}}, HarnessConfig.full(), request_timeout_s=5) as loaded:
+            time.sleep(0.2)
+            self.assertFalse(loaded.clients["web"].listening)
+            self.assertEqual(sum(1 for m, _, _ in srv.log if m == "GET"), 1)  # tried once, got 405, stopped
+        cfg = HarnessConfig.full().without("mcp_list_changed")
+        with mcp_config.load({"mcpServers": {"web": {"url": srv.url}}}, cfg, request_timeout_s=5):
+            time.sleep(0.1)
+        self.assertEqual(sum(1 for m, _, _ in srv.log if m == "GET"), 1)
+
+
 if __name__ == "__main__":
     unittest.main()

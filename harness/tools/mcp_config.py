@@ -160,7 +160,8 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             if spec.get("url"):
                 headers = {k: _expand(str(v)) for k, v in (spec.get("headers") or {}).items()}
                 client: MCPClient = MCPHTTPClient(spec["url"], name=name, headers=headers,
-                                                  request_timeout_s=request_timeout_s)
+                                                  request_timeout_s=request_timeout_s,
+                                                  listen=cfg.on(REFRESH) and spec.get("listen", True) is not False)
             else:
                 env = {k: _expand(str(v)) for k, v in (spec.get("env") or {}).items()}
                 client = MCPClient([spec["command"], *spec.get("args", [])], name=name, env=env,

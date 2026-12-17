@@ -275,7 +275,7 @@ class MCPHTTPClient(MCPClient):
     """MCP over streamable HTTP. `headers` carries auth (for example Authorization)."""
 
     def __init__(self, url: str, name: str | None = None, headers: dict | None = None,
-                 request_timeout_s: float = 30.0):
+                 request_timeout_s: float = 30.0, listen: bool = False):
         if not url.startswith(("http://", "https://")):
             raise ValueError("MCP HTTP url must start with http:// or https://")
         super().__init__([url], name=name or url.rstrip("/").rsplit("/", 1)[-1] or "mcp",
@@ -285,10 +285,47 @@ class MCPHTTPClient(MCPClient):
         self.session_id: str | None = None
         self.protocol_version: str | None = None
         self._open = False
+        self.listen = listen  # open the standalone GET stream for server-initiated messages
+        self._listen_resp = None
+        self.listening = False
 
     def start(self) -> "MCPHTTPClient":
         self._open = True
-        return self._initialize()  # type: ignore[return-value]
+        self._initialize()
+        if self.listen:
+            threading.Thread(target=self._listen_loop, daemon=True).start()
+        return self
+
+    def _listen_loop(self, max_retries: int = 5) -> None:
+        """GET the endpoint as an SSE stream so notifications (tools/list_changed) can arrive between
+        requests. A 405 means the server offers no such stream; dropped streams are reopened."""
+        import time
+        tries = 0
+        while self._open and tries <= max_retries:
+            h = {k: v for k, v in self._headers().items() if k != "Content-Type"}
+            h["Accept"] = "text/event-stream"
+            try:
+                resp = urllib.request.urlopen(urllib.request.Request(self.url, method="GET", headers=h), timeout=None)
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code == 405:
+                    return
+                tries += 1
+                time.sleep(min(2 ** tries * 0.1, 5))
+                continue
+            except (urllib.error.URLError, OSError):
+                tries += 1
+                time.sleep(min(2 ** tries * 0.1, 5))
+                continue
+            self._listen_resp, self.listening, tries = resp, True, 0
+            try:
+                with resp:
+                    self._read_sse(resp)
+            except Exception:  # noqa: BLE001  closed from close() or dropped by the server
+                pass
+            finally:
+                self.listening, self._listen_resp = False, None
+            tries += 1
 
     def _initialize(self):
         self.session_id = self.protocol_version = None
@@ -304,6 +341,15 @@ class MCPHTTPClient(MCPClient):
                 pass
         self._open = False
         self.session_id = None
+        resp = self._listen_resp
+        if resp is not None:
+            # closing the response would wait on the reader thread's lock; shutting the socket
+            # makes that thread's read return, and it closes the response itself
+            try:
+                import socket
+                resp.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **self.headers}

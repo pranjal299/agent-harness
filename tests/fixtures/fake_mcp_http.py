@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import itertools
 import json
+import queue
 import threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
@@ -20,6 +21,10 @@ class FakeMCPHTTP:
         self.sessions: set[str] = set()
         self.log: list[tuple[str, dict, dict]] = []  # (http method, headers, body)
         self.pings_answered = 0
+        self.get_stream = False  # answer GET with an SSE stream fed by push(); else 405
+        self.pushes: queue.Queue = queue.Queue()
+        self.streams_open = 0
+        self._stopping = False
         ids = itertools.count(1)
         outer = self
 
@@ -37,6 +42,29 @@ class FakeMCPHTTP:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            def do_GET(self):
+                outer.log.append(("GET", dict(self.headers), {}))
+                if not outer.get_stream:
+                    return self._reply(405)
+                if self.headers.get("Mcp-Session-Id") not in outer.sessions:
+                    return self._reply(404, {"error": "unknown session"})
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                outer.streams_open += 1
+                try:
+                    while not outer._stopping:
+                        try:
+                            ev = outer.pushes.get(timeout=0.05)
+                        except queue.Empty:
+                            continue
+                        self.wfile.write(f"event: message\ndata: {json.dumps(ev)}\n\n".encode())
+                        self.wfile.flush()
+                except OSError:
+                    pass
+                finally:
+                    outer.streams_open -= 1
 
             def do_DELETE(self):
                 outer.sessions.discard(self.headers.get("Mcp-Session-Id"))
@@ -75,6 +103,10 @@ class FakeMCPHTTP:
     def expire(self) -> None:
         self.sessions.clear()
 
+    def push(self, msg: dict) -> None:
+        self.pushes.put(msg)
+
     def stop(self) -> None:
+        self._stopping = True
         self.server.shutdown()
         self.server.server_close()
