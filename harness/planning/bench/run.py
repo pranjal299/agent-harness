@@ -76,6 +76,12 @@ for _a in (0.0, 0.05, 0.10, 0.20):
         ("-backtrack -loop_detection", cfg("-backtrack", "-loop_detection")),
     ])
 
+_STOP = [("full", cfg()), ("full (A/A)", cfg())] + [
+    (f"+stop_when_stuck patience={k}", cfg("+stop_when_stuck", stop_when_stuck__patience=k)) for k in (4, 6, 8, 12)]
+EXPERIMENTS["stop: checklist"] = (T.PlanChecklistTask, "full", _STOP)
+EXPERIMENTS["stop: fanout"] = (T.PlanFanoutTask, "full", _STOP)
+EXPERIMENTS["stop: maze anchor=0.20"] = (maze_with_anchor(0.20), "full", _STOP)
+
 
 def _job(args):
     exp, vname, profile, seed = args

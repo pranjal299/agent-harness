@@ -228,5 +228,27 @@ class BacktrackTest(unittest.TestCase):
         self.assertNotIn("backtracks", res.stats)
 
 
+
+class StopWhenStuckTest(unittest.TestCase):
+    def test_stops_after_patience_without_finishing(self):
+        script = [[call("write_file", path="a.txt", content="1")]] + \
+                 [[call("read_file", path="a.txt")]] * 20 + [[call("finish", summary="x")]]
+        cfg = HarnessConfig.full().with_("stop_when_stuck").without("loop_detection")
+        cfg.extra["stop_when_stuck.patience"] = 3
+        cfg.extra["stop_when_stuck.min_fraction"] = 0.0
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("t")
+        self.assertFalse(res.finished)
+        self.assertIn("StuckStop", res.error)
+        self.assertEqual(res.stats["stuck_stops"], 1)
+        self.assertLess(res.steps, 8)  # write, first read (new), then 3 idle reads
+
+    def test_off_by_default(self):
+        script = [[call("write_file", path="a.txt", content="1")]] + \
+                 [[call("read_file", path="a.txt")]] * 10 + [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.full().without("loop_detection"),
+                    clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+
+
 if __name__ == "__main__":
     unittest.main()
