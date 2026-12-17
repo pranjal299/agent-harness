@@ -10,7 +10,7 @@ from evals.suite import FAMILIES, config_by_name
 
 # planmaze looks up a per-profile table by name (harness/planning/bench/tasks.py, `anchor`), so it can't
 # run the extra profile yet; see docs/proposals/evals-oracle-check.md.
-KNOWN_UNSUPPORTED = {"planmaze"}
+KNOWN_UNSUPPORTED: set[str] = set()
 
 
 class OracleProfileTests(unittest.TestCase):

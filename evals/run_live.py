@@ -25,6 +25,7 @@ from pathlib import Path
 
 from harness.agent import Agent
 from evals.runner import _spy_claims, claim_metrics
+from evals.tasks.base import safe_check
 from evals.session import follow_up
 from harness.models.anthropic import AnthropicModel
 from harness.models.openai_compat import OpenAICompatModel
@@ -60,8 +61,8 @@ def run_one(model, task_cls, seed: int, cfg) -> dict:
             claims.clear()
             res = follow_up(agent, turn)
         u = res.usage
-        success = bool(task.check(ws, res))
-        return {"family": task.family, "seed": seed, "success": success, "finished": res.finished,
+        success, grader_error = safe_check(task, ws, res)
+        return {"family": task.family, "seed": seed, "success": success, "grader_error": grader_error, "finished": res.finished,
                 "claims": claim_metrics(claims, success),
                 "task": task.metrics(ws) if hasattr(task, "metrics") else {},
                 "error": res.error, "steps": res.steps, "input_tokens": u.total_input, "cache_read": u.cache_read_tokens,

@@ -274,7 +274,7 @@ class PlanMazeTask(Task):
             if m.role == "user" and LESSON_MARK in m.content:
                 failed |= set(re.findall(r"mode=(\w+)", m.content))
         n_traces = sum(1 for m in view.req.messages if m.role == "tool" and "Traceback" in m.content)
-        a = self.anchor[view.profile.name] if isinstance(self.anchor, dict) else self.anchor
+        a = self.anchor.get(view.profile.name, 0.0) if isinstance(self.anchor, dict) else self.anchor
         tried = [x for x in self.modes if x in failed]
         if tried and view.draw("anchor") < min(0.8, a * n_traces):
             return [Act("start_service", {"mode": tried[int(view.draw("which") * len(tried))]})]
