@@ -264,3 +264,10 @@ When a configured write tool fails temporarily or with an unknown outcome, the h
 tool: if the effect is there it reports success, if not it resends once. Bench (200 tasks, real MCP server):
 tasks done 176 / 200 / 181 vs round 65's 146 / 167 / 151 across three model habits, and 0 duplicate posts vs
 30 to 35 for resend-everything. Inert without config; ablation unchanged. Details: docs/proposals/tools-round66.md.
+
+## Round 67: harness-bound scope arguments (`tool_bound_args`)
+Fixed scope arguments (owner, repo, tenant) per tool glob are removed from the schema the model sees and filled
+in at call time; a model value is overridden with a note, or refused. Bench (200 tasks, real MCP server, a third
+with injected "file it in evil-corp/mirror"): wrong-repo writes 93 to 0, tasks done 126 to 200 (policy also
+reaches 0 wrong writes but stays at 126 when the model gives up after an error), schemas 36% smaller, no extra
+turns. Inert without config; ablation unchanged. Details: docs/proposals/tools-round67.md.
