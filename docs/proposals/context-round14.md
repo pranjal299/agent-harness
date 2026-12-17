@@ -34,8 +34,8 @@ structural loss only. 15 suite families x 20 seeds = 300 episodes per row.
 | clear_at_least 24k | 21.6% | 65 | 273 | $54.49 |
 | trigger 60k + clear_at_least 12k | **28.0%** | 160 | 290 | $51.00 (+4.5%) |
 
-Same pattern on the other profiles: weak 52.4% -> 42.9% (trigger 60k, $45.18 -> $45.01, 299 = 299 successes)
--> 27.5% (both, +4.0%, 299); strong 50.7% -> 42.8% ($57.13 -> $57.46, 246 = 246) -> 28.9% (both, +5.4%, 246 -> 238).
+Same pattern on the other profiles: weak 50.7% -> 42.8% (trigger 60k, $57.13 -> $57.46, 246 = 246 successes)
+-> 28.9% (both, +5.4%, 246 -> 238); strong 52.4% -> 42.9% ($45.18 -> $45.01, 299 = 299) -> 27.5% (both, +4.0%, 299).
 Todo recitation and the system prompt are already append-only (cache_friendly): no loss from them.
 Compaction never fired on these runs, so keep-tail loss is untested here.
 
