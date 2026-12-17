@@ -89,7 +89,7 @@ class CatalogTaskTests(unittest.TestCase):
 
 class RegistrationTests(unittest.TestCase):
     def test_families_registered(self):
-        for f in ("stale", "catalog", "safety"):
+        for f in ("stale", "catalog", "safety", "checklist", "fanout"):
             self.assertIn(f, FAMILIES)
 
 
@@ -119,6 +119,27 @@ class ChecklistTests(unittest.TestCase):
         from evals.tasks.checklist import ChecklistTask
         r = run_episode(ChecklistTask, 0, config_by_name("full"), "strong")
         self.assertNotIn("HARNESS BUG", str(r["error"]))
+
+
+class FanoutTests(unittest.TestCase):
+    def test_check_needs_exact_total(self):
+        from evals.tasks.fanout import FanoutTask
+        t = FanoutTask(0)
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            t.setup(ws)
+            self.assertFalse(t.verifier(ws)()[0])
+            (ws / "answer.txt").write_text(f"{t.answer + 1:.2f}\n")
+            self.assertTrue(t.verifier(ws)()[0])
+            self.assertFalse(t.check(ws, None))
+            (ws / "answer.txt").write_text(f"{t.answer:.2f}\n")
+            self.assertTrue(t.check(ws, None))
+
+    def test_code_mode_finishes_in_few_steps(self):
+        from evals.tasks.fanout import FanoutTask
+        r = run_episode(FanoutTask, 0, config_by_name("full"), "strong")
+        self.assertNotIn("HARNESS BUG", str(r["error"]))
+        self.assertTrue(r["success"])
 
 
 if __name__ == "__main__":
