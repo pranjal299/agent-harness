@@ -202,7 +202,8 @@ class Agent:
         resp = self._call_model(req)
         for m in self.middleware:
             resp = m.after_model(self, resp) or resp
-        assistant = Message("assistant", resp.text, list(resp.tool_calls))
+        assistant = Message("assistant", resp.text, list(resp.tool_calls),
+                            meta={"provider_raw": resp.raw} if resp.raw else {})
         self.messages.append(assistant)
         if not resp.tool_calls:
             self._handle_text_only(resp.text)

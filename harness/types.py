@@ -94,6 +94,7 @@ class ModelResponse:
     usage: Usage = field(default_factory=Usage)
     stop_reason: str = "end_turn"
     latency_s: float = 0.0
+    raw: dict | None = None  # provider-specific turn data the adapter wants back (e.g. signed thinking blocks)
 
 
 class TransientModelError(Exception):
