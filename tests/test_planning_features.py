@@ -484,3 +484,62 @@ class PlannerPassTest(unittest.TestCase):
         agent.run(self.PROMPT)
         self.assertEqual(main.plan_reqs, [])
         self.assertEqual(len(agent.ctx.todos), 3)
+
+
+class SubagentFinishGateTest(unittest.TestCase):
+    TASK = ("Read docs/a.md to docs/b.md and write every setting to config/part_0.txt, one per line. "
+            "Reply with just: wrote config/part_0.txt")
+
+    def test_targets(self):
+        from harness.planning.child_gate import targets
+        self.assertEqual(targets(self.TASK), ["config/part_0.txt"])
+        self.assertEqual(targets("Read reports/R1.md and return the count."), [])
+        self.assertEqual(targets("Create notes.md, then save the table as out/t.csv"), ["out/t.csv", "notes.md"])
+
+    def _child(self, script, cfg, task=None):
+        w = ws()
+        agent = Agent(ScriptedModel(script), w, cfg, clock=SimClock(), depth=1)
+        res = agent.run(task or self.TASK)
+        return res, w
+
+    def test_refuses_child_finish_until_file_written(self):
+        script = [[call("finish", summary="All done.")],
+                  [call("write_file", path="config/part_0.txt", content="A=1\n")],
+                  [call("finish", summary="wrote config/part_0.txt")]]
+        cfg = HarnessConfig.minimal().with_("subagent_finish_gate")
+        res, _ = self._child(script, cfg)
+        self.assertIn("config/part_0.txt", tool_texts(res)[0])
+        self.assertTrue(res.finished)
+        self.assertEqual(res.steps, 3)
+        self.assertEqual(res.stats["subagent_gate_refusals"], 1)
+
+    def test_shell_redirect_counts_and_cap(self):
+        script = [[call("bash", command="mkdir -p config && echo A=1 > config/part_0.txt")],
+                  [call("finish", summary="wrote config/part_0.txt")]]
+        cfg = HarnessConfig.minimal().with_("subagent_finish_gate")
+        res, _ = self._child(script, cfg)
+        self.assertEqual(res.steps, 2)
+        script = [[call("finish", summary="x")]] * 4
+        cfg.extra["subagent_finish_gate.max_refusals"] = 2
+        res, _ = self._child(script, cfg)
+        self.assertEqual(res.steps, 3)  # two refusals with no progress, then the finish stands
+
+    def test_top_level_and_off_by_default(self):
+        script = [[call("finish", summary="x")]]
+        res = Agent(ScriptedModel(script), ws(), HarnessConfig.minimal().with_("subagent_finish_gate"),
+                    clock=SimClock()).run(self.TASK)
+        self.assertEqual(res.steps, 1)
+        res, _ = self._child([[call("finish", summary="x")]], HarnessConfig.minimal())
+        self.assertEqual(res.steps, 1)
+
+
+class DelegateBenchOracleTest(unittest.TestCase):
+    def test_every_arm_solves_with_the_oracle_profile(self):
+        from harness.planning.bench.delegate import ARMS, episode
+        for arm in ARMS:
+            if "no context aids" in arm and arm.startswith("self"):
+                continue  # the baseline is lost by design without the context aids
+            with self.subTest(arm=arm):
+                r = episode(0, "oracle", arm)
+                self.assertTrue(r["success"], r)
+                self.assertFalse(r["fallback"])
