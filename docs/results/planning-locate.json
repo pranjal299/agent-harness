@@ -1,0 +1,134 @@
+{
+ "sequential|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.14410288000000002,
+  "per_solved": 0.1490719448275862,
+  "wins": 0,
+  "losses": 0,
+  "steps": 31.6,
+  "input_tokens": 209676.36666666667,
+  "time": 88.84731184043808,
+  "locate_calls": 0.0
+ },
+ "sequential|mid": {
+  "success": 1.0,
+  "cost": 0.105634765,
+  "per_solved": 0.105634765,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.9,
+  "input_tokens": 137436.9,
+  "time": 68.21139915514578,
+  "locate_calls": 0.0
+ },
+ "sequential|strong": {
+  "success": 1.0,
+  "cost": 0.08830123,
+  "per_solved": 0.08830123,
+  "wins": 0,
+  "losses": 0,
+  "steps": 19.6,
+  "input_tokens": 105995.33333333333,
+  "time": 56.52940811832949,
+  "locate_calls": 0.0
+ },
+ "parallel calls|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.101316645,
+  "per_solved": 0.1048103224137931,
+  "wins": 1,
+  "losses": 1,
+  "steps": 26.033333333333335,
+  "input_tokens": 145730.96666666667,
+  "time": 74.96700814425374,
+  "locate_calls": 0.0
+ },
+ "parallel calls|mid": {
+  "success": 1.0,
+  "cost": 0.06980783,
+  "per_solved": 0.06980783,
+  "wins": 0,
+  "losses": 0,
+  "steps": 18.1,
+  "input_tokens": 86888.96666666666,
+  "time": 53.47200389326989,
+  "locate_calls": 0.0
+ },
+ "parallel calls|strong": {
+  "success": 1.0,
+  "cost": 0.055937475,
+  "per_solved": 0.055937475,
+  "wins": 0,
+  "losses": 0,
+  "steps": 14.433333333333334,
+  "input_tokens": 62989.933333333334,
+  "time": 42.972359646041625,
+  "locate_calls": 0.0
+ },
+ "locate|weak": {
+  "success": 1.0,
+  "cost": 0.083731855,
+  "per_solved": 0.083731855,
+  "wins": 1,
+  "losses": 0,
+  "steps": 23.833333333333332,
+  "input_tokens": 111849.23333333334,
+  "time": 68.56741890864711,
+  "locate_calls": 1.0
+ },
+ "locate|mid": {
+  "success": 1.0,
+  "cost": 0.05743363,
+  "per_solved": 0.05743363,
+  "wins": 0,
+  "losses": 0,
+  "steps": 16.7,
+  "input_tokens": 66058.43333333333,
+  "time": 49.1660038932699,
+  "locate_calls": 1.0
+ },
+ "locate|strong": {
+  "success": 1.0,
+  "cost": 0.04609045999999999,
+  "per_solved": 0.04609045999999999,
+  "wins": 0,
+  "losses": 0,
+  "steps": 13.5,
+  "input_tokens": 48303.03333333333,
+  "time": 40.06469297937497,
+  "locate_calls": 1.0
+ },
+ "locate tool, unused|weak": {
+  "success": 0.9666666666666667,
+  "cost": 0.14569165,
+  "per_solved": 0.15071550000000003,
+  "wins": 0,
+  "losses": 0,
+  "steps": 31.6,
+  "input_tokens": 213511.76666666666,
+  "time": 88.84731184043808,
+  "locate_calls": 0.0
+ },
+ "locate tool, unused|mid": {
+  "success": 1.0,
+  "cost": 0.106953025,
+  "per_solved": 0.106953025,
+  "wins": 0,
+  "losses": 0,
+  "steps": 23.9,
+  "input_tokens": 140370.6,
+  "time": 68.21139915514578,
+  "locate_calls": 0.0
+ },
+ "locate tool, unused|strong": {
+  "success": 1.0,
+  "cost": 0.08941684,
+  "per_solved": 0.08941684,
+  "wins": 0,
+  "losses": 0,
+  "steps": 19.6,
+  "input_tokens": 108286.5,
+  "time": 56.52940811832949,
+  "locate_calls": 0.0
+ }
+}
