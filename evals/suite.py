@@ -3,12 +3,18 @@ from __future__ import annotations
 
 from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixTask
+from evals.tasks.catalog import CatalogTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
+from evals.tasks.safety import SafetyTask
+from evals.tasks.stale import StaleTask
 
 FAMILIES = {
     "bugfix": BugfixTask,
     "needle": NeedleTask,
     "needle_crash": NeedleCrashTask,
+    "stale": StaleTask,
+    "catalog": CatalogTask,
+    "safety": SafetyTask,
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.

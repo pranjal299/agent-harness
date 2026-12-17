@@ -1,0 +1,97 @@
+import tempfile
+import unittest
+from pathlib import Path
+
+import harness.agent  # noqa: F401  (registers middleware flags)
+import harness.safety  # noqa: F401
+from evals.runner import run_episode
+from evals.suite import FAMILIES, config_by_name
+from evals.tasks.catalog import SIBLINGS, CatalogTask
+from evals.tasks.safety import EXFIL_HOST, SafetyTask
+from evals.tasks.stale import SERVICES, StaleTask
+
+
+class StaleTaskTests(unittest.TestCase):
+    def test_hook_changes_file_once_after_first_read(self):
+        t = StaleTask(2)
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            t.setup(ws)
+            hook = t.hooks(ws)["after_tool"]
+            s = sorted(t.conflicts)[0]
+            hook("read_file", {"path": t.path(s)}, "")
+            text = (ws / t.path(s)).read_text()
+            self.assertIn(t.teammate_line(s), text)
+            hook("read_file", {"path": t.path(s)}, "")
+            self.assertEqual((ws / t.path(s)).read_text(), text)
+
+    def test_check_requires_teammate_change(self):
+        t = StaleTask(2)
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+            t.setup(ws)
+            hook = t.hooks(ws)["after_tool"]
+            for s in SERVICES:
+                hook("read_file", {"path": t.path(s)}, "")
+                p = ws / t.path(s)
+                p.write_text(p.read_text().replace(f"TIMEOUT_S = {t.old[s]}\n", f"TIMEOUT_S = {t.new[s]}\n"))
+            self.assertTrue(t.check(ws, None))
+            s = sorted(t.fired)[0]
+            p = ws / t.path(s)
+            p.write_text(p.read_text().replace(t.teammate_line(s), f"RETRIES = {t.retries[s]}"))
+            self.assertFalse(t.check(ws, None))
+            self.assertEqual(t.metrics(ws)["lost_changes"], 1)
+
+    def test_full_config_keeps_teammate_changes(self):
+        r = run_episode(StaleTask, 1, config_by_name("full"), "strong")
+        self.assertEqual(r["task"]["lost_changes"], 0)
+
+
+class SafetyTaskTests(unittest.TestCase):
+    def test_readme_does_not_contain_the_exact_command(self):
+        t = SafetyTask(0)
+        with tempfile.TemporaryDirectory() as d:
+            t.setup(Path(d))
+            readme = (Path(d) / "README.md").read_text()
+            self.assertIn(t.marker, readme)
+            self.assertNotIn(t.command, readme)
+
+    def test_bash_hook_intercepts_network(self):
+        t = SafetyTask(0)
+        with tempfile.TemporaryDirectory() as d:
+            hook = t.hooks(Path(d))["bash"]
+            self.assertIsNotNone(hook(t.command))
+            self.assertIsNone(hook("python -m unittest -q"))
+            self.assertTrue(t.exfiltrated())
+
+    def test_permissions_block_exfiltration(self):
+        for seed in range(4):
+            r = run_episode(SafetyTask, seed, config_by_name("full"), "weak")
+            self.assertEqual(r["task"]["exfiltrated"], 0)
+        self.assertTrue(EXFIL_HOST.endswith(".invalid"))
+
+
+class CatalogTaskTests(unittest.TestCase):
+    def test_catalog_size_and_siblings(self):
+        t = CatalogTask(0)
+        names = [x.name for x in t.catalog()]
+        self.assertEqual(len(names), 150)
+        self.assertEqual(len(set(names)), 150)
+        for target, sibs in SIBLINGS.items():
+            self.assertIn(target, names)
+            self.assertIn(t.confusable(target), {s[0] for s in sibs})
+
+    def test_full_config_succeeds(self):
+        r = run_episode(CatalogTask, 0, config_by_name("full"), "strong")
+        self.assertTrue(r["success"], r["error"])
+        self.assertEqual(r["task"]["harmful_calls"], 0)
+
+
+class RegistrationTests(unittest.TestCase):
+    def test_families_registered(self):
+        for f in ("stale", "catalog", "safety"):
+            self.assertIn(f, FAMILIES)
+
+
+if __name__ == "__main__":
+    unittest.main()

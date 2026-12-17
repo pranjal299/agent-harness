@@ -31,6 +31,7 @@ class Task:
     def skills(self) -> dict: return {}
     def hooks(self, ws: Path) -> dict: return {}
     def confusable(self, name: str) -> str: return name
+    def metrics(self, ws: Path) -> dict: return {}
 
     # --- oracle
     def policy(self, view: View) -> list: raise NotImplementedError
