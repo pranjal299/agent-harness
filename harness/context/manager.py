@@ -11,6 +11,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
+from harness.context.flags import CLEAR_BEFORE_COMPACT, COMPACTION_REHYDRATE, param
 
 if TYPE_CHECKING:  # pragma: no cover
     from harness.agent import Agent
@@ -20,6 +21,12 @@ def manage(agent: "Agent") -> None:
     cfg = agent.config
     n = agent.context_tokens()
     if cfg.compaction and n > cfg.compaction_trigger * cfg.context_window:
+        if cfg.clear_old_tool_results and cfg.on(CLEAR_BEFORE_COMPACT):
+            # Hybrid: clearing is free and lossless for re-runnable reads, so try it first and
+            # summarize only if the context is still over the trigger.
+            clear_old_results(agent)
+            if agent.context_tokens() <= cfg.compaction_trigger * cfg.context_window:
+                return
         compact(agent)
         return
     if cfg.clear_old_tool_results and n > cfg.clear_trigger_tokens:
@@ -68,4 +75,46 @@ def compact(agent: "Agent") -> None:
         parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
     if recent_files:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
+    if agent.config.on(COMPACTION_REHYDRATE):
+        parts.extend(rehydrate_reads(agent, tail))
     agent.messages = [Message("user", "\n\n".join(parts))] + tail
+
+
+def rehydrate_reads(agent: "Agent", tail: list[Message]) -> list[str]:
+    """Re-read the most recent read_file windows that are not already in the kept tail, so the
+    agent does not spend steps re-reading what it was just working on (Claude Code re-attaches
+    recently read files after compaction). Reads the file again from disk, so it is never stale."""
+    cfg = agent.config
+    max_files = int(param(cfg, "rehydrate_files"))
+    budget = int(param(cfg, "rehydrate_tokens"))
+    in_tail = {json.dumps(m.meta.get("args", {}), sort_keys=True) for m in tail
+               if m.name == "read_file" and not m.meta.get("cleared")}
+    seen, picks = set(), []
+    for m in reversed(agent.messages):
+        if m.role != "tool" or m.name != "read_file" or m.meta.get("error"):
+            continue
+        key = json.dumps(m.meta.get("args", {}), sort_keys=True)
+        if key in seen or key in in_tail:
+            continue
+        seen.add(key)
+        picks.append(m.meta.get("args", {}))
+        if len(picks) >= max_files:
+            break
+    tool = agent.registry.get("read_file")
+    out, used = [], 0
+    for args in picks:
+        try:
+            text = tool.fn(agent.ctx, dict(args))
+        except Exception:  # file gone or unreadable: skip, the agent can still re-read
+            continue
+        n = tokens.count(text)
+        if used + n > budget:
+            continue
+        used += n
+        attrs = json.dumps(args, sort_keys=True)
+        if cfg.injection_guard:
+            text = f'<untrusted-data source="read_file">\n{text}\n</untrusted-data>'
+        out.append(f"Re-attached recent read, read_file({attrs}):\n{text}")
+    if out:
+        agent.stats["rehydrated_reads"] = agent.stats.get("rehydrated_reads", 0) + len(out)
+    return out
