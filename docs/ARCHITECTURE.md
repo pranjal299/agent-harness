@@ -76,6 +76,9 @@ completion claims go through agent.verify(): middleware.on_finish, then the task
 - `main` is the lead's. Workstream branches: `ws/evals`, `ws/context`, `ws/tools`, `ws/planning`.
 - Shared repo: `/mnt/project-files/agent-harness` (main checked out). Worktrees:
   `/mnt/project-files/agent-harness-worktrees/<area>`.
+- The project folder is a network mount owned by another user, so git needs
+  `git config --global --add safe.directory '*'` (or `-c safe.directory=*` on each command).
+  The shared repo accepts pushes to `main` from the lead only (`receive.denyCurrentBranch updateInstead`).
 - Before asking for a merge: rebase on main, run `python -m unittest discover -s tests -t .`,
   and note the eval evidence in the proposal or the commit message.
 - The lead merges, reruns the full tests and the ablation suite, and updates
