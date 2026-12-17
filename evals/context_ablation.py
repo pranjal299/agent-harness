@@ -1,0 +1,128 @@
+"""Ablation of the context flags on the longread family (ws/context's own driver until the
+suite's ablation driver lands; it uses the same runner and configs).
+
+    python -m evals.context_ablation --seeds 30 --json /tmp/ctx.json
+
+Each config is compared with "full" on the same seeds (paired): success difference with a
+paired bootstrap 95% interval, and mean cost / steps / cache-hit ratio / peak context.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import os
+import random
+from concurrent.futures import ProcessPoolExecutor
+from dataclasses import replace
+
+from harness.config import HarnessConfig
+from evals.runner import run_episode
+from evals.tasks.longread import LongReadTask
+
+CONTEXT_FLAGS = ["clear_old_tool_results", "compaction", "clear_before_compact", "compaction_rehydrate",
+                 "notes_memory", "spill_to_file", "tool_output_cap", "cache_friendly"]
+
+
+def configs() -> dict[str, HarnessConfig]:
+    full = HarnessConfig.full()
+    out = {"full": full}
+    for f in CONTEXT_FLAGS:
+        out[f"-{f}"] = full.without(f)
+    out["-clear_old_tool_results,-compaction"] = full.without("clear_old_tool_results", "compaction")
+    out["-notes_memory,-clear_before_compact"] = full.without("notes_memory", "clear_before_compact")
+    out["-notes_memory,-clear_old_tool_results"] = full.without("notes_memory", "clear_old_tool_results")
+    # Clearing trigger at the API default (100k): on a 64k window compaction fires first, which is
+    # the regime where clear_before_compact and compaction_rehydrate matter.
+    late = replace(full, clear_trigger_tokens=100_000)
+    out["clear@100k"] = late
+    out["clear@100k,-clear_before_compact"] = late.without("clear_before_compact")
+    out["clear@100k,-compaction_rehydrate"] = late.without("compaction_rehydrate")
+    out["clear@100k,-clear_before_compact,-compaction_rehydrate"] = late.without("clear_before_compact", "compaction_rehydrate")
+    out["clear@100k,-notes_memory"] = late.without("notes_memory")
+    out["context_off"] = full.without(*CONTEXT_FLAGS)
+    return out
+
+
+def _job(args):
+    name, cfg, prof, seed = args
+    r = run_episode(LongReadTask, seed, cfg, prof)
+    return name, prof, seed, {k: r[k] for k in ("success", "cost", "steps", "cache_ratio", "error")} | {
+        "peak": r["stats"].get("peak_context", 0), "compactions": r["stats"].get("compactions", 0),
+        "clears": r["stats"].get("clears", 0)}
+
+
+def wilson(k, n, z=1.96):
+    if n == 0:
+        return (0.0, 0.0)
+    p = k / n
+    d = 1 + z * z / n
+    c = (p + z * z / (2 * n)) / d
+    h = z * math.sqrt(p * (1 - p) / n + z * z / (4 * n * n)) / d
+    return (round(100 * (c - h), 1), round(100 * (c + h), 1))
+
+
+def paired_boot(a, b, iters=2000, seed=0):
+    """95% interval of mean(b - a) over paired samples."""
+    r = random.Random(seed)
+    diffs = [y - x for x, y in zip(a, b)]
+    n = len(diffs)
+    means = sorted(sum(diffs[r.randrange(n)] for _ in range(n)) / n for _ in range(iters))
+    return (means[int(0.025 * iters)], means[int(0.975 * iters)])
+
+
+def main(argv=None):
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--seeds", type=int, default=20)
+    ap.add_argument("--profiles", nargs="*", default=["weak", "mid", "strong"])
+    ap.add_argument("--configs", nargs="*")
+    ap.add_argument("--json")
+    ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
+    a = ap.parse_args(argv)
+    cfgs = configs()
+    names = a.configs or list(cfgs)
+    if "full" not in names:
+        names = ["full"] + names
+    jobs = [(n, cfgs[n], p, s) for n in names for p in a.profiles for s in range(a.seeds)]
+    with ProcessPoolExecutor(a.workers) as ex:
+        results = list(ex.map(_job, jobs, chunksize=4))
+    by = {}
+    for name, prof, seed, r in results:
+        by.setdefault((name, prof), {})[seed] = r
+    rows = []
+    for prof in a.profiles:
+        base = by[("full", prof)]
+        seeds = sorted(base)
+        for name in names:
+            cur = by[(name, prof)]
+            succ = [int(cur[s]["success"]) for s in seeds]
+            bsucc = [int(base[s]["success"]) for s in seeds]
+            cost = [cur[s]["cost"] for s in seeds]
+            bcost = [base[s]["cost"] for s in seeds]
+            lo, hi = paired_boot(bsucc, succ)
+            clo, chi = paired_boot(bcost, cost)
+            mean_b = sum(bcost) / len(bcost)
+            rows.append({
+                "profile": prof, "config": name, "success": round(100 * sum(succ) / len(succ), 1),
+                "ci": wilson(sum(succ), len(succ)),
+                "d_success": f"{100 * (sum(succ) - sum(bsucc)) / len(seeds):+.0f} [{100 * lo:+.0f},{100 * hi:+.0f}]",
+                "cost": round(sum(cost) / len(cost), 3),
+                "d_cost%": f"{100 * (sum(cost) / len(cost) - mean_b) / mean_b:+.0f} [{100 * clo / mean_b:+.0f},{100 * chi / mean_b:+.0f}]",
+                "steps": round(sum(cur[s]["steps"] for s in seeds) / len(seeds), 1),
+                "cache": round(sum(cur[s]["cache_ratio"] for s in seeds) / len(seeds), 2),
+                "peak": round(sum(cur[s]["peak"] for s in seeds) / len(seeds)),
+                "compact": round(sum(cur[s]["compactions"] for s in seeds) / len(seeds), 2),
+                "errors": sum(1 for s in seeds if cur[s]["error"] and cur[s]["error"].startswith(("context", "HARNESS"))),
+            })
+    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "errors"]
+    w = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in cols}
+    print(" | ".join(c.ljust(w[c]) for c in cols))
+    for r in rows:
+        print(" | ".join(str(r[c]).ljust(w[c]) for c in cols))
+    if a.json:
+        with open(a.json, "w") as f:
+            json.dump({"rows": rows, "raw": [[n, p, s, r] for n, p, s, r in results]}, f, indent=1)
+
+
+if __name__ == "__main__":
+    main()

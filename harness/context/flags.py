@@ -1,0 +1,23 @@
+"""Feature flags owned by the context workstream. Each is ablated by the eval suite."""
+from __future__ import annotations
+
+from harness.config import register_flag
+
+CLEAR_BEFORE_COMPACT = register_flag(
+    "clear_before_compact",
+    "Near the context limit, clear old tool results first and summarize only if still over",
+    area="context")
+COMPACTION_REHYDRATE = register_flag(
+    "compaction_rehydrate",
+    "After compaction, re-attach the most recently read file windows (fresh from disk)",
+    area="context", default=False)  # off: on longread it cut weak success 30% -> 10% (docs/proposals/context-round1.md)
+
+# Parameters live in HarnessConfig.extra["context.<name>"]; defaults here.
+DEFAULTS = {
+    "rehydrate_files": 3,
+    "rehydrate_tokens": 6_000,
+}
+
+
+def param(cfg, name: str):
+    return cfg.extra.get(f"context.{name}", DEFAULTS[name])

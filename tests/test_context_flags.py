@@ -1,0 +1,86 @@
+"""Mechanics tests for the context workstream's flags."""
+import dataclasses
+import tempfile
+import unittest
+from pathlib import Path
+
+from harness.agent import Agent, SimClock
+from harness.config import HarnessConfig
+from harness.models.scripted import ScriptedModel, call
+
+
+def _workspace(n_files=6, lines=80):
+    d = Path(tempfile.mkdtemp())
+    for i in range(n_files):
+        body = "\n".join(f"line {j} of file {i} " + "lorem ipsum dolor sit amet " * 4 for j in range(lines))
+        (d / f"f{i}.txt").write_text(body + f"\nMARKER-{i}\n")
+    return d
+
+
+def _cfg(**kw):
+    base = HarnessConfig.full(context_window=20_000, clear_trigger_tokens=100_000, tool_output_cap=False,
+                              read_window=False, env_bootstrap=False, checkpointing=False)
+    return dataclasses.replace(base, **kw)
+
+
+def _reads(n):
+    return [call("read_file", path=f"f{i}.txt") for i in range(n)] + [call("finish", summary="done")]
+
+
+class ClearBeforeCompactTest(unittest.TestCase):
+    def test_clears_instead_of_compacting_when_that_is_enough(self):
+        d = _workspace()
+        res = Agent(ScriptedModel(_reads(6)), d, _cfg(), clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["clears"], 0)
+        self.assertEqual(res.stats["compactions"], 0)
+
+    def test_off_compacts(self):
+        d = _workspace()
+        res = Agent(ScriptedModel(_reads(6)), d, _cfg().without("clear_before_compact"), clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+
+    def test_no_effect_without_clearing(self):
+        d = _workspace()
+        cfg = _cfg().without("clear_old_tool_results")
+        res = Agent(ScriptedModel(_reads(6)), d, cfg, clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+        self.assertEqual(res.stats["clears"], 0)
+
+
+class RehydrateTest(unittest.TestCase):
+    def test_reattaches_recent_reads_after_compaction(self):
+        d = _workspace()
+        cfg = _cfg().without("clear_old_tool_results").with_("compaction_rehydrate")
+        model = ScriptedModel(_reads(6), compact_text="SUMMARY")
+        res = Agent(model, d, cfg, clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+        self.assertGreater(res.stats.get("rehydrated_reads", 0), 0)
+        compacted = [r for r in model.requests if r.messages and "SUMMARY" in r.messages[0].content]
+        self.assertTrue(compacted)
+        self.assertIn("Re-attached recent read", compacted[0].messages[0].content)
+        self.assertIn("MARKER-", compacted[0].messages[0].content)
+
+    def test_respects_token_budget(self):
+        d = _workspace()
+        cfg = _cfg().without("clear_old_tool_results").with_("compaction_rehydrate")
+        cfg = dataclasses.replace(cfg, extra={"context.rehydrate_tokens": 10})
+        model = ScriptedModel(_reads(6), compact_text="SUMMARY")
+        res = Agent(model, d, cfg, clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+        self.assertEqual(res.stats.get("rehydrated_reads", 0), 0)
+
+    def test_default_off(self):
+        self.assertFalse(HarnessConfig.full().on("compaction_rehydrate"))
+        self.assertTrue(HarnessConfig.full().on("clear_before_compact"))
+
+
+class LongReadTaskTest(unittest.TestCase):
+    def test_oracle_solves_with_full_config(self):
+        from evals.runner import run_episode
+        from evals.tasks.longread import LongReadTask
+        r = run_episode(LongReadTask, 0, HarnessConfig.full(), "strong")
+        self.assertTrue(r["success"], r["error"])
+
+
+if __name__ == "__main__":
+    unittest.main()

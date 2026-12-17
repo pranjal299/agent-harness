@@ -1,2 +1,3 @@
 """Context management package (workstream: context). New features register middleware here."""
-from harness.context.manager import clear_old_results, compact, manage  # noqa: F401
+from harness.context import flags  # noqa: F401  (registers the context feature flags)
+from harness.context.manager import clear_old_results, compact, manage, rehydrate_reads  # noqa: F401
