@@ -21,6 +21,7 @@ from __future__ import annotations
 import re
 from pathlib import Path
 
+from harness.context.fences import wrap
 from harness.config import register_flag
 from harness.middleware import Middleware, register
 from harness.tools.base import Tool, ToolError
@@ -144,7 +145,7 @@ class MemoryFolder(Middleware):
         def view(ctx, a):
             agent.stats["memory_reads"] = agent.stats.get("memory_reads", 0) + 1
             text = st.view(str(a.get("path", "")))
-            return f'<untrusted-data source="memory">\n{text}\n</untrusted-data>' if guard else text
+            return wrap(agent, "untrusted-data", text, 'source="memory"') if guard else text
 
         def write(fn):
             def run(ctx, a):
@@ -220,6 +221,6 @@ class MemoryFolder(Middleware):
         else:
             idx = self.store.index(int(param(agent.config, "memory_index_chars"))) or "(empty)"
             if agent.config.injection_guard:
-                idx = f'<untrusted-data source="memory-index">\n{idx}\n</untrusted-data>'
+                idx = wrap(agent, "untrusted-data", idx, 'source="memory-index"')
             block = PROMPT + "\nMemory index:\n" + idx
         agent.system_extra = (agent.system_extra + "\n" + block) if agent.system_extra else block

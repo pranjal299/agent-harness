@@ -19,6 +19,7 @@ from pathlib import Path
 from typing import TYPE_CHECKING
 
 from harness import tokens
+from harness.context.fences import wrap
 from harness.context.flags import REPO_MAP, param
 from harness.middleware import Middleware, register
 
@@ -86,7 +87,7 @@ class Index:
         return out
 
 
-def static_map(index: Index, budget: int) -> str:
+def static_map(index: Index, budget: int, agent: "Agent | None" = None) -> str:
     """Files in path order, tests last; each with its symbols, until the token budget runs out."""
     rels = sorted(index.files, key=lambda r: (("test" in r.split("/")[-1]) or r.startswith("tests/"), r))
     lines: list[str] = []
@@ -105,7 +106,8 @@ def static_map(index: Index, budget: int) -> str:
     if not lines:
         return ""
     tail = f"\n... {omitted} more definitions not shown; search for them by name" if omitted else ""
-    return "<repo-map>\n" + "\n".join(lines) + tail + "\n</repo-map>"
+    body = "\n".join(lines) + tail
+    return wrap(agent, "repo-map", body) if agent is not None else f"<repo-map>\n{body}\n</repo-map>"
 
 
 @register(REPO_MAP)
@@ -120,7 +122,7 @@ class RepoMap(Middleware):
         self.index.refresh()
         budget = int(param(agent.config, "repo_map_tokens"))
         if budget > 0 and agent.messages and agent.messages[0].role == "user" and agent.step == 0:
-            text = static_map(self.index, budget)
+            text = static_map(self.index, budget, agent)
             if text and "<repo-map>" not in agent.messages[0].content:
                 agent.messages[0].content += "\n\n" + text
                 agent.stats["repo_map_tokens"] = tokens.count(text)
