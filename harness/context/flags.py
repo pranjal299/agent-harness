@@ -21,7 +21,7 @@ EPISODE_EVICTION = register_flag(
 DEFAULTS = {
     "rehydrate_files": 3,
     "rehydrate_tokens": 6_000,
-    "episode_trigger_tokens": 8_000,
+    "episode_trigger_tokens": 16_000,  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
 }
 
 

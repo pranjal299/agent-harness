@@ -45,8 +45,8 @@ def configs() -> dict[str, HarnessConfig]:
     out["+episode_eviction"] = full.with_("episode_eviction")
     out["+episode_eviction,-clear_old_tool_results"] = full.with_("episode_eviction").without("clear_old_tool_results")
     out["+episode_eviction,-notes_memory"] = full.with_("episode_eviction").without("notes_memory")
-    out["+episode_eviction@16k"] = replace(full.with_("episode_eviction"),
-                                           extra={**full.extra, "context.episode_trigger_tokens": 16_000})
+    out["+episode_eviction@8k"] = replace(full.with_("episode_eviction"),
+                                          extra={**full.extra, "context.episode_trigger_tokens": 8_000})
     return out
 
 
