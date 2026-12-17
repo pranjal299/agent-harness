@@ -242,3 +242,11 @@ When a JSON, JSONL or CSV output is saved because it was too long, one line outs
 shapes, 24/24 questions in one query each (2/24 from the visible head), offers on 4/4 real table outputs and 0/9
 text outputs. Ablation and efficiency unchanged. Note for the lead: the offer runs after result_shaping, so
 jsonsql is imported last in harness/tools/__init__.py. Details: docs/proposals/tools-round63.md.
+
+## Round 64: `edit_xref` (commit on ws/tools)
+After a .py edit, checks what the file takes from other workspace files: imported names, module attributes and
+call arguments against the defs, plus callers elsewhere broken by a changed signature; only problems the edit
+introduced. Bench: 98–100% of seven kinds of seeded API misuse caught (edit_diagnostics 0–3% on all but one),
+0 alarms on clean edits, 0 false alarms replaying 269 real commits (914 files), one real historical bug found.
+Ablation and efficiency unchanged. No core-file change; xref is imported before jsonsql. Details:
+docs/proposals/tools-round64.md.
