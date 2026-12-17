@@ -2,17 +2,16 @@
 
 A judge is only trusted after it agrees with human labels on a held-out set.
 `calibrate(judge_fn, examples)` returns accuracy, Cohen's kappa and the
-confusion counts; `install_if_calibrated` wires the judge into graders only
-when kappa clears a threshold. With no API key there is no judge, and tasks
-that need one are reported as skipped rather than silently passed or failed.
+confusion counts; `gate` returns the judge only when kappa clears a threshold
+on at least 10 labelled examples. Every current task is checked mechanically;
+this is for future open-ended tasks in live-model runs. With no API key there is
+no judge, and such tasks must be reported as skipped, never silently scored.
 """
 from __future__ import annotations
 
 import json
 from pathlib import Path
 from typing import Callable
-
-from evals import graders
 
 CALIBRATION_FILE = Path(__file__).parent / "judge_calibration.json"
 
@@ -43,9 +42,11 @@ def load_examples(path: Path = CALIBRATION_FILE) -> list[dict]:
     return json.loads(path.read_text()) if path.exists() else []
 
 
-def install_if_calibrated(judge: Callable[[str, str], bool], min_kappa: float = 0.7,
-                          examples: list[dict] | None = None) -> dict:
+def gate(judge: Callable[[str, str], bool] | None, min_kappa: float = 0.7,
+         examples: list[dict] | None = None) -> tuple[Callable[[str, str], bool] | None, dict]:
+    """(judge or None, calibration stats)."""
+    if judge is None:
+        return None, {"n": 0, "installed": False, "reason": "no judge model (needs an API key)"}
     stats = calibrate(judge, examples if examples is not None else load_examples())
     stats["installed"] = stats["n"] >= 10 and stats["kappa"] >= min_kappa
-    graders.set_judge(judge if stats["installed"] else None)
-    return stats
+    return (judge if stats["installed"] else None), stats
