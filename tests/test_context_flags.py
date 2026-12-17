@@ -141,3 +141,118 @@ class ArchiveClearedTest(unittest.TestCase):
         first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
         self.assertIn("Re-run the call if you need it again.]", first.content)
         self.assertNotIn("archived", res.stats)
+
+
+class BatchedClearingTest(unittest.TestCase):
+    def _agent(self, script, at_least):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction", "batched_clearing")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.clear_at_least": at_least,
+                                              "context.evict_requires_use": False})  # batching under the plain rule
+        return Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+
+    def test_waits_until_enough_is_spent(self):
+        from harness import tokens
+        one = tokens.count((_workspace() / "f0.txt").read_text())
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="a"),
+                         call("read_file", path="f1.txt"), call("note", text="b"),
+                         call("read_file", path="f2.txt"), call("finish", summary="done")], at_least=int(one * 1.5))
+        res = a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))  # evicted together with f1
+        self.assertTrue(reads[1].content.startswith("[evicted after use"))
+        self.assertEqual(res.stats.get("evictions"), 1)
+        self.assertGreater(res.stats.get("clears_skipped", 0), 0)
+
+    def test_small_gain_is_skipped(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="a"),
+                         call("read_file", path="f1.txt"), call("finish", summary="done")], at_least=10**9)
+        res = a.run("read")
+        self.assertIn("MARKER-0", [m for m in a.messages if m.name == "read_file"][0].content)
+        self.assertNotIn("evictions", res.stats)
+
+    def test_clear_before_compact_is_never_skipped(self):
+        cfg = _cfg().with_("batched_clearing")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.clear_at_least": 10**9})
+        res = Agent(ScriptedModel(_reads(6)), _workspace(), cfg, clock=SimClock()).run("read all")
+        self.assertGreater(res.stats["clears"], 0)
+        self.assertEqual(res.stats["compactions"], 0)
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("batched_clearing"))
+
+
+class CacheBreakAttributionTest(unittest.TestCase):
+    def _req(self, msgs, system="S"):
+        from harness.types import Message, ModelRequest
+        return ModelRequest(system=system, messages=[Message(*m) for m in msgs], tools=[])
+
+    def test_append_is_not_a_break_and_edit_is(self):
+        from harness.cache import CacheSimulator
+        c = CacheSimulator()
+        c.account(self._req([("user", "task " * 50)]))
+        c.account(self._req([("user", "task " * 50), ("assistant", "ok " * 50)]))
+        self.assertEqual(c.breaks, {})
+        u = c.account(self._req([("user", "edited " * 50), ("assistant", "ok " * 50)]))
+        self.assertIn("user", c.breaks)
+        self.assertEqual(c.breaks["user"], u.cache_write_tokens)
+
+    def test_system_change_is_attributed(self):
+        from harness.cache import CacheSimulator
+        c = CacheSimulator()
+        c.account(self._req([("user", "x " * 50)]))
+        c.account(self._req([("user", "x " * 50)], system="S2"))
+        self.assertIn("system", c.breaks)
+
+
+class ContextResetTest(unittest.TestCase):
+    def _cfg(self, **extra):
+        cfg = _cfg().without("clear_old_tool_results").with_("context_reset")
+        return dataclasses.replace(cfg, extra={**cfg.extra, **extra})
+
+    def test_no_summary_call_and_log_kept(self):
+        model = ScriptedModel([call("note", text="f0 has MARKER-0")] + _reads(6), compact_text="SUMMARY")
+        a = Agent(model, _workspace(), self._cfg(), clock=SimClock())
+        res = a.run("read all")
+        self.assertGreater(res.stats["compactions"], 0)
+        self.assertGreater(res.stats.get("resets", 0), 0)
+        self.assertFalse([r for r in model.requests if r.purpose == "compact"])  # no model summary
+        head = a.messages[0].content
+        self.assertIn("Earlier context was discarded", head)
+        self.assertIn('read_file({"path": "f0.txt"}) -> ok', head)
+        self.assertIn("MARKER-0", head)  # from the notes, kept exactly
+        self.assertNotIn("SUMMARY", head)
+
+    def test_nolog_variant(self):
+        a = Agent(ScriptedModel(_reads(6)), _workspace(), self._cfg(**{"context.reset_log": False}), clock=SimClock())
+        a.run("read all")
+        self.assertNotIn("Tool calls made so far", a.messages[0].content)
+
+    def test_failed_calls_are_marked(self):
+        from harness.context.manager import action_log
+        a = Agent(ScriptedModel([call("read_file", path="nope.txt"), call("finish", summary="x")]),
+                  _workspace(), self._cfg(), clock=SimClock())
+        a.run("x")
+        self.assertIn("FAILED", action_log(a, len(a.messages)))
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("context_reset"))
+
+
+class EvictRequiresUseTest(unittest.TestCase):
+    def test_only_results_an_action_used_are_evicted(self):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.evict_requires_use": True})
+        script = [call("read_file", path="f0.txt"), call("read_file", path="f1.txt"),
+                  call("note", text="f1 ends with MARKER-1"), call("read_file", path="f2.txt"),
+                  call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertIn("MARKER-0", reads[0].content)                     # never used: kept
+        self.assertTrue(reads[1].content.startswith("[evicted after use"))  # MARKER-1 went into a note
+
+    def test_default_requires_use(self):
+        from harness.context.flags import DEFAULTS
+        self.assertTrue(DEFAULTS["evict_requires_use"])

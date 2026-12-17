@@ -48,9 +48,22 @@ def tool_tokens(tools: list[ToolSchema], with_examples: bool = True) -> int:
     return sum(tokens.count(json.dumps(t.render(with_examples), sort_keys=True)) for t in tools)
 
 
+def block_labels(req: ModelRequest) -> list[str]:
+    """A short label per block of request_blocks(req), for attributing cache breaks."""
+    labels = ["tools"] * len(req.tools) + ["system"]
+    labels.extend(f"{m.role}:{m.name}" if m.name else m.role for m in req.messages)
+    return labels
+
+
 class CacheSimulator:
+    """Prefix-cache estimate. `breaks` attributes re-written tokens (the new versions of blocks that
+    sit where the previous request had cached blocks, paid at write price) to the first block that changed,
+    e.g. {"system": 1200, "tool:read_file": 30000}. Appending new messages is not a break."""
+
     def __init__(self) -> None:
         self._prev: list[str] = []
+        self._prev_tokens: int = 0
+        self.breaks: dict[str, int] = {}
 
     def account(self, req: ModelRequest) -> Usage:
         blocks = request_blocks(req)
@@ -60,10 +73,18 @@ class CacheSimulator:
             if a != b:
                 break
             shared += 1
-        read = sum(tokens.count(b) for b in blocks[:shared])
-        write = sum(tokens.count(b) for b in blocks[shared:])
+        sizes = [tokens.count(b) for b in blocks]
+        read = sum(sizes[:shared])
+        write = sum(sizes[shared:])
+        if self._prev and shared < len(self._prev):
+            label = block_labels(req)[shared] if shared < len(blocks) else "end"
+            # what is paid again: the new versions of blocks that were already cached
+            rewritten = sum(sizes[shared:len(self._prev)])
+            self.breaks[label] = self.breaks.get(label, 0) + rewritten
         self._prev = hashes
+        self._prev_tokens = sum(sizes)
         return Usage(input_tokens=0, cache_read_tokens=read, cache_write_tokens=write)
 
     def reset(self) -> None:
         self._prev = []
+        self._prev_tokens = 0

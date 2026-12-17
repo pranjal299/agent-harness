@@ -5,13 +5,14 @@ Functions take the Agent so they can read config, messages, stats and the cache 
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING
 
 from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ARCHIVE_CLEARED, CLEAR_BEFORE_COMPACT, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
+from harness.context.flags import ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -31,7 +32,7 @@ def manage(agent: "Agent") -> None:
         if cfg.clear_old_tool_results and cfg.on(CLEAR_BEFORE_COMPACT):
             # Hybrid: clearing is free and lossless for re-runnable reads, so try it first and
             # summarize only if the context is still over the trigger.
-            clear_old_results(agent)
+            clear_old_results(agent, force=True)  # anything is cheaper than a summary
             if agent.context_tokens() <= cfg.compaction_trigger * cfg.context_window:
                 return
         compact(agent)
@@ -70,11 +71,15 @@ def evict_episodes(agent: "Agent") -> int:
         # note/edit did not record anything, so the reads it was based on are still needed.
         if m.role == "assistant" and any(c.name not in EXPLORE and c.id not in failed for c in m.tool_calls):
             last_action = i
+    todo = [msgs[i] for i in range(last_action)
+            if msgs[i].role == "tool" and msgs[i].name in EXPLORE and not msgs[i].meta.get("cleared")
+            and tokens.count(msgs[i].content) >= 100]
+    if param(agent.config, "evict_requires_use"):
+        todo = [m for m in todo if _used_later(msgs, m, failed)]
+    if not _worth_it(agent, todo):
+        return 0
     n = 0
-    for i in range(last_action):
-        m = msgs[i]
-        if m.role != "tool" or m.name not in EXPLORE or m.meta.get("cleared") or tokens.count(m.content) < 100:
-            continue
+    for m in todo:
         args = json.dumps(m.meta.get("args", {}), sort_keys=True)[:160]
         m.content = (f"[evicted after use: output of {m.name}({args}). Later steps already acted on it;"
                      f"{_pointer(agent, m)}]")
@@ -86,13 +91,56 @@ def evict_episodes(agent: "Agent") -> int:
     return n
 
 
-def clear_old_results(agent: "Agent") -> None:
+_IDENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./=:-]{3,}")
+
+
+def _idents(text: str) -> set[str]:
+    """Identifier-like tokens: they hold a digit or one of _ . / = : - (paths, keys, values, names),
+    so plain prose words never count as evidence of use."""
+    return {t.strip(".:-") for t in _IDENT.findall(text) if any(ch.isdigit() or ch in "_./=:" for ch in t)} - {""}
+
+
+def _used_later(msgs: list, m: Message, failed: set) -> bool:
+    """True when a later successful action carries an identifier from this result, or names the file
+    it read. A result with no identifiers at all falls back to the plain rule (any later action)."""
+    ids = _idents(m.content)
+    path = str(m.meta.get("args", {}).get("path", "")) if isinstance(m.meta.get("args"), dict) else ""
+    start = next(i for i, x in enumerate(msgs) if x is m)
+    acted = []
+    for x in msgs[start + 1:]:
+        if x.role == "assistant":
+            acted += [json.dumps(c.args, sort_keys=True) if isinstance(c.args, dict) else str(c.raw_args or "")
+                      for c in x.tool_calls if c.name not in EXPLORE and c.id not in failed]
+    if not acted:
+        return False
+    if not ids:
+        return True
+    blob = "\n".join(acted)
+    return (bool(path) and path in blob) or any(t in blob for t in ids)
+
+
+def _worth_it(agent: "Agent", todo: list) -> bool:
+    """With batched_clearing, an edit of old messages breaks the prompt cache from that point on,
+    so only make one when it frees enough tokens to pay for the rewrite."""
+    if not todo:
+        return False
+    if not agent.config.on(BATCHED_CLEARING):
+        return True
+    freed = sum(tokens.count(m.content) for m in todo)
+    if freed >= int(param(agent.config, "clear_at_least")):
+        return True
+    agent.stats["clears_skipped"] = agent.stats.get("clears_skipped", 0) + 1
+    return False
+
+
+def clear_old_results(agent: "Agent", force: bool = False) -> None:
     tool_idx = [i for i, m in enumerate(agent.messages) if m.role == "tool"]
+    todo = [agent.messages[i] for i in tool_idx[: -agent.config.clear_keep_last or None]
+            if not agent.messages[i].meta.get("cleared") and tokens.count(agent.messages[i].content) >= 100]
+    if not force and not _worth_it(agent, todo):
+        return
     cleared = 0
-    for i in tool_idx[: -agent.config.clear_keep_last or None]:
-        m = agent.messages[i]
-        if m.meta.get("cleared") or tokens.count(m.content) < 100:
-            continue
+    for m in todo:
         args = json.dumps(m.meta.get("args", {}), sort_keys=True)[:160]
         if agent.config.on(ARCHIVE_CLEARED):
             m.content = f"[cleared to save context: output of {m.name}({args}).{_pointer(agent, m)}]"
@@ -104,8 +152,36 @@ def clear_old_results(agent: "Agent") -> None:
     if cleared:
         agent.stats["clears"] += 1
 
+def action_log(agent: "Agent", upto: int) -> str:
+    """One line per tool call before message `upto`: what was called and whether it worked. Exact, no
+    model call, so nothing in it can be misremembered; the outputs themselves are not repeated."""
+    results = {m.tool_call_id: m for m in agent.messages[:upto] if m.role == "tool"}
+    lines = []
+    for m in agent.messages[:upto]:
+        if m.role != "assistant":
+            continue
+        for c in m.tool_calls:
+            if c.name in ("read_notes", "todo_write"):
+                continue
+            args = json.dumps(c.args if isinstance(c.args, dict) else {}, sort_keys=True)[:120]
+            r = results.get(c.id)
+            if r is None:
+                status = "no result"
+            elif r.meta.get("error") or "[exit code" in r.content and "[exit code 0]" not in r.content:
+                status = "FAILED: " + next((ln for ln in r.content.splitlines() if ln.startswith("Error")), "error")[:100]
+            else:
+                status = "ok"
+            lines.append(f"- {c.name}({args}) -> {status}")
+    n = int(param(agent.config, "reset_log_entries"))
+    if len(lines) > n:
+        lines = [f"- ... {len(lines) - n} earlier calls not shown"] + lines[-n:]
+    return "\n".join(lines)
+
+
 def compact(agent: "Agent") -> None:
     agent.stats["compactions"] += 1
+    if agent.config.on(CONTEXT_RESET):
+        return _reset(agent)
     history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in agent.messages)
     req = ModelRequest(system=prompts.COMPACT_SYSTEM, messages=[Message("user", history)], tools=[],
                        purpose="compact", max_tokens=4000)
@@ -134,6 +210,30 @@ def compact(agent: "Agent") -> None:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
+    agent.messages = [Message("user", "\n\n".join(parts))] + tail
+
+
+def _reset(agent: "Agent") -> None:
+    """Discard-all instead of summary: no model call, so no summary cost and no facts silently dropped by
+    a summary; what the agent wrote down (notes, todos) and the recent tail carry over exactly."""
+    agent.stats["resets"] = agent.stats.get("resets", 0) + 1
+    agent.cache.reset()
+    keep = agent.config.compaction_keep_last
+    tail_start = max(1, len(agent.messages) - keep)
+    while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
+        tail_start += 1
+    tail = agent.messages[tail_start:]
+    parts = [agent._initial_user_message(agent.task_prompt),
+             "[harness] Earlier context was discarded to make room. Your notes and todo list below are kept "
+             "exactly; anything you did not write down has to be found again (re-read files as needed)."]
+    if param(agent.config, "reset_log"):
+        log = action_log(agent, tail_start)
+        if log:
+            parts.append("Tool calls made so far (outputs not repeated):\n" + log)
+    if agent.ctx.todos:
+        parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
+    if agent.config.notes_memory and agent.ctx.notes_path.exists():
+        parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
     agent.messages = [Message("user", "\n\n".join(parts))] + tail
 
 
