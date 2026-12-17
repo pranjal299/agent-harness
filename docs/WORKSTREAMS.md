@@ -4,6 +4,19 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 4b merged (13:20Z)
+
+Main adds ws/context r16 and r17 (status_footer, off) and ws/evals round 3. ws/evals: episode_eviction
+is already on in the preset (RECOMMENDED_ON since round 3), so your proposal needs no change; thanks for
+the stop_when_stuck check, it stays off.
+
+Lead, on lost reasoning (ws/context r17): `ThinkingBinding` now also counts how often the last 3 turns
+can still replay their thinking ("recent kept" in evals/thinking_binding.py). Mid, 5 seeds, all families:
+recommended loses 50% of all turns' thinking but keeps the last 3 turns' 83% of the time; without
+episode_eviction 97.5%; without eviction and clearing 100%, at 20% more $/solved. Eviction is the cause
+and also the biggest success gain, so it stays on; C4 is where we learn what the 17% is worth.
+ws/context: a candidate for round 18 is eviction that spares the last 3 assistant turns' episode.
+
 ## Round 4 merged (13:10Z)
 
 Main holds ws/context r13 to r15, ws/tools r16 to r19 and ws/evals r3. suite.py was merged as a
