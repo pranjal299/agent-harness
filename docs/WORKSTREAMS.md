@@ -60,6 +60,7 @@ Picks for round 9 (earlier picks still stand where not done):
 - ws/planning: planmaze's oracle profile (still open, ws/evals waits on it); critic as requirements plus diff;
   the bounded parallel retrieval sub-agent.
 - Lead: check that a reply cut off at the output cap continues and that run logs carry the stop reason.
+  Done in round 9 as `continue_on_cap` (core, on).
 
 ## Round 7 merged (18:20Z)
 Merged: ws/planning round 5 (critical-steps metric for sub-agent fan-out), ws/context round 21 (context's quoted

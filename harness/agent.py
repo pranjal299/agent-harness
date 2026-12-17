@@ -26,7 +26,7 @@ from . import codemode, context, prompts, tokens
 from . import middleware as mw
 from .fence import fence
 from .planning import subagents
-from .config import HarnessConfig
+from .config import HarnessConfig, register_flag
 from .loop import LoopDetector
 from .permissions import PermissionPolicy
 from .repair import parse_args, validate
@@ -65,6 +65,18 @@ class SimClock(Clock):
 
     def advance(self, s: float) -> None:
         self.t += s
+
+
+# Lead round 9 (arXiv 2610.04433, "What Does a Harness Buy"): a reply cut off at the output cap is not a
+# claim of completion. Without this, a text-only reply that hit max_tokens finished the run mid-sentence.
+CONTINUE_ON_CAP = register_flag(
+    "continue_on_cap",
+    "A reply cut off at the output cap is continued, not taken as the final answer (up to 3 times in a row)",
+    area="core")
+CAP_STOP_REASONS = ("max_tokens", "length")
+MAX_CAP_CONTINUES = 3
+CAP_NOTE = ("[harness] Your last reply hit the output limit and was cut off. Continue from exactly where it "
+            "stopped; do not repeat what you already wrote.")
 
 
 @dataclass
@@ -138,9 +150,10 @@ class Agent:
             "model_calls": 0, "tool_calls": 0, "tool_errors": 0, "repaired_args": 0, "loops": 0,
             "compactions": 0, "clears": 0, "verify_rejections": 0, "retries": 0, "spills": 0,
             "truncations": 0, "peak_context": 0, "subagents": 0, "denied": 0, "budget_warnings": 0,
-            "dropped_errors": 0, "code_runs": 0, "parallel_batches": 0,
+            "dropped_errors": 0, "code_runs": 0, "parallel_batches": 0, "capped_replies": 0, "cap_continues": 0,
         }
         self._warned = set()
+        self._cap_streak = 0
 
     # ------------------------------------------------------------------ public API
     def run(self, prompt: str, resume: bool = False) -> RunResult:
@@ -213,9 +226,19 @@ class Agent:
         assistant = Message("assistant", resp.text, list(resp.tool_calls),
                             meta={"provider_raw": resp.raw} if resp.raw else {})
         self.messages.append(assistant)
+        capped = (resp.stop_reason or "").lower() in CAP_STOP_REASONS
+        if capped:
+            self.stats["capped_replies"] += 1
         if not resp.tool_calls:
+            if capped and self.config.on(CONTINUE_ON_CAP) and self._cap_streak < MAX_CAP_CONTINUES:
+                self._cap_streak += 1
+                self.stats["cap_continues"] += 1
+                self.messages.append(Message("user", CAP_NOTE))
+                return
+            self._cap_streak = 0
             self._handle_text_only(resp.text)
             return
+        self._cap_streak = 0
         calls = resp.tool_calls
         results: list[tuple[ToolCall, str, bool]] = []
         if not self.config.parallel_tools and len(calls) > 1:
