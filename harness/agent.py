@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import secrets
 import random
 import time
 from concurrent.futures import ThreadPoolExecutor
@@ -23,6 +24,7 @@ from typing import Any, Callable
 from . import cache as cachemod
 from . import codemode, context, prompts, tokens
 from . import middleware as mw
+from .fence import fence
 from .planning import subagents
 from .config import HarnessConfig
 from .loop import LoopDetector
@@ -413,7 +415,7 @@ class Agent:
         extra = ("\n" + "\n".join(hints)) if hints else ""
         notes = ""
         if self.config.notes_memory and self.ctx.notes_path.exists():
-            notes = "\n\n<notes-from-earlier-sessions>\n" + self.ctx.notes_path.read_text() + "</notes-from-earlier-sessions>"
+            notes = "\n\n" + fence("notes-from-earlier-sessions", self.ctx.notes_path.read_text(), nonce=self._fence_nonce())
         return f"{prompt}\n\n<workspace-snapshot>\n{snap}{extra}\n</workspace-snapshot>{notes}"
 
     def _visible_tools(self) -> list:
@@ -475,13 +477,25 @@ class Agent:
         context.compact(self)
 
     # ------------------------------------------------------------------ checkpoints
+    def _fence_nonce(self) -> str | None:
+        """Per-run nonce for core fences, only while spotlight_fences is on; kept in checkpoints so a resumed
+        run builds the same prompt."""
+        try:
+            if not self.config.on("spotlight_fences"):
+                return None
+        except KeyError:
+            return None
+        if getattr(self, "fence_nonce", None) is None:
+            self.fence_nonce = secrets.token_hex(4)
+        return self.fence_nonce
+
     @property
     def checkpoint_path(self) -> Path:
         return self.ctx.state_dir / "checkpoint.json"
 
     def _save_checkpoint(self) -> None:
         data = {
-            "step": self.step, "task": self.task_prompt, "todos": self.ctx.todos,
+            "step": self.step, "task": self.task_prompt, "todos": self.ctx.todos, "fence_nonce": getattr(self, "fence_nonce", None),
             "read_state": self.ctx.read_state, "loaded_tools": sorted(self.ctx.loaded_tools),
             "middleware": {type(m).__name__: m.state() for m in self.middleware},
             "messages": [{"role": m.role, "content": m.content, "tool_call_id": m.tool_call_id, "name": m.name,
@@ -500,6 +514,7 @@ class Agent:
         data = json.loads(p.read_text())
         self.step = data["step"]
         self.ctx.todos = data["todos"]
+        self.fence_nonce = data.get("fence_nonce")
         self.ctx.read_state = data["read_state"]
         self.ctx.loaded_tools = set(data.get("loaded_tools", []))
         for m in self.middleware:
