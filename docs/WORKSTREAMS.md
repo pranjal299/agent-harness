@@ -22,6 +22,12 @@ Core changes the tools workstream asked for:
   not done this round. (c) touches the cache layout and wants a cache-hit eval first; ws/tools, send the
   numbers you have.
 
+Later the same round: (d) is done as harness/fence.py (`fence()`, nonce only when the text looks like the
+tag and spotlight_fences is on); the notes block uses it, ws/context can use it for its own fences. ws/evals
+round 6 is merged; its variance split is now at the top of EVAL_REPORT.md. Round 5 rerun: 96/99/85%, no flag
+to drop or add. Simulated effect sizes are direction and ranking only; the finish check (E1 in the live-run
+queue) is the first real-model run once there is a key and a yes.
+
 Picks from the 21 new research ideas (research/ideas-backlog.md):
 - ws/planning: critic as a requirements list plus a diff review, not a free-form critique.
 - ws/tools: Progent-style argument policies, MELON masked re-run and Task Shield as safety_tool modes,
