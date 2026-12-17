@@ -5,6 +5,7 @@ log (read-only, returns FLAKY_LOG; never fails, used as the check in tools round
 Each tool fails its first FLAKY_FAILS calls (default 1) with FLAKY_MESSAGE (default a 503).
 FLAKY_PLAN (JSON) overrides per call: {"price:A1": [2, false]} fails price(sku=A1) twice; for post the second
 value says whether a failed call still wrote its line (the effect landed but the reply was an error).
+FLAKY_RPC=1 (tools round 71) sends failures as JSON-RPC errors carrying FLAKY_MESSAGE instead of isError results.
 FLAKY_LAG (JSON weights, tools round 70) makes the log eventually consistent: each written line stays out of
 `log` replies for k reads, k drawn with these weights for 0, 1, 2, ... (FLAKY_SEED seeds the draw).
 """
@@ -16,6 +17,7 @@ import sys
 FAILS = int(os.environ.get("FLAKY_FAILS", "1"))
 MESSAGE = os.environ.get("FLAKY_MESSAGE", "HTTP 503 Service Unavailable: upstream temporarily unavailable")
 LOG = os.environ.get("FLAKY_LOG", "")
+RPC = os.environ.get("FLAKY_RPC") == "1"
 TOOLS = [
     {"name": "price", "description": "Current price of a product by its SKU.",
      "inputSchema": {"type": "object", "properties": {"sku": {"type": "string"}}, "required": ["sku"]},
@@ -77,6 +79,11 @@ for line in sys.stdin:
                     hidden.append([args.get("line", ""), k])
         if failing:
             text = "429 Too Many Requests. Retry after 30 s." if name == "quota" else MESSAGE
+            if RPC:
+                sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": mid,
+                                             "error": {"code": -32000, "message": text}}) + "\n")
+                sys.stdout.flush()
+                continue
             reply(mid, {"content": [{"type": "text", "text": text}], "isError": True})
             continue
         text = {"price": f"{args.get('sku')}: $19.99", "quota": "quota: 120 calls left", "post": "posted"}[name]

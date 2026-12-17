@@ -293,3 +293,12 @@ so a write that landed on an eventually consistent service is not sent twice; MC
 their own verify pairs. Bench (200 tasks, real MCP server, log hiding new lines for 1-2 reads): duplicate posts
 16-17 to 0 and tasks done back to no-lag levels (175 / 200 / 185); with lag past the last look, 26-33 to 4.
 Inert without config; ablation unchanged. Details: docs/proposals/tools-round70.md.
+
+## Round 71: fence the words MCP servers put in their errors (`mcp_error_fence`)
+Successful MCP results were fenced as untrusted data, but the text a server writes into an error (isError
+result, JSON-RPC error message, task failure or status message) came back as plain harness text, also inside
+run_code tracebacks. The MCP client now fences only the server's words in those errors and neutralizes fake
+closing tags. Bench (5 error paths x 5 payloads through the real client): instructions outside every fence
+25/25 to 0/25; error classes and retry behavior unchanged 12/12; about 84 characters per MCP error. Ablation
+unchanged (no MCP in the eval families). No core change needed: the http broker returns error bodies as
+fenced results. Details: docs/proposals/tools-round71.md.

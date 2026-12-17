@@ -54,6 +54,10 @@ PROGRESS = register_flag("mcp_progress_timeout", "Ask MCP servers for progress o
                          "that report progress are not cut off", area="tools")
 CANCEL = register_flag("mcp_cancel_on_timeout", "When an MCP call times out, send notifications/cancelled so the "
                        "server stops it instead of finishing work the agent was told had failed", area="tools")
+ERRFENCE = register_flag("mcp_error_fence", "Fence the words an MCP server writes into its errors (isError results, "
+                         "JSON-RPC error messages, task status messages) as untrusted data, as its successful results "
+                         "are, so text in an error cannot pass for harness instructions; needs injection_guard",
+                         area="tools")
 TASKS = register_flag("mcp_tasks", "Offer the MCP Tasks extension (SEP-2663) on tool calls: a server may answer a long "
                       "call with a task handle, which the client polls at the server's pace (tasks/get) instead of "
                       "holding one request open; task ids are kept in .harness/mcp-tasks.json so a restarted run "
@@ -210,6 +214,7 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                 client.max_restarts = int(cfg.extra.get("mcp_restart_crashed.max", 3))
             client.progress_resets_timeout = cfg.on(PROGRESS)
             client.cancel_on_timeout = cfg.on(CANCEL)
+            client.error_fence = cfg.on(ERRFENCE) and bool(getattr(cfg, "injection_guard", True))
             client.tasks_enabled = cfg.on(TASKS)
             client.list_ttl = cfg.on(TTL)
             client.ttl_max_s = float(cfg.extra.get("mcp_list_ttl.max_s", 3600))
