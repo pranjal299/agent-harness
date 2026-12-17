@@ -1,0 +1,20 @@
+# ws/tools rounds 20-23: summary for the lead
+
+All four switches are on by default, so `harness/recommended.py` needs no change for them. The
+one preset change still open is from rounds 16-19: add `apply_patch_tool` to `RECOMMENDED_OFF`
+(see tools-rounds16-19-for-lead.md); until then the two `test_recommended` tests fail on this
+branch.
+
+| round | switch | what it buys | evidence |
+|---|---|---|---|
+| 20 | `mcp_resources` | the agent can list and read MCP resources; 168 schema tokens, added only when a server offers resources | tools-round20.md |
+| 21 | `mcp_mask_removed_tools` | a tool an MCP server drops re-bills 0 tokens instead of the whole conversation (about 23% of a short episode) | tools-round21.md |
+| 22 | `bash_timeout_cleanup` | a bash timeout stops the command's children (no late writes, no orphans) and shows the last 30 lines | tools-round22.md |
+| 23 | `bash_background_ok` | `server &` returns when the shell exits (1s instead of a 5s timeout) and the server is reachable | tools-round23.md |
+
+One core change proposed (round 23): stop background jobs at the end of `Agent.run`, or add an
+always-run `on_end` middleware hook. Today they are stopped only at interpreter exit.
+
+Two findings that touch the core layout (round 21): tools render before the system prompt, so
+any added or loaded tool re-bills the system prompt and every message. Loading searched tools as
+a message instead of into the tool block would avoid that; it needs a core change.
