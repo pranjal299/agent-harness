@@ -339,3 +339,11 @@ patterns on real files: 9 to 30% fewer tokens sent (re-read, test re-run, pollin
 Two lead items: test_harness.py's clearing test now uses distinct file contents (identical files were being
 folded); optionally let LoopDetector.observe use `call._obs_key` so a repeat run is caught one call sooner.
 Details: docs/proposals/tools-round75.md.
+
+## Round 76: operator hooks before and after tool calls, failing closed (`tool_hooks`)
+Commands from the harness config (never the workspace) run before and after matching tool calls, with Claude
+Code's exit-2 convention, JSON deny or argument rewrite, and after-call notes. A before-hook that crashes, hangs,
+answers garbage or cannot start blocks the call by default (Codex's default lets it through). Bench with a real
+guard hook breaking on 5% / 20% of 200 calls: fail open ran 1 / 14 of 40 forbidden calls, fail closed ran 0 and
+refused 5 / 26 of 160 allowed ones with a message blaming the hook. Inert unless configured; ablation unchanged.
+Details: docs/proposals/tools-round76.md.
