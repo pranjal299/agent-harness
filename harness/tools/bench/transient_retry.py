@@ -9,12 +9,14 @@ Model policies, after a failed call:
   quit      stops and reports failure (65.9% of outages in arXiv 2612.08648)
   retry1    sends the same call once more, then stops
   p224      sends it again with probability 0.224 each time (the paper's pooled retry rate), else stops
-Harness arms: off; on (reads resent, writes never); unsafe (resend every call, the obvious naive design).
+Harness arms: off; on (reads resent, writes never); unsafe (resend every call, the obvious naive design);
+verify (round 66, tool_verify_retry: a failed post is checked with the read-only shop__log tool, reported as done
+if its line is there, else sent once more).
 
 A task succeeds when every price came back and every post landed exactly once. Also counted: duplicate posts,
 lost posts, model turns and simulated seconds (backoff waits run on the eval clock).
 
-    python -m harness.tools.bench.transient_retry [--episodes 120] [--seed 0]
+    python -m harness.tools.bench.transient_retry [--episodes 120] [--seed 0] [--post-rate 0.5]
 """
 from __future__ import annotations
 
@@ -34,12 +36,14 @@ from harness.types import ModelResponse, ToolCall, Usage
 
 FLAKY = Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "fake_mcp_flaky.py"
 POLICIES = ("quit", "retry1", "p224")
-ARMS = {"off": {}, "on": {}, "unsafe": {"tool_transient_retry.unsafe_too": True}}
+VERIFY_CHECKS = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}", "resend": True}]
+ARMS = {"off": {}, "on": {}, "unsafe": {"tool_transient_retry.unsafe_too": True},
+        "verify": {"tool_verify_retry.checks": VERIFY_CHECKS}}
 
 
-def make_task(rng: random.Random, i: int) -> tuple[list[tuple[str, dict]], dict]:
+def make_task(rng: random.Random, i: int, post_rate: float = 0.5) -> tuple[list[tuple[str, dict]], dict]:
     calls = [("shop__price", {"sku": f"S{i}-{k}"}) for k in range(rng.choice((2, 3)))]
-    if rng.random() < 0.5:
+    if rng.random() < post_rate:
         calls.insert(rng.randrange(len(calls) + 1), ("shop__post", {"line": f"note-{i}"}))
     plan = {}
     for name, args in calls:
@@ -93,7 +97,9 @@ def episode(calls, plan, policy, arm, seed, tmp: Path) -> dict:
                                     "env": {"FLAKY_LOG": str(log), "FLAKY_PLAN": json.dumps(plan)}}}}
     cfg = HarnessConfig.full()
     if arm == "off":
-        cfg = cfg.without("tool_transient_retry")
+        cfg = cfg.without("tool_transient_retry", "tool_verify_retry")
+    elif arm != "verify":
+        cfg = cfg.without("tool_verify_retry")
     cfg = replace(cfg, extra={**cfg.extra, **ARMS[arm]})
     with mcp_config.load(conf, cfg, request_timeout_s=5) as loaded:
         model = PolicyModel(calls, policy, random.Random(seed))
@@ -110,9 +116,9 @@ def episode(calls, plan, policy, arm, seed, tmp: Path) -> dict:
             "turns": model.n, "secs": agent.clock.now(), "outage": bool(plan)}
 
 
-def run(episodes: int, seed: int) -> dict:
+def run(episodes: int, seed: int, post_rate: float = 0.5) -> dict:
     rng = random.Random(seed)
-    tasks = [make_task(rng, i) for i in range(episodes)]
+    tasks = [make_task(rng, i, post_rate) for i in range(episodes)]
     out = {}
     tmp = Path(tempfile.mkdtemp())
     try:
@@ -134,8 +140,9 @@ def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--episodes", type=int, default=120)
     ap.add_argument("--seed", type=int, default=0)
+    ap.add_argument("--post-rate", type=float, default=0.5, help="share of tasks with a post (round 66 uses 1.0 too)")
     a = ap.parse_args()
-    r = run(a.episodes, a.seed)
+    r = run(a.episodes, a.seed, a.post_rate)
     print(f"{'policy':<8}{'arm':<8}{'tasks ok':>10}{'ok, outage tasks':>18}{'dup posts':>11}{'lost posts':>12}"
           f"{'turns':>7}{'sim s':>7}")
     for (policy, arm), v in r.items():

@@ -19,6 +19,17 @@ carry `tool.external`, plus names in tool_transient_retry.tools):
     the call to repeat once the model has checked it did not take effect.
   * When retries run out, the error says how many were tried over how long and names the call to make later.
 
+Verify before resending (flag tool_verify_retry, round 66; arXiv 2608.02645 in the ideas log: an error reply
+does not mean the write failed, so check the state first). For a write tool listed in
+`tool_verify_retry.checks`, e.g.
+
+    {"tool": "shop__post", "check": "shop__read_log", "check_args": {}, "expect": "{line}", "resend": true}
+
+a temporary failure, or a "may or may not have taken effect" error, runs the read-only check tool. If its result
+contains `expect` (filled from the call's arguments) the call took effect and the model is told so, as a success
+and not sent again. If not, and `resend` is true, the harness sends it once more and checks again on failure. If
+the check itself fails, the round 65 note stands. Tools without a check are unchanged.
+
 Timeouts are not retried by default (a slow query tends to time out again at the same cost); set
 `tool_transient_retry.timeouts` to include them. Messages that already say a call "may or may not have taken
 effect" (round 62) are left alone. The broker's http tools return 429/5xx as ordinary results; their status
@@ -26,6 +37,7 @@ line counts as a failure here.
 """
 from __future__ import annotations
 
+import fnmatch
 import json
 import re
 import threading
@@ -34,6 +46,9 @@ from ..config import register_flag
 from ..middleware import Middleware, register
 from .base import ToolError
 
+VERIFY = register_flag("tool_verify_retry", "When a write tool fails temporarily or its outcome is unknown, run the "
+                       "read-only check configured for it; report that it took effect, or resend it once if the check "
+                       "shows it did not (tool_verify_retry.checks)", area="tools")
 FLAG = register_flag("tool_transient_retry", "The harness resends external tool calls that fail temporarily (rate "
                      "limit, 5xx, unavailable, connection reset) when the tool is safe to repeat, with backoff; "
                      "errors on tools that change things name the call to repeat instead", area="tools")
@@ -95,6 +110,8 @@ class TransientRetry(Middleware):
         self.timeouts = bool(ex.get("tool_transient_retry.timeouts", False))
         self.extra_tools = set(ex.get("tool_transient_retry.tools", ()))
         self.unsafe_too = bool(ex.get("tool_transient_retry.unsafe_too", False))  # bench arm only: resend writes too
+        self.verify_on = agent.config.on(VERIFY)
+        self.checks = list(ex.get("tool_verify_retry.checks", ()))
         self.notes: dict[str, str] = {}
         self.lock = threading.Lock()
 
@@ -131,7 +148,7 @@ class TransientRetry(Middleware):
 
     def _run(self, tool, orig, ctx, args, agent):
         safe = safe_to_repeat(tool, agent.config) or self.unsafe_too
-        waited, tries = 0.0, 0
+        waited, tries, resent = 0.0, 0, 0
         while True:
             err: ToolError | None = None
             try:
@@ -140,7 +157,9 @@ class TransientRetry(Middleware):
             except ToolError as e:
                 err, out = e, None
                 text = e.message
-            if text is None or not is_transient(text, self.timeouts):
+            check = self._check_for(tool.name) if not safe else None
+            ambiguous = check is not None and text is not None and bool(AMBIGUOUS.search(text))
+            if text is None or not (is_transient(text, self.timeouts) or ambiguous):
                 if tries:
                     self._bump("transient_retry_recovered" if err is None else "transient_retry_other_error")
                     if err is None:
@@ -153,6 +172,26 @@ class TransientRetry(Middleware):
                 return out
             self._bump("transient_failures")
             call = _call_text(tool.name, args)
+            if check is not None:
+                landed = self._verify(check, ctx, args, agent)
+                if landed is True:
+                    self._bump("verify_landed")
+                    return (f"{MARK} {tool.name} reported a failure ({text.splitlines()[0][:120]}), but a check with "
+                            f"{check['check']} shows it took effect, so it was not sent again.")
+                if landed is False and check.get("resend") and resent < 1:
+                    self._bump("verify_resent")
+                    delay = retry_after(text) or self.base
+                    if waited + delay <= self.max_wait:
+                        agent.clock.sleep(delay)
+                        waited += delay
+                        resent += 1
+                        tries += 1
+                        continue
+                if landed is False:
+                    self._bump("verify_absent")
+                    msg = (f"{MARK} A check with {check['check']} shows {tool.name} did not take effect. "
+                           f"Call {call} again" + (" later." if resent else "."))
+                    return self._give_back(err, out, msg)
             if not safe:
                 self._bump("transient_not_resent")
                 msg = (f"{MARK} This looks like a temporary failure. {tool.name} may change things, so the harness "
@@ -174,6 +213,34 @@ class TransientRetry(Middleware):
             waited += delay
             tries += 1
             self._bump("transient_retries")
+
+    def _check_for(self, name: str) -> dict | None:
+        if not self.verify_on:
+            return None
+        for c in self.checks:
+            if isinstance(c, dict) and c.get("check") and fnmatch.fnmatchcase(name, str(c.get("tool", ""))):
+                return c
+        return None
+
+    def _verify(self, check: dict, ctx, args: dict, agent) -> bool | None:
+        """True: the effect is there; False: it is not; None: the check could not tell."""
+        tool = agent.registry.get(check["check"])
+        if tool is None or not getattr(tool, "read_only", False):
+            return None  # a check must not change anything itself
+        try:
+            expect = str(check.get("expect", "")).format_map({k: v for k, v in args.items()})
+        except (KeyError, IndexError, ValueError):
+            return None
+        if not expect:
+            return None
+        try:
+            res = tool.fn(ctx, dict(check.get("check_args") or {}))
+        except ToolError:
+            return None
+        if self._failure(res):
+            return None
+        self._bump("verify_checks")
+        return expect in res
 
     @staticmethod
     def _give_back(err, out, msg):

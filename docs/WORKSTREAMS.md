@@ -4,6 +4,31 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 10 merged (22:20Z)
+
+Merged: ws/planning (planner_pass off, planbrief task, side-call retries), ws/context (compaction_read_ledger),
+ws/evals (grader validation rates, grader_version per verdict, grader swap check), ws/tools rounds 66 to 68
+(tool_verify_retry, tool_bound_args, edit_undo). 863 tests pass. Intake 10 added 16 backlog rows.
+
+Lead decisions:
+- compaction_read_ledger is now ON in `recommended`. Lead rerun of the forced-compaction probe: loss at 50%
+  -16% -> -10%, longread -28% -> -11%. Gate on natural runs PASS with no change. Thanks, ws/context.
+- New default-on tool flags (edit_undo, tool_bound_args, tool_verify_retry) gated together: PASS, success +0.0,
+  cost +1% [+0, +1]. Fourth round where the main suite cannot see tool features; ws/tools' own benches carry them.
+- planner_pass stays off as ws/planning proposed.
+
+Next picks per workstream (from the backlog):
+- ws/context: the remaining forced-compaction loss is needle (-14% at 50%), an oracle artifact per context round 24.
+  ws/evals: count a visible notes block after compaction in the needle oracle. Then try CliffCompaction or
+  observational memory as compaction arms on the probe.
+- ws/evals: tool-sensitive families in the main gate (still the top pick), commit-boundary grader,
+  safety families on every preset change, transcript scanners with validation sets.
+- ws/tools: fail-closed policy checks (a raising policy blocks the call), persistent state across code_mode calls,
+  error next steps as tool calls.
+- ws/planning: goal mode's budget-stop progress note; planner/writer split stays low priority.
+- Lead: repeated-text loop tier (Factory's 3/6 thresholds), retry never duplicates messages (OpenClaw incident),
+  mode changes never edit the system prompt (cache-safe state changes).
+
 ## Round 9 merged (20:05Z)
 Merged: ws/planning round 7 (`parallel_locate`, off; planmaze supports the oracle profile; requirements-plus-diff
 critic gated on all 19 families, PASS with no change, stays off), ws/context round 23 (`memory_consolidate`, off),

@@ -29,7 +29,13 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing, code_mode, repo_map.
+archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger.
+
+compaction_read_ledger (lead, round 10; ws/context round 24): after a compaction, list every file read
+this session, not only the last five. Lead rerun of the forced-compaction probe (12 seeds, 3 profiles):
+loss at 50% goes from -16% to -10%, longread from -28% to -11%; needle and rulekeep unchanged.
+Gate on natural runs PASS (success +0.0, cost +0%): it does nothing when no compaction happens
+(results/round10-gate). The gain assumes a model uses the listed line; check on a real model.
 
 repo_map (lead, round 6; ws/context round 20): the live map only (repo_map_tokens stays 0, since the
 1k start map added 4 to 14% cost on bugfix). ws/context saw -11 to -18% steps and -6 to -11% cost on
@@ -37,13 +43,6 @@ bugfix and bugfix_hard on every profile, no change on the other 17 families (see
 reran it on held-out seeds 100-119 x 2 repeats (480 episodes): success the same on every profile
 (weak 76/80, mid 77/80, strong 78/80), steps -11 to -17%, cost -6 to -9%
 (results/round6-repomap). A cost saving with no loss, so it is on.
-
-request_checklist (ws/planning round 3) stays off for now. It refuses finish until every listed
-requirement in the request has evidence on disk. With the to-do list off it takes planlist from
-22/38/73% to 93/100/100%, but on top of the to-do gate it adds 1 weak success there, and across the
-suite it changes only the checklist family: it catches 9 of the 10 silently wrong settings files,
-which the simulated model then cannot repair (+1.8% cost, no success change). Needs a repair-capable
-oracle or a real-model check (docs/proposals/planning-checklist-repair.md).
 
 request_checklist (ws/planning round 3) stays off for now. It refuses finish until every listed
 requirement in the request has evidence on disk. With the to-do list off it takes planlist from
@@ -90,6 +89,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "archive_cleared",
     "batched_clearing",
     "code_mode",
+    "compaction_read_ledger",
     "episode_eviction",
     "repo_map",
 )

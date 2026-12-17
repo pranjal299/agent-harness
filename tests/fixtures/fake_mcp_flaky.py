@@ -1,6 +1,7 @@
 """A stdio MCP server whose calls fail temporarily (tools round 65). Stdlib only.
 
-Tools: price (read-only), quota (read-only, says how long to wait), post (writes a line to FLAKY_LOG).
+Tools: price (read-only), quota (read-only, says how long to wait), post (writes a line to FLAKY_LOG),
+log (read-only, returns FLAKY_LOG; never fails, used as the check in tools round 66).
 Each tool fails its first FLAKY_FAILS calls (default 1) with FLAKY_MESSAGE (default a 503).
 FLAKY_PLAN (JSON) overrides per call: {"price:A1": [2, false]} fails price(sku=A1) twice; for post the second
 value says whether a failed call still wrote its line (the effect landed but the reply was an error).
@@ -21,6 +22,8 @@ TOOLS = [
     {"name": "post", "description": "Post a line to the team log.",
      "inputSchema": {"type": "object", "properties": {"line": {"type": "string"}}, "required": ["line"]},
      "annotations": {"readOnlyHint": False, "idempotentHint": False}},
+    {"name": "log", "description": "Read the team log.",
+     "inputSchema": {"type": "object", "properties": {}}, "annotations": {"readOnlyHint": True}},
 ]
 PLAN = json.loads(os.environ.get("FLAKY_PLAN", "null") or "null")
 seen = {}
@@ -43,6 +46,10 @@ for line in sys.stdin:
         reply(mid, {"tools": TOOLS})
     elif method == "tools/call":
         name, args = params["name"], params.get("arguments") or {}
+        if name == "log":
+            body = open(LOG).read() if LOG and os.path.exists(LOG) else ""
+            reply(mid, {"content": [{"type": "text", "text": body or "(empty)"}]})
+            continue
         key = f"{name}:{next(iter(args.values()), '')}" if PLAN is not None else name
         seen[key] = seen.get(key, 0) + 1
         fails, lands = (PLAN.get(key, [0, False]) if PLAN is not None else [FAILS, True])
