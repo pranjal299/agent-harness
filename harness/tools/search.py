@@ -28,7 +28,7 @@ from ..middleware import Middleware, register
 BM25 = register_flag("tool_search_bm25", "Rank catalog tools for search_tools with BM25 plus synonyms and stemming "
                      "instead of raw word overlap", area="tools")
 NAMESPACES = register_flag("tool_search_namespaces", "search_tools also loads the namespace-mates of each hit "
-                           "(namespaces under 10 tools) and lists namespaces", area="tools", default=False)
+                           "(namespaces under 10 tools) and lists namespaces", area="tools", default=True)
 DIRECT = register_flag("tool_search_direct", "Append loaded catalog schemas to the tool list and call them by name, "
                        "instead of the fixed call_tool dispatcher", area="tools", default=False)
 

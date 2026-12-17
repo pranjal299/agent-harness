@@ -13,8 +13,14 @@ catalog tool's own schema.
 
 Params (HarnessConfig.extra):
     strict_schema.coerce          (default True)  coerce obvious type slips
-    strict_schema.reject_unknown  (default True)  treat unknown argument names as errors when
-                                                  the schema does not say additionalProperties
+    strict_schema.reject_unknown  (default True)  check argument names when the schema does not
+                                                  say additionalProperties
+    strict_schema.unknown         (default "drop_with_note")  an unknown name that is close to a
+                                  real one is always rejected with a did-you-mean (it is a typo
+                                  and the intended value would be lost); an unknown name with no
+                                  close match is dropped and the result says it was ignored, so
+                                  the model learns the tool lacks that option without losing a
+                                  turn. "reject" rejects both.
 """
 from __future__ import annotations
 
@@ -42,13 +48,26 @@ def _effective_schema(params: dict, reject_unknown: bool) -> dict:
     return s
 
 
-def check(schema, args: dict, cfg) -> tuple[dict, str | None]:
-    """Validate args for a ToolSchema. Returns (coerced args, error text or None)."""
+def check(schema, args: dict, cfg, dropped: list | None = None) -> tuple[dict, str | None]:
+    """Validate args for a ToolSchema. Returns (coerced args, error text or None).
+    Unknown top-level names with no close match are removed and appended to `dropped`."""
     extra = getattr(cfg, "extra", {}) or {}
     coerce = extra.get("strict_schema.coerce", True)
     reject_unknown = extra.get("strict_schema.reject_unknown", True)
     eff = _effective_schema(schema.parameters, reject_unknown)
     value, errors = validate(args, eff, coerce=coerce)
+    if extra.get("strict_schema.unknown", "drop_with_note") == "drop_with_note" and isinstance(value, dict):
+        keep = []
+        for e in errors:
+            name = e.path[2:] if e.path.startswith("$.") else ""
+            if (e.message == "is not a known argument" and "." not in name and "did you mean" not in e.hint
+                    and name in value):
+                value.pop(name)
+                if dropped is not None:
+                    dropped.append(name)
+            else:
+                keep.append(e)
+        errors = keep
     if not errors:
         return value, None
     hints = getattr(cfg, "actionable_errors", True)
@@ -59,6 +78,17 @@ def check(schema, args: dict, cfg) -> tuple[dict, str | None]:
 
 @register(FLAG)
 class StrictSchema(Middleware):
+    def __init__(self, agent) -> None:
+        super().__init__(agent)
+        self._dropped: dict[str, list[str]] = {}
+
+    def after_tool(self, agent, call, out, is_error):
+        names = self._dropped.pop(call.id, None)
+        if names:
+            return out + (f"\n[note: {call.name} has no argument(s) {', '.join(sorted(names))}; "
+                          "they were ignored. Check the tool description for what it supports.]")
+        return None
+
     def before_tool(self, agent, call):
         tool = agent.registry.get(call.name)
         if tool is None:
@@ -69,7 +99,10 @@ class StrictSchema(Middleware):
             return None  # the core reports unparseable JSON
         if repaired:
             agent.stats["repaired_args"] += 1
-        args, err = check(tool.schema, args, agent.config)
+        dropped: list[str] = []
+        args, err = check(tool.schema, args, agent.config, dropped)
+        if dropped and not err:
+            self._dropped[call.id] = dropped
         if err:
             agent.stats["tool_errors"] += 1
             agent.stats["schema_rejections"] = agent.stats.get("schema_rejections", 0) + 1

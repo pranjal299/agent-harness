@@ -71,12 +71,20 @@ class StrictSchemaTests(unittest.TestCase):
         return a.run("t"), a
 
     def test_rejects_enum_and_unknown_before_running(self):
-        res, a = self.run_agent(HarnessConfig.full(), call("make_report", title="x", format="pfd", colour="red"))
+        res, a = self.run_agent(HarnessConfig.full(), call("make_report", title="x", format="pfd", pagse=2))
         o = outs(res)[0]
         self.assertTrue(o.startswith("Error: Invalid arguments for make_report; the tool was not run."))
         self.assertIn("did you mean 'pdf'", o)
-        self.assertIn("colour is not a known argument", o)
+        self.assertIn("pagse is not a known argument (did you mean 'pages'?", o)
         self.assertEqual(a.stats["schema_rejections"], 1)
+
+    def test_unknown_without_close_match_is_dropped_with_note(self):
+        res, _ = self.run_agent(HarnessConfig.full(), call("make_report", title="x", format="pdf", colour="red"))
+        self.assertIn("ran with format=pdf,title=x", outs(res)[0])
+        self.assertIn("has no argument(s) colour; they were ignored", outs(res)[0])
+        cfg = HarnessConfig.full(extra={"strict_schema.unknown": "reject"})
+        res, _ = self.run_agent(cfg, call("make_report", title="x", format="pdf", colour="red"))
+        self.assertIn("colour is not a known argument", outs(res)[0])
 
     def test_off_lets_bad_enum_through(self):
         res, _ = self.run_agent(HarnessConfig.full().without("strict_schema"),
@@ -135,14 +143,16 @@ class ToolSearchTests(unittest.TestCase):
         a = Agent(ScriptedModel(script), ws(), HarnessConfig.full().with_("tool_search_namespaces"), catalog=catalog())
         a.run("t")
         self.assertTrue({"billing_create_invoice", "billing_void_invoice"} <= a.ctx.loaded_tools)
-        a2 = Agent(ScriptedModel(list(script)), ws(), HarnessConfig.full(), catalog=catalog())
+        a2 = Agent(ScriptedModel(list(script)), ws(), HarnessConfig.full().without("tool_search_namespaces"),
+                   catalog=catalog())
         a2.run("t")
         self.assertEqual(a2.ctx.loaded_tools, {"billing_send_invoice"})
 
     def test_direct_mode_appends_and_calls_by_name(self):
         m = ScriptedModel([[call("search_tools", query="create invoice", limit=1)],
                            [call("billing_create_invoice", id="c1")], [call("finish", summary="x")]])
-        a = Agent(m, ws(), HarnessConfig.full().with_("tool_search_direct"), catalog=catalog())
+        a = Agent(m, ws(), HarnessConfig.full().with_("tool_search_direct").without("tool_search_namespaces"),
+                  catalog=catalog())
         res = a.run("t")
         first, second = [t.name for t in m.requests[0].tools], [t.name for t in m.requests[1].tools]
         self.assertEqual(second[:len(first)], first)  # appended, prefix kept
