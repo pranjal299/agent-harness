@@ -165,3 +165,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   harness 38% (13% without bare). The sim's profiles span far less than real models (ShellBench: model
   95.7%, harness 0.36%), so simulated harness gains are upper bounds on what carries over.
   Details: docs/proposals/evals-round6-variance-report.md.
+
+## Round 7 (ws/evals)
+
+- evals/audit.py: graders tested both ways (gold passes; do-nothing, blanked, placeholder fail; stray file
+  passes). All 18 runnable families pass; planmaze still lacks oracle support.
+- evals/gate.py: PASS/FAIL/INCONCLUSIVE regression gate on success (5-point margin) and cost (+15%), sequential
+  looks with early stopping, exit codes for CI. A/A passes; removing the verifier fails in 72 episodes.
+  Details: docs/proposals/evals-round7-audit-gate.md.

@@ -1,0 +1,141 @@
+"""Three-valued regression gate for a harness change: PASS, FAIL or INCONCLUSIVE.
+
+A fixed-size A/B either wastes runs on clear cases or declares "no change" on underpowered ones
+(AgentAssay, arXiv 2603.02601: sequential gates, three-valued verdicts; HarnessTax, arXiv 2612.05657: a harness
+change often raises cost without moving success). This gate runs the candidate and the baseline on the same task
+instances in batches of seeds and looks after every batch:
+
+- success: candidate minus baseline, paired by (family, seed, profile), cluster-bootstrap CI over task instances.
+  PASS if the lower bound is above -margin (not worse by more than the margin),
+  FAIL if the upper bound is below -margin (worse by more than the margin).
+- cost: candidate cost per episode relative to the baseline's mean, same pairing.
+  PASS if the upper bound is below +cost_margin, FAIL if the lower bound is above it.
+
+The change PASSES when both metrics pass, FAILS as soon as either fails, and stops early either way.
+If the run budget (max_looks) runs out first, the verdict is INCONCLUSIVE, which is the honest answer
+for a change whose effect sits inside the margin's noise. Each look uses alpha / max_looks
+(Bonferroni over looks), so stopping early does not inflate the false-verdict rate.
+
+Usage:
+  python -m evals.gate --baseline recommended --candidate recommended-verify_before_finish
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from concurrent.futures import ProcessPoolExecutor
+from pathlib import Path
+from statistics import mean
+
+from evals.stats import paired_delta
+
+# A small pinned set: families where the main features act, one per area, cheap to run.
+DEFAULT_FAMILIES = ("bugfix", "needle", "longread", "stale", "benchreport", "planlist")
+DEFAULT_PROFILES = ("weak", "mid", "strong")
+
+
+def _rows(eps: list[dict], config: str, metric: str) -> list[tuple[str, int, float]]:
+    prof = {p: i for i, p in enumerate(sorted({e["profile"] for e in eps}))}
+    out = []
+    for e in eps:
+        if e["config"] != config:
+            continue
+        v = float(e["success"]) if metric == "success" else float(e.get(metric) or 0.0)
+        # paired on (family, seed, profile); the repeat is left out so an A/A run can give the candidate fresh noise
+        out.append((f'{e["family"]}|{e["seed"]}', prof[e["profile"]], v))
+    return out
+
+
+def decide(eps: list[dict], baseline: str, candidate: str, margin: float, cost_margin: float,
+           alpha: float) -> dict:
+    """Verdict on the episodes so far. alpha is the per-look level."""
+    s = paired_delta(_rows(eps, candidate, "success"), _rows(eps, baseline, "success"), alpha=alpha)
+    base_cost = mean(v for _, _, v in _rows(eps, baseline, "cost")) or 1e-9
+    c = paired_delta(_rows(eps, candidate, "cost"), _rows(eps, baseline, "cost"), alpha=alpha)
+    rel = {k: c[k] / base_cost for k in ("delta", "lo", "hi")}
+
+    def three(pass_if: bool, fail_if: bool) -> str:
+        return "FAIL" if fail_if else "PASS" if pass_if else "INCONCLUSIVE"
+
+    succ = three(s["lo"] > -margin, s["hi"] < -margin)
+    cost = three(rel["hi"] < cost_margin, rel["lo"] > cost_margin)
+    verdict = "FAIL" if "FAIL" in (succ, cost) else "PASS" if succ == cost == "PASS" else "INCONCLUSIVE"
+    return {"verdict": verdict, "success": succ, "cost": cost, "pairs": s["pairs"],
+            "success_delta": [s["delta"], s["lo"], s["hi"]], "cost_rel": [rel["delta"], rel["lo"], rel["hi"]]}
+
+
+def run_gate(baseline: str, candidate: str, families=DEFAULT_FAMILIES, profiles=DEFAULT_PROFILES,
+             batch_seeds: int = 2, max_looks: int = 5, margin: float = 0.05, cost_margin: float = 0.15,
+             alpha: float = 0.05, workers: int = 4, runner=None, start_seed: int = 1000,
+             min_pass_looks: int = 2, candidate_repeat: int = 0) -> dict:
+    """Run batches until a verdict. `runner(jobs) -> episodes` can be swapped in tests.
+
+    Seeds start at 1000 so the gate's task instances are not the ones the ablation runs tuned on.
+    A PASS needs at least `min_pass_looks` batches: one small batch can look noiseless by chance.
+    candidate_repeat > 0 gives the candidate fresh model noise on the same instances (an A/A check).
+    """
+    if runner is None:
+        runner = _pool_runner(workers)
+    per_look = alpha / max_looks
+    eps: list[dict] = []
+    looks = []
+    for look in range(max_looks):
+        seeds = range(start_seed + look * batch_seeds, start_seed + (look + 1) * batch_seeds)
+        jobs = [(f, s, rep, cfg, p) for s in seeds for f in families for p in profiles
+                for cfg, rep in ((baseline, 0), (candidate, candidate_repeat))]
+        eps.extend(runner(jobs))
+        d = decide(eps, baseline, candidate, margin, cost_margin, per_look)
+        d["look"] = look + 1
+        if d["verdict"] == "PASS" and look + 1 < min_pass_looks:
+            d["verdict"] = "INCONCLUSIVE"
+        looks.append(d)
+        if d["verdict"] != "INCONCLUSIVE":
+            break
+    final = dict(looks[-1])
+    final.update(baseline=baseline, candidate=candidate, episodes=len(eps), looks=looks,
+                 max_episodes=max_looks * batch_seeds * len(families) * len(profiles) * 2,
+                 margin=margin, cost_margin=cost_margin)
+    return final
+
+
+def _pool_runner(workers: int):
+    from evals.ablate import _job
+
+    def run(jobs):
+        with ProcessPoolExecutor(workers) as ex:
+            out = list(ex.map(_job, jobs, chunksize=4))
+        return out
+    return run
+
+
+def _fmt(r: dict) -> str:
+    s, c = r["success_delta"], r["cost_rel"]
+    return (f'{r["verdict"]}: {r["candidate"]} vs {r["baseline"]} after {r["episodes"]} of {r["max_episodes"]} episodes '
+            f'(look {r["look"]}). success {s[0]:+.1%} [{s[1]:+.1%}, {s[2]:+.1%}] -> {r["success"]}; '
+            f'cost {c[0]:+.0%} [{c[1]:+.0%}, {c[2]:+.0%}] -> {r["cost"]}')
+
+
+def main(argv=None) -> None:
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--baseline", default="recommended")
+    ap.add_argument("--candidate", required=True)
+    ap.add_argument("--families", default=",".join(DEFAULT_FAMILIES))
+    ap.add_argument("--profiles", default=",".join(DEFAULT_PROFILES))
+    ap.add_argument("--batch-seeds", type=int, default=2)
+    ap.add_argument("--max-looks", type=int, default=5)
+    ap.add_argument("--margin", type=float, default=0.05)
+    ap.add_argument("--cost-margin", type=float, default=0.15)
+    ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--aa", action="store_true", help="A/A check: candidate gets fresh model noise (repeat 1)")
+    ap.add_argument("--json", type=Path, help="also write the full result here")
+    a = ap.parse_args(argv)
+    r = run_gate(a.baseline, a.candidate, a.families.split(","), a.profiles.split(","), a.batch_seeds,
+                 a.max_looks, a.margin, a.cost_margin, workers=a.workers, candidate_repeat=1 if a.aa else 0)
+    print(_fmt(r))
+    if a.json:
+        a.json.write_text(json.dumps(r, indent=1))
+    raise SystemExit(0 if r["verdict"] == "PASS" else 1 if r["verdict"] == "FAIL" else 2)
+
+
+if __name__ == "__main__":
+    main()
