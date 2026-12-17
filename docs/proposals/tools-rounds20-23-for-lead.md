@@ -311,3 +311,12 @@ arXiv 2609.35381 these are the errors where wording moves recovery (credentials 
 naming the login tool; missing permission 0% vs 53%). Bench: 74 tuning messages all right; 23 held-out 18/23
 right with 0 false notes; tool names 18/18 picked, 0/22 look-alikes. Ablation unchanged (no MCP in the eval
 families). Details: docs/proposals/tools-round72.md.
+
+## Round 73: a circuit breaker per MCP server (`mcp_circuit_breaker`)
+After three model calls in a row to one MCP server fail temporarily (after retry), the harness holds every call
+to that server for 30 s (doubling to 300 s while probes fail) and tells the model to do other work first. Bench
+(20-item task, outages of 30/120/600 simulated seconds, two fixed model policies): requests to the down server
+fall 50% at 120 s and 86 to 89% at 600 s, finish time is the same or shorter except one 30 s case (+12 s); the
+trade-off is that held calls are instant, so a model with a fixed try count can give items up sooner (600 s
+hammer: 13 vs 10 items done; 120 s: 19 vs 20). Ablation unchanged (no MCP in the eval families). No core change.
+Details: docs/proposals/tools-round73.md.
