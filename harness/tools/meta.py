@@ -50,7 +50,7 @@ def read_notes(ctx: ToolContext, args: dict[str, Any]) -> str:
 def finish(ctx: ToolContext, args: dict[str, Any]) -> str:
     summary = str(args.get("summary", ""))
     if ctx.config.verify_before_finish and ctx.agent is not None:
-        ok, report = ctx.agent.verify()
+        ok, report = ctx.agent.verify(args.get("summary", ""))
         if not ok:
             raise ToolError(
                 "Not finished: verification failed.\n" + report,

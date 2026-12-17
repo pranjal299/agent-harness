@@ -10,6 +10,8 @@ import dataclasses
 from dataclasses import dataclass, field
 
 # Flag name -> one-line description (also the order used in reports).
+# Core flags are dataclass fields below. Workstream packages add their own with register_flag();
+# those live in HarnessConfig.features and behave the same in full()/minimal()/without()/with_().
 FLAGS: dict[str, str] = {
     "cache_friendly": "Stable prompt prefix: no per-turn timestamps, deterministic tool order, append-only edits",
     "tool_output_cap": "Cap each tool result (tokens) with a hint to narrow the query",
@@ -40,6 +42,21 @@ FLAGS: dict[str, str] = {
     "tool_examples": "Include input examples in tool schemas",
     "read_window": "read_file returns a 100-line window with line numbers by default",
 }
+
+
+FEATURE_FLAGS: dict[str, tuple[str, str, bool]] = {}  # name -> (description, owner area, default)
+
+
+def register_flag(name: str, description: str, area: str, default: bool = True) -> str:
+    """Declare a feature flag from a workstream package. Idempotent. Returns the name."""
+    if name in FLAGS:
+        raise ValueError(f"{name} is a core flag")
+    FEATURE_FLAGS[name] = (description, area, default)
+    return name
+
+
+def all_flags() -> list[str]:
+    return list(FLAGS) + list(FEATURE_FLAGS)
 
 
 @dataclass
@@ -92,7 +109,16 @@ class HarnessConfig:
     subagent_summary_tokens: int = 600
     network_allowlist: tuple[str, ...] = ("pypi.org", "files.pythonhosted.org")
     skills_mode: str = "progressive"  # used only when skills=True; "inline" for ablation
-    extra: dict = field(default_factory=dict)
+    extra: dict = field(default_factory=dict)  # free-form parameters for workstream features
+    features: dict = field(default_factory=dict)  # registered feature flag -> bool (unset = default)
+
+    def on(self, flag: str) -> bool:
+        """Is a flag on? Works for core and registered flags."""
+        if flag in FLAGS:
+            return getattr(self, flag)
+        if flag in FEATURE_FLAGS:
+            return self.features.get(flag, FEATURE_FLAGS[flag][2])
+        raise KeyError(flag)
 
     @classmethod
     def full(cls, **overrides) -> "HarnessConfig":
@@ -100,23 +126,29 @@ class HarnessConfig:
 
     @classmethod
     def minimal(cls, **overrides) -> "HarnessConfig":
-        cfg = cls(**{f: False for f in FLAGS})
+        cfg = cls(**{f: False for f in FLAGS}, features={f: False for f in FEATURE_FLAGS})
         return dataclasses.replace(cfg, **overrides)
 
-    def without(self, *flags: str) -> "HarnessConfig":
+    def _set(self, flags: tuple[str, ...], value: bool) -> "HarnessConfig":
+        core = {}
+        feats = dict(self.features)
         for f in flags:
-            if f not in FLAGS:
+            if f in FLAGS:
+                core[f] = value
+            elif f in FEATURE_FLAGS:
+                feats[f] = value
+            else:
                 raise KeyError(f)
-        return dataclasses.replace(self, **{f: False for f in flags})
+        return dataclasses.replace(self, **core, features=feats)
+
+    def without(self, *flags: str) -> "HarnessConfig":
+        return self._set(flags, False)
 
     def with_(self, *flags: str) -> "HarnessConfig":
-        for f in flags:
-            if f not in FLAGS:
-                raise KeyError(f)
-        return dataclasses.replace(self, **{f: True for f in flags})
+        return self._set(flags, True)
 
     def enabled(self) -> list[str]:
-        return [f for f in FLAGS if getattr(self, f)]
+        return [f for f in all_flags() if self.on(f)]
 
 
 def recommended() -> HarnessConfig:

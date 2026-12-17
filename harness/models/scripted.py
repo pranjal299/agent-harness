@@ -38,5 +38,7 @@ class ScriptedModel:
             return item
         if isinstance(item, str):
             return ModelResponse(item, usage=Usage(output_tokens=tokens.count(item)))
+        if isinstance(item, ToolCall):
+            item = [item]
         out = sum(tokens.count(t.raw_args or "") for t in item) + 20
         return ModelResponse("", list(item), Usage(output_tokens=out))

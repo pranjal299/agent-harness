@@ -21,7 +21,9 @@ from pathlib import Path
 from typing import Any, Callable
 
 from . import cache as cachemod
-from . import codemode, prompts, tokens
+from . import codemode, context, prompts, tokens
+from . import middleware as mw
+from .planning import subagents
 from .config import HarnessConfig
 from .loop import LoopDetector
 from .permissions import PermissionPolicy
@@ -119,6 +121,10 @@ class Agent:
         for t in meta.tools(cfg, has_catalog=defer, has_skills=bool(self.skills)):
             self.registry.add(t)
         self.has_catalog = defer
+        self.middleware = mw.build(self)
+        for m in self.middleware:
+            for t in m.tools(self):
+                self.registry.add(t)
         self.loops = LoopDetector(repeat_threshold=cfg.loop_repeat_threshold)
         self.cache = cachemod.CacheSimulator()
         self.messages: list[Message] = []
@@ -141,6 +147,8 @@ class Agent:
             pass
         else:
             self.messages = [Message("user", self._initial_user_message(prompt))]
+        for m in self.middleware:
+            m.on_start(self)
         error = None
         try:
             while self.step < self.config.max_steps and self.ctx.finished is None:
@@ -170,7 +178,12 @@ class Agent:
             messages=self.messages,
         )
 
-    def verify(self) -> tuple[bool, str]:
+    def verify(self, summary: str = "") -> tuple[bool, str]:
+        for m in self.middleware:
+            r = m.on_finish(self, summary)
+            if r is not None and not r[0]:
+                self.stats["verify_rejections"] += 1
+                return r
         if self.verifier is None:
             return True, ""
         ok, report = self.verifier()
@@ -181,8 +194,14 @@ class Agent:
     # ------------------------------------------------------------------ one turn
     def _turn(self) -> None:
         self._manage_context()
+        for m in self.middleware:
+            m.before_turn(self)
         req = self._build_request()
+        for m in self.middleware:
+            req = m.before_model(self, req) or req
         resp = self._call_model(req)
+        for m in self.middleware:
+            resp = m.after_model(self, resp) or resp
         assistant = Message("assistant", resp.text, list(resp.tool_calls))
         self.messages.append(assistant)
         if not resp.tool_calls:
@@ -234,7 +253,7 @@ class Agent:
     def _handle_text_only(self, text: str) -> None:
         """A reply without tool calls is a claim of completion."""
         if self.config.verify_before_finish:
-            ok, report = self.verify()
+            ok, report = self.verify(text)
             if not ok:
                 self.messages.append(Message("user", "[harness] Not finished: verification failed.\n" + report +
                                              "\nFix the failures, re-run the checks, then call finish."))
@@ -243,6 +262,8 @@ class Agent:
 
     def _tail_notes(self, nudges: list[str]) -> str:
         parts = list(nudges)
+        for m in self.middleware:
+            parts.extend(m.tail_notes(self))
         cfg = self.config
         if cfg.budget_warnings:
             left = cfg.max_steps - self.step
@@ -269,6 +290,17 @@ class Agent:
 
     def _execute_call(self, call: ToolCall) -> tuple[ToolCall, str, bool]:
         self.stats["tool_calls"] += 1
+        for m in self.middleware:
+            r = m.before_tool(self, call)
+            if isinstance(r, str):
+                return call, r, r.startswith("Error")
+            call = r or call
+        call, out, is_err = self._execute_call_inner(call)
+        for m in self.middleware:
+            out = m.after_tool(self, call, out, is_err) or out
+        return call, out, is_err
+
+    def _execute_call_inner(self, call: ToolCall) -> tuple[ToolCall, str, bool]:
         try:
             tool = self.registry.get(call.name)
             if tool is None or (tool.deferred and call.name not in self.ctx.loaded_tools):
@@ -282,6 +314,9 @@ class Agent:
             args = validate(tool.schema, args)
             call.args = args
             out = tool.fn(self.ctx, args)
+            hook = self.ctx.task_hooks.get("after_tool")
+            if hook is not None:
+                hook(call.name, args, out)
             out = self._postprocess(call, out)
             return call, out, False
         except ToolError as e:
@@ -347,23 +382,7 @@ class Agent:
         return output.strip() or "[script printed nothing; print the values you need]"
 
     def spawn_subagent(self, task: str) -> str:
-        if self.depth >= 1:
-            raise ToolError("Sub-agents cannot spawn further sub-agents.")
-        self.stats["subagents"] += 1
-        cfg = self.config.without("subagents", "verify_before_finish", "checkpointing")
-        cfg.max_steps = self.config.subagent_max_steps
-        child = Agent(self.model, self.workspace, cfg, catalog=self.catalog, skills=self.skills,
-                      task_hooks=self.ctx.task_hooks, clock=self.clock, depth=self.depth + 1,
-                      seed=self.rng.randint(0, 10**9))
-        child.ctx.read_state = dict(self.ctx.read_state)
-        limit_words = self.config.subagent_summary_tokens * 3 // 4
-        res = child.run(f"{task}\n\nWhen done, call finish with a summary of at most {limit_words} words that "
-                        "contains everything the caller needs (exact values, paths, names). Do not modify files unless the task says so.")
-        self.sub_usage.add(res.usage)
-        self.ctx.read_state.update(child.ctx.read_state)
-        summary = res.summary if res.finished else f"[sub-agent did not finish: {res.error}] {res.summary}"
-        max_chars = self.config.subagent_summary_tokens * 4
-        return summary[:max_chars] + (" [summary truncated]" if len(summary) > max_chars else "")
+        return subagents.spawn(self, task)
 
     # ------------------------------------------------------------------ requests
     def _initial_user_message(self, prompt: str) -> str:
@@ -380,7 +399,10 @@ class Agent:
             hints.append("Node project: see package.json scripts")
         snap = "\n".join(tree)
         extra = ("\n" + "\n".join(hints)) if hints else ""
-        return f"{prompt}\n\n<workspace-snapshot>\n{snap}{extra}\n</workspace-snapshot>"
+        notes = ""
+        if self.config.notes_memory and self.ctx.notes_path.exists():
+            notes = "\n\n<notes-from-earlier-sessions>\n" + self.ctx.notes_path.read_text() + "</notes-from-earlier-sessions>"
+        return f"{prompt}\n\n<workspace-snapshot>\n{snap}{extra}\n</workspace-snapshot>{notes}"
 
     def _visible_tools(self) -> list:
         tools = [t.schema for t in self.registry.visible()]
@@ -435,58 +457,10 @@ class Agent:
         return cachemod.request_tokens(self._build_request())
 
     def _manage_context(self) -> None:
-        cfg = self.config
-        n = self.context_tokens()
-        if cfg.compaction and n > cfg.compaction_trigger * cfg.context_window:
-            self._compact()
-            return
-        if cfg.clear_old_tool_results and n > cfg.clear_trigger_tokens:
-            self._clear_old_results()
-
-    def _clear_old_results(self) -> None:
-        tool_idx = [i for i, m in enumerate(self.messages) if m.role == "tool"]
-        cleared = 0
-        for i in tool_idx[: -self.config.clear_keep_last or None]:
-            m = self.messages[i]
-            if m.meta.get("cleared") or tokens.count(m.content) < 100:
-                continue
-            args = json.dumps(m.meta.get("args", {}), sort_keys=True)[:160]
-            where = f" Full output was saved to {m.meta['spill']}." if m.meta.get("spill") else ""
-            m.content = f"[cleared to save context: output of {m.name}({args}).{where} Re-run the call if you need it again.]"
-            m.meta["cleared"] = True
-            cleared += 1
-        if cleared:
-            self.stats["clears"] += 1
+        context.manage(self)
 
     def _compact(self) -> None:
-        self.stats["compactions"] += 1
-        history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in self.messages)
-        req = ModelRequest(system=prompts.COMPACT_SYSTEM, messages=[Message("user", history)], tools=[],
-                           purpose="compact", max_tokens=4000)
-        # The summary call itself can be too large; keep its input to the window.
-        budget = int(self.config.context_window * 0.9) * 4
-        if len(history) > budget:
-            req.messages = [Message("user", history[-budget:])]
-        resp = self.model.complete(req)
-        u = self.cache.account(req)
-        u.output_tokens = resp.usage.output_tokens
-        self.usage.add(u)
-        self.cache.reset()
-        keep = self.config.compaction_keep_last
-        tail_start = max(1, len(self.messages) - keep)
-        while tail_start < len(self.messages) and self.messages[tail_start].role != "assistant":
-            tail_start += 1
-        tail = self.messages[tail_start:]
-        recent_files = list(dict.fromkeys(reversed([m.meta.get("args", {}).get("path") for m in self.messages
-                                                    if m.name == "read_file" and m.meta.get("args")])))[:5]
-        parts = [self._initial_user_message(self.task_prompt), "[harness] Earlier context was compacted. Summary of work so far:", resp.text]
-        if self.ctx.todos:
-            parts.append("Todo list:\n" + meta.render_todos(self.ctx.todos))
-        if self.config.notes_memory and self.ctx.notes_path.exists():
-            parts.append("Your notes:\n" + self.ctx.notes_path.read_text())
-        if recent_files:
-            parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
-        self.messages = [Message("user", "\n\n".join(parts))] + tail
+        context.compact(self)
 
     # ------------------------------------------------------------------ checkpoints
     @property
@@ -497,6 +471,7 @@ class Agent:
         data = {
             "step": self.step, "task": self.task_prompt, "todos": self.ctx.todos,
             "read_state": self.ctx.read_state, "loaded_tools": sorted(self.ctx.loaded_tools),
+            "middleware": {type(m).__name__: m.state() for m in self.middleware},
             "messages": [{"role": m.role, "content": m.content, "tool_call_id": m.tool_call_id, "name": m.name,
                           "meta": {k: v for k, v in m.meta.items() if k in ("cleared", "error", "spill", "args")},
                           "tool_calls": [{"id": t.id, "name": t.name, "args": t.args} for t in m.tool_calls]}
@@ -515,6 +490,8 @@ class Agent:
         self.ctx.todos = data["todos"]
         self.ctx.read_state = data["read_state"]
         self.ctx.loaded_tools = set(data.get("loaded_tools", []))
+        for m in self.middleware:
+            m.load_state(data.get("middleware", {}).get(type(m).__name__, {}))
         self.messages = [Message(d["role"], d["content"], [ToolCall(t["id"], t["name"], t["args"]) for t in d["tool_calls"]],
                                  d["tool_call_id"], d["name"], d.get("meta", {})) for d in data["messages"]]
         self.messages.append(Message("user", "[harness] Resumed from a checkpoint after an interruption. "
