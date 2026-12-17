@@ -18,9 +18,9 @@ Off, with the reason:
 - context_reset: helps only where compaction fires (ws/context round 8, one weak case); needs a
   real small-window model to judge.
 - status_footer: append-only status line; the simulator cannot value it (ws/context round 17), live-run arm.
+  The round 4 rerun puts its sim cost at about $0.003 per episode with no gain.
 - repo_map: definition sites of symbols named in tool output; -11 to -18% steps, -6 to -11% cost on bugfix in the sim,
   no change elsewhere. Proposed for the preset in docs/proposals/context-round20.md.
-  The round 4 rerun puts its sim cost at about $0.003 per episode with no gain.
 - memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
   workspace, so it is opt-in.
 
