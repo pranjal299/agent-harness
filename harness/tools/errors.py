@@ -39,7 +39,8 @@ CLASSES = ("invalid_arguments", "unknown_tool", "not_found", "tool_failed", "per
 # Checked in order against the error's first line: the first match wins.
 _RULES: list[tuple[str, re.Pattern]] = [(c, re.compile(p, re.I)) for c, p in [
     ("verification_failed", r"not finished: verification failed|todo list still has open items"),
-    ("permission", r"permission denied|not allowed by policy|outside the workspace|outside the memory folder"),
+    ("permission", r"permission denied|not allowed by policy|outside the workspace|outside the memory folder"
+                   r"|blocked by tool policy|was not approved\.|is blocked for the rest of this run"),
     ("timeout", r"timed out"),
     ("code_error", r"script raised|fix the script"),
     ("provider_error", r"reported an error|http error|connection (refused|reset)|transport error|server (exited|closed)"

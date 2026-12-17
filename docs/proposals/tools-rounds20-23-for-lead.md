@@ -167,3 +167,11 @@ docs/proposals/tools-round48.md.
 Focused reads now match acronyms both ways ("server sent events" finds `_read_sse`, "TTL" finds "time to live").
 Main bench 17/18 to 18/18; a held-out set of 10 stays 10/10. Ablation neutral. TOON table encoding dropped on
 published evidence (2–18% savings, about 9 pp accuracy cost). Details: tools-round49.md.
+
+## Round 50: escalate repeated refusals, remember refused hosts
+New flag `denial_escalation`: after 3 refusals in a row or 20 in a run, a note says refusals are decisions
+(mode `stop` also refuses later calls). Refused hosts are remembered, so a script that sends to one is refused.
+Bench: the script route past the command policy drops from 100% of runs to 16% (only when it comes first);
+0 false alarms in 200 ordinary runs; ablation neutral. Two items for the lead: the command policy can't see
+network calls inside scripts (use bash_egress_proxy), and planning's backtrack tells the model to "try a
+different approach" after refusals. Details: tools-round50.md.
