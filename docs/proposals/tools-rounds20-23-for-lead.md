@@ -104,3 +104,11 @@ listed in .harness/jobs/kept.json; scratch jobs are stopped as before. Graders t
 after the run: 2/5 to 5/5. Asks: a core run-end hook calling `shell.end_run_jobs(agent.ctx)` so scratch
 jobs don't leak between eval episodes in one process; an eval family with a service graded after the
 run. Details in tools-round40.md.
+
+## Round 41: MCP Events, poll delivery (flag `mcp_events`, on)
+
+Watch an MCP event once and wait for it instead of polling a status tool every turn (SEP-3415). Dedup by
+eventId, gap warning on truncation, cursor resume with maxAgeMs, fenced payloads, count-only turn notes.
+Inert unless a server declares the extension. Bench: 4 s CI wait 8 tool calls (no pause) or 5 (2 s
+sleeps) vs 2; 7 duplicates for a plain client vs 0. Ablation identical. Ask: an eval family with an
+outside wait. Details in tools-round41.md.
