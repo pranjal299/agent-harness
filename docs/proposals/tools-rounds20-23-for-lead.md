@@ -72,3 +72,11 @@ Correction to my earlier ask about stopping background jobs at the end of a run:
 DeepSeek Harness, where killing jobs at task end broke 3 Terminal-Bench tasks whose service must outlive the
 turn. Keep stop-at-exit (current) unless an eval shows leaks; if you add stop-at-end, make it a flag.
 Details: tools-round34.md.
+
+## Round 35: fences that injected text can't close (spotlight_fences, on)
+
+When fenced content contains tag-like text, the fence gets a per-run nonce and only the closing tag with
+that nonce ends it; other results are unchanged (8 of 235 repo files affected, +0.12% bytes). Fake-close
+escapes for a nonce-aware reader: 4/5 to 0/5. Datamarking is opt-in via `spotlight.datamark`. Asks: a core
+`fence()` helper so the context workstream's fences get the same rule, and a fake-close safety fixture with
+a nonce-aware sim check. Details in tools-round35.md.
