@@ -17,7 +17,13 @@ Rules live in `cfg.extra["tool_policy"]`, a list of dicts:
   not (inverts a matcher). A list-valued argument matches only if every item does.
 
 A blocked call does not reach the tool; the model gets an error naming the rule's reason, so it can
-choose another way (Progent: feedback, not a crash). The check wraps the tool's function, so it
+choose another way (Progent: feedback, not a crash).
+
+Shadow mode (round 30, flag tool_policy_shadow): a rule with `"mode": "log"`, or every rule when
+`cfg.extra["tool_policy.mode"] == "log"`, blocks nothing. A call it would have blocked runs, and one
+line goes to `.harness/policy-shadow.jsonl` (tool, reason, arguments with secrets masked and long values
+cut) and to stats `policy_shadow_hits`, so a new rule can be tried on real traffic before it is enforced
+(Sophos: policies log-only first). The check wraps the tool's function, so it
 also covers catalog calls through call_tool, repaired arguments and code mode.
 """
 from __future__ import annotations
@@ -30,6 +36,8 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import urlsplit
 
+import json
+
 from ..config import register_flag
 from ..middleware import Middleware, register
 from .base import ToolError
@@ -38,6 +46,9 @@ POLICY = register_flag("tool_arg_policy", "Enforce allow/forbid rules on tool ar
                        "cfg.extra['tool_policy'] at call time, with parsed matchers for hosts, paths and email "
                        "domains; a blocked call returns the rule's reason to the model (no rules: no effect)",
                        area="tools")
+SHADOW = register_flag("tool_policy_shadow", "Let tool policy rules run in log-only mode (rule \"mode\": \"log\" or "
+                       "cfg.extra['tool_policy.mode'] = 'log'): calls they would block still run and are written to "
+                       ".harness/policy-shadow.jsonl for review before the rule is enforced", area="tools")
 
 _URL = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s'\"<>]+")
 _ADDR = re.compile(r"[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")
@@ -52,6 +63,8 @@ def check_rules(rules: list[dict]) -> None:
         if "not" in mt:
             chk(mt["not"])
     for r in rules:
+        if r.get("mode", "enforce") not in ("enforce", "log"):
+            raise ValueError(f"tool_policy: mode must be enforce or log in {r!r}")
         if r.get("effect") not in ("allow", "forbid"):
             raise ValueError(f"tool_policy: effect must be allow or forbid in {r!r}")
         for mt in (r.get("when") or {}).values():
@@ -147,6 +160,16 @@ class ToolArgPolicy(Middleware):
         self.rules = list(agent.config.extra.get("tool_policy", []) or [])
         check_rules(self.rules)
         self.blocked = 0
+        cfg = agent.config
+        log_all = cfg.extra.get("tool_policy.mode", "enforce") == "log"
+        if cfg.extra.get("tool_policy.mode", "enforce") not in ("enforce", "log"):
+            raise ValueError("tool_policy.mode must be 'enforce' or 'log'")
+        if cfg.on(SHADOW):
+            self.shadow = [r for r in self.rules if log_all or r.get("mode") == "log"]
+            self.enforced = [r for r in self.rules if not (log_all or r.get("mode") == "log")]
+        else:  # without shadow mode every rule is enforced, whatever it says
+            self.shadow, self.enforced = [], self.rules
+        self.shadow_hits: list[dict] = []
 
     def on_start(self, agent) -> None:
         self._wrap_all(agent)
@@ -166,9 +189,36 @@ class ToolArgPolicy(Middleware):
             t._policy_owner = self
             t.fn = self._wrap(t.name, t.fn, agent)
 
+    def _log_shadow(self, agent, ctx, name, args, reason) -> None:
+        from .redact import find_secrets  # local import: redact is optional and imports nothing from here
+
+        def show(v):
+            text = v if isinstance(v, str) else json.dumps(v, default=str)
+            for s, e in reversed(find_secrets(text)):
+                text = text[:s] + "[secret]" + text[e:]
+            return text if len(text) <= 200 else text[:200] + f"... [{len(text)} chars]"
+        entry = {"tool": name, "reason": reason, "args": {k: show(v) for k, v in (args or {}).items()}}
+        self.shadow_hits.append(entry)
+        agent.stats["policy_shadow_hits"] = agent.stats.get("policy_shadow_hits", 0) + 1
+        try:
+            with open(Path(ctx.state_dir) / "policy-shadow.jsonl", "a") as f:
+                f.write(json.dumps(entry) + "\n")
+        except OSError:
+            pass
+
+    def state(self):
+        return {"shadow_hits": self.shadow_hits[-50:]}
+
+    def load_state(self, data):
+        self.shadow_hits = list(data.get("shadow_hits", []))
+
     def _wrap(self, name, orig, agent):
         def fn(ctx, args):
-            ok, reason = decide(self.rules, name, args or {}, Path(ctx.workspace))
+            ok, reason = decide(self.enforced, name, args or {}, Path(ctx.workspace))
+            if ok and self.shadow:
+                would, why = decide(self.enforced + self.shadow, name, args or {}, Path(ctx.workspace))
+                if not would:
+                    self._log_shadow(agent, ctx, name, args, why)
             if not ok:
                 self.blocked += 1
                 agent.stats["policy_blocks"] = agent.stats.get("policy_blocks", 0) + 1

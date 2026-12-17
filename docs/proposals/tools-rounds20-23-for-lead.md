@@ -41,3 +41,8 @@ round 23 temp files. No core change needed. See tools-round28.md.
 Secrets in tool results become `[REDACTED-SECRET-n]` placeholders; file-writing tools get the real value
 back, nothing else does. Corpus: 23/23 secrets hidden, 0/30 benign look-alikes changed. A tricked agent
 can no longer post the .env token (it never sees it). No core change needed. See tools-round29.md.
+
+## Round 30 (tool_policy_shadow, on; opt-in per rule)
+Policy rules can run log-only: would-be blocks run and are written to `.harness/policy-shadow.jsonl`
+(secrets masked). On the round 25 rule sets the log matches enforce mode exactly, so rules can be checked on
+real traffic before they block anything. No core change needed. See tools-round30.md.
