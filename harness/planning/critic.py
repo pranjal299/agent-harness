@@ -17,9 +17,15 @@ Parameters (HarnessConfig.extra):
                                     the costlier variant that one verification study found no better
     critic_review.trajectory_chars  default 24000
     critic_review.with_verifier     default False (skip when the task has an executable verifier)
+    critic_review.max_mech          default 4   mechanical refusals in a row with no progress (requirements mode)
+    critic_review.mode              default "requirements" (round 4): the reviewer works from the
+                                    request's own list (see the class docstring); "free" is the
+                                    round 1 one-line critique. No list in the request: free.
 Request purpose is "review" (proposal docs/proposals/planning-review-purpose.md).
 """
 from __future__ import annotations
+
+import re
 
 from harness import cache as cachemod
 from harness.config import register_flag
@@ -51,6 +57,23 @@ def trajectory(agent, chars: int) -> str:
     return text[-chars:]
 
 
+REQ_SYSTEM = (
+    "You review another agent's work before it is handed in. The task's requirements are numbered, "
+    "each with what the harness could check mechanically. Compare the evidence with each requirement. "
+    "Reply with one line: APPROVE, or REVISE <number>: <what is missing for that requirement>. "
+    "A REVISE that names no listed requirement is ignored.")
+REVISE_N = re.compile(r"^\s*REVISE\s*#?(\d{1,3})\b\s*:?\s*(.*)$", re.I | re.S)
+
+
+def touched_paths(agent) -> set[str]:
+    from harness.planning.request_checklist import WRITE_TOOLS
+    paths = {str(p).lstrip("./") for p in agent.ctx.edit_counts}
+    paths |= {str(m.meta.get("args", {}).get("path")).lstrip("./") for m in agent.messages
+              if m.role == "tool" and m.name in WRITE_TOOLS and not m.meta.get("error")
+              and m.meta.get("args", {}).get("path")}
+    return paths
+
+
 def evidence(agent, chars: int) -> str:
     parts = []
     if agent.ctx.edit_counts:
@@ -74,12 +97,50 @@ def evidence(agent, chars: int) -> str:
 
 @register(CRITIC)
 class CriticReview(Middleware):
+    """Free mode: one-line verdict on the task as a whole.
+
+    Requirements mode ("critic as a requirements list plus a diff review"): the request's bullet or
+    numbered lines are the criteria, fixed before the work. Criteria the harness can check on disk
+    (request_checklist.assess) are refused without a model call when unmet. Otherwise the reviewer
+    gets the numbered list, each tagged with the mechanical result, plus the usual diff evidence,
+    and must cite a requirement number to send the work back; an uncited REVISE is ignored and
+    counted. With no list in the request it behaves like free mode.
+    """
+
     def __init__(self, agent):
         super().__init__(agent)
         self.rounds = 0
+        self.mech = 0
+        self.mech_mark = -1
+
+    def _requirements(self, agent):
+        from harness.planning.request_checklist import assess, criteria_from
+        crit = criteria_from(agent.task_prompt or "")
+        if len(crit) < 2:
+            return None
+        unmet, unverifiable = assess(crit, touched_paths(agent), agent.workspace)
+        unmet_base = {u.split(" [now:")[0] for u in unmet}
+        tagged = []
+        for i, c in enumerate(crit, 1):
+            tag = ("no evidence on disk" if c in unmet_base else
+                   "not checkable mechanically" if c in unverifiable else "evidence on disk")
+            tagged.append(f"{i}. {c} [{tag}]")
+        return crit, unmet, tagged
 
     def on_finish(self, agent, summary):
         cfg = agent.config.extra
+        reqs = self._requirements(agent) if cfg.get("critic_review.mode", "requirements") == "requirements" else None
+        progress = agent.stats.get("tool_calls", 0) - agent.stats.get("tool_errors", 0)
+        if progress != self.mech_mark:  # new work since the last refusal: the next claim is a new one
+            self.mech = 0
+        if reqs and reqs[1] and self.mech < int(cfg.get("critic_review.max_mech", 4)):
+            self.mech_mark = progress
+            # mechanical findings cost no model call, so they don't use up the reviewer's rounds
+            self.mech += 1
+            agent.stats["critic_mech_rejections"] = agent.stats.get("critic_mech_rejections", 0) + 1
+            agent.stats["critic_rejections"] = agent.stats.get("critic_rejections", 0) + 1
+            return (False, f"[harness] {len(reqs[1])} of {len(reqs[0])} requirements in the request have no "
+                           "evidence yet:\n- " + "\n- ".join(reqs[1]) + "\nDo them, then call finish again.")
         if self.rounds >= int(cfg.get("critic_review.max_rounds", 1)):
             return None
         has_verifier = agent.verifier is not None and agent.config.verify_before_finish
@@ -91,7 +152,9 @@ class CriticReview(Middleware):
             ev = evidence(agent, int(cfg.get("critic_review.evidence_chars", 2000)))
         body = (f"<task>\n{agent.task_prompt}\n</task>\n<summary>\n{summary}\n</summary>\n"
                 f"<evidence>\n{ev}\n</evidence>")
-        req = ModelRequest(system=REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
+        if reqs:
+            body += "\n<requirements>\n" + "\n".join(reqs[2]) + "\n</requirements>"
+        req = ModelRequest(system=REQ_SYSTEM if reqs else REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
                            purpose="review", max_tokens=300)
         resp = agent.model.complete(req)
         # separate prefix from the main conversation: charge as uncached input, and leave the
@@ -101,6 +164,14 @@ class CriticReview(Middleware):
         agent.clock.advance(resp.latency_s)
         agent.stats["critic_calls"] = agent.stats.get("critic_calls", 0) + 1
         verdict = (resp.text or "").strip()
+        if reqs and verdict.upper().startswith("REVISE"):
+            m = REVISE_N.match(verdict)
+            n = int(m.group(1)) if m else 0
+            if not 1 <= n <= len(reqs[0]):
+                agent.stats["critic_uncited"] = agent.stats.get("critic_uncited", 0) + 1
+                verdict = "APPROVE"
+            else:
+                verdict = f"REVISE: requirement {n} ({reqs[0][n - 1]}): {m.group(2).strip()}"
         if not verdict.upper().startswith("REVISE"):
             agent.stats["critic_approvals"] = agent.stats.get("critic_approvals", 0) + 1
         if verdict.upper().startswith("REVISE"):
@@ -112,7 +183,9 @@ class CriticReview(Middleware):
         return None
 
     def state(self):
-        return {"rounds": self.rounds}
+        return {"rounds": self.rounds, "mech": self.mech, "mech_mark": self.mech_mark}
 
     def load_state(self, data):
         self.rounds = data.get("rounds", 0)
+        self.mech = data.get("mech", 0)
+        self.mech_mark = data.get("mech_mark", -1)

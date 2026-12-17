@@ -101,8 +101,10 @@ def _verify_arms(*base_mods):
         (f"recommended{tag} (A/A)", rcfg(*base_mods)),
         (f"+completion_checklist{tag}", rcfg(*base_mods, "+completion_checklist")),
         (f"+request_checklist{tag}", rcfg(*base_mods, "+request_checklist")),
-        (f"+critic_review diff{tag}", rcfg(*base_mods, "+critic_review")),
-        (f"+critic_review trajectory{tag}", rcfg(*base_mods, "+critic_review", critic_review__evidence="trajectory")),
+        (f"+critic_review diff{tag}", rcfg(*base_mods, "+critic_review", critic_review__mode="free")),
+        (f"+critic_review trajectory{tag}", rcfg(*base_mods, "+critic_review", critic_review__mode="free",
+                                                  critic_review__evidence="trajectory")),
+        (f"+critic_review requirements{tag}", rcfg(*base_mods, "+critic_review", critic_review__mode="requirements")),
     ]
 
 
@@ -121,7 +123,8 @@ def _job(args):
     r = runner.run_episode(task_cls, seed, config, profile)
     d = {k: r[k] for k in ("success", "steps", "cost", "sim_time", "input_tokens", "error")}
     st = r.get("stats") or {}
-    d.update({k: st.get(k, 0) for k in ("critic_calls", "critic_rejections", "critic_approvals")})
+    d.update({k: st.get(k, 0) for k in ("critic_calls", "critic_rejections", "critic_approvals",
+                                        "critic_mech_rejections", "critic_uncited")})
     return exp, vname, profile, seed, d
 
 
