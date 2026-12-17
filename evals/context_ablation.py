@@ -45,6 +45,11 @@ def configs() -> dict[str, HarnessConfig]:
     out["+episode_eviction"] = full.with_("episode_eviction")
     out["+episode_eviction,-clear_old_tool_results"] = full.with_("episode_eviction").without("clear_old_tool_results")
     out["+episode_eviction,-notes_memory"] = full.with_("episode_eviction").without("notes_memory")
+    # Round 4: archive cleared output of tools that cannot simply be re-run.
+    out["+archive_cleared"] = full.with_("archive_cleared")
+    out["-notes_memory"] = full.without("notes_memory")
+    out["+archive_cleared,-notes_memory"] = full.with_("archive_cleared").without("notes_memory")
+    out["+archive_cleared,+episode_eviction"] = full.with_("archive_cleared", "episode_eviction")
     out["+episode_eviction@8k"] = replace(full.with_("episode_eviction"),
                                           extra={**full.extra, "context.episode_trigger_tokens": 8_000})
     return out
@@ -54,6 +59,9 @@ def task_family(name: str):
     """longread and bugfix from this branch; needle straight from the ws/evals branch (read-only)."""
     if name == "longread":
         return LongReadTask
+    if name == "benchreport":
+        from evals.tasks.benchreport import BenchReportTask
+        return BenchReportTask
     if name == "bugfix":
         from evals.tasks.bugfix import BugfixTask
         return BugfixTask
@@ -76,8 +84,11 @@ FAMILY = os.environ.get("CTX_FAMILY", "longread")
 
 def _job(args):
     name, cfg, prof, seed = args
-    r = run_episode(task_family(FAMILY), seed, cfg, prof)
+    cls = task_family(FAMILY)
+    r = run_episode(cls, seed, cfg, prof)
+    parts = getattr(cls, "PARTS", {}).get(f"{cls.family}-{seed}", {})
     return name, prof, seed, {k: r[k] for k in ("success", "cost", "steps", "cache_ratio", "error")} | {
+        "parts": parts,
         "peak": r["stats"].get("peak_context", 0), "compactions": r["stats"].get("compactions", 0),
         "clears": r["stats"].get("clears", 0)}
 
@@ -142,9 +153,11 @@ def main(argv=None):
                 "cache": round(sum(cur[s]["cache_ratio"] for s in seeds) / len(seeds), 2),
                 "peak": round(sum(cur[s]["peak"] for s in seeds) / len(seeds)),
                 "compact": round(sum(cur[s]["compactions"] for s in seeds) / len(seeds), 2),
+                "baseline_ok": (round(100 * sum(bool(cur[s]["parts"].get("baseline")) for s in seeds) / len(seeds))
+                                if any(cur[s].get("parts") for s in seeds) else "-"),
                 "errors": sum(1 for s in seeds if cur[s]["error"] and cur[s]["error"].startswith(("context", "HARNESS"))),
             })
-    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "errors"]
+    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "baseline_ok", "errors"]
     w = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in cols}
     print(" | ".join(c.ljust(w[c]) for c in cols))
     for r in rows:

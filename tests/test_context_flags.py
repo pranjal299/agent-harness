@@ -110,3 +110,34 @@ class EpisodeEvictionTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.assertFalse(HarnessConfig.full().on("episode_eviction"))
+
+
+class ArchiveClearedTest(unittest.TestCase):
+    def _run(self, cfg):
+        cfg = dataclasses.replace(cfg, clear_trigger_tokens=1_500, clear_keep_last=1)
+        script = [call("bash", command="cat f0.txt"), call("read_file", path="f1.txt"),
+                  call("bash", command="cat f2.txt"), call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+        res = a.run("run")
+        return a, res
+
+    def test_command_output_is_archived_with_a_pointer(self):
+        a, res = self._run(_cfg().with_("archive_cleared"))
+        first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
+        self.assertTrue(first.content.startswith("[cleared to save context"))
+        self.assertIn(".harness/archive/bash_1.txt", first.content)
+        self.assertIn("MARKER-0", (a.workspace / first.meta["archive"]).read_text())
+        self.assertEqual(res.stats.get("archived"), 1)
+
+    def test_exploration_output_is_not_archived(self):
+        a, _ = self._run(_cfg().with_("archive_cleared"))
+        read = [m for m in a.messages if m.role == "tool" and m.name == "read_file"][0]
+        self.assertIn("Re-run the call", read.content)
+        self.assertNotIn("archive", read.meta)
+
+    def test_off_by_default_and_wording_unchanged(self):
+        self.assertFalse(HarnessConfig.full().on("archive_cleared"))
+        a, res = self._run(_cfg())
+        first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
+        self.assertIn("Re-run the call if you need it again.]", first.content)
+        self.assertNotIn("archived", res.stats)
