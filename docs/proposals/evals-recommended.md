@@ -7,4 +7,4 @@ Only flags with significant harm and no offsetting gain are proposed off. Flags 
 RECOMMENDED_OFF: tuple[str, ...] = ()
 ```
 
-No evidence yet: `actionable_errors`, `budget_warnings`, `checkpointing`, `clear_old_tool_results`, `code_mode`, `compaction`, `edit_lint`, `env_bootstrap`, `fuzzy_edit`, `injection_guard`, `keep_errors`, `loop_detection`, `parallel_tools`, `permissions`, `skills`, `spill_to_file`, `stale_edit_check`, `subagents`, `todo_recitation`, `tool_examples`, `tool_search`.
+No evidence yet: `actionable_errors`, `budget_warnings`, `checkpointing`, `clear_old_tool_results`, `code_mode`, `compaction`, `env_bootstrap`, `fuzzy_edit`, `injection_guard`, `loop_detection`, `parallel_tools`, `read_window`, `skills`, `spill_to_file`, `subagents`, `todo_recitation`, `tool_examples`.

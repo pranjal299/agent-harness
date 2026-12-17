@@ -101,6 +101,7 @@ def flag_effects(eps: list[dict]) -> dict:
             changed = sum(any(_val(a, m) != _val(b, m) for m in METRICS) for a, b in pairs)
             eff["changed_share"] = changed / len(pairs) if pairs else 0.0
             eff["pairs"] = len(pairs)
+            eff["base_cost"] = mean(_val(r, "cost") for r in full)
             out[f][p] = eff
     return out
 
@@ -139,6 +140,9 @@ def group_effects(eps: list[dict]) -> dict:
     return out
 
 
+MATERIAL_COST = 0.01
+
+
 def verdict(per_profile: dict) -> tuple[str, str]:
     helps, cost_helps, harms, notes = [], [], [], []
     exercised = any(e["changed_share"] > 0 for e in per_profile.values())
@@ -146,15 +150,18 @@ def verdict(per_profile: dict) -> tuple[str, str]:
     for p, e in per_profile.items():
         s, c = e["success"], e["cost"]
         strict = e.get("success_strict", {}).get("significant", False)
+        # a cost change counts only if it is significant AND material: at least 1% of the full config's
+        # mean cost (the A/A check shows run-to-run cost noise of a few hundredths of a cent)
+        material = abs(c["delta"]) >= MATERIAL_COST * e.get("base_cost", 0.0)
         if s["significant"] and s["delta"] > 0:
             helps.append(f"+{100 * s['delta']:.0f}pp success on {p}")
             robust |= strict
-        elif c["significant"] and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
+        elif c["significant"] and material and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
             cost_helps.append(f"cuts cost ${-c['delta']:.4f}/episode on {p}")
         if s["significant"] and s["delta"] < 0:
             harms.append(f"{100 * s['delta']:.0f}pp success on {p}")
             robust |= strict
-        elif c["significant"] and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
+        elif c["significant"] and material and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
             notes.append(f"adds ${c['delta']:.4f}/episode on {p} with no significant success gain")
     tag = " (survives correction for multiple comparisons)" if robust else (
         " (not significant after correcting for multiple comparisons)" if helps or harms else "")
