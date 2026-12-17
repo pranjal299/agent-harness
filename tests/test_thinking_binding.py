@@ -16,7 +16,8 @@ class ThinkingBindingTest(unittest.TestCase):
         t = ThinkingBinding()
         for msgs in ([U], [U, A1, T1], [U, A1, T1, A2, T2]):
             t.observe(_req(msgs))
-        self.assertEqual(t.stats(), {"thinking_turns": 2, "thinking_invalidated": 0, "thinking_edit_requests": 0})
+        self.assertEqual(t.stats(), {"thinking_turns": 2, "thinking_invalidated": 0, "thinking_edit_requests": 0,
+                                     "thinking_recent_slots": 3, "thinking_recent_kept": 3})
 
     def test_editing_an_old_result_invalidates_later_turns_once(self):
         t = ThinkingBinding()
