@@ -46,3 +46,9 @@ can no longer post the .env token (it never sees it). No core change needed. See
 Policy rules can run log-only: would-be blocks run and are written to `.harness/policy-shadow.jsonl`
 (secrets masked). On the round 25 rule sets the log matches enforce mode exactly, so rules can be checked on
 real traffic before they block anything. No core change needed. See tools-round30.md.
+
+## Round 31: taint guard (`taint_guard`)
+After an open-world MCP tool or MCP resource read runs, outward MCP calls need `taint_guard.approve` to say
+yes, or are refused with `taint_guard.mode = "block"`. No effect until configured. Bench: injected sends 2/2
+to 0/2; prompts 4 instead of 5 for always-ask; block mode also stops 2 of 5 user-asked calls. Suggest block
+mode for unattended presets. Details: tools-round31.md.

@@ -345,6 +345,8 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
     t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
+    t.open_world = ann.get("openWorldHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true
+    t.destructive = ann.get("destructiveHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true
     return t
 
 
