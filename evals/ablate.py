@@ -7,6 +7,7 @@ Config sets ("--configs"):
   loo    full, minimal, and full-without-each-flag ("-flag")   <- the keep/drop evidence
   solo   minimal, and minimal-with-each-flag ("+flag")
   all    loo + solo
+  groups full and minimal with each idea group (evals/suite.py GROUPS) removed / added alone
   a comma list of names, e.g. "full,-compaction,+subagents"
 
 Flags come from config.all_flags(), so flags that workstreams register are picked up without
@@ -41,6 +42,10 @@ def config_names(spec: str, families_flags: list[str] | None = None) -> list[str
         return ["full", "minimal"] + [f"-{f}" for f in flags]
     if spec == "solo":
         return ["minimal"] + [f"+{f}" for f in flags]
+    if spec == "groups":
+        from evals.suite import GROUPS
+
+        return ["full", "minimal"] + [f"-@{g}" for g in GROUPS] + [f"+@{g}" for g in GROUPS]
     if spec == "all":
         return ["full", "minimal"] + [f"-{f}" for f in flags] + [f"+{f}" for f in flags]
     return [s.strip() for s in spec.split(",") if s.strip()]

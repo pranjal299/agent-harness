@@ -77,7 +77,7 @@ def flag_effects(eps: list[dict]) -> dict:
     by: dict[tuple[str, str], list[dict]] = defaultdict(list)
     for r in eps:
         by[(r["config"], r["profile"])].append(r)
-    flags = sorted({c[1:] for c, _ in by if c.startswith("-")})
+    flags = sorted({c[1:] for c, _ in by if c.startswith("-") and "@" not in c and "," not in c})
     profiles = sorted({p for _, p in by})
     out: dict = {}
     for f in flags:
@@ -102,6 +102,40 @@ def flag_effects(eps: list[dict]) -> dict:
             eff["changed_share"] = changed / len(pairs) if pairs else 0.0
             eff["pairs"] = len(pairs)
             out[f][p] = eff
+    return out
+
+
+def solo_effects(eps: list[dict]) -> dict:
+    """flag -> profile -> paired delta of ((+flag) - minimal): does the idea help on its own?"""
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in eps:
+        by[(r["config"], r["profile"])].append(r)
+    out: dict = {}
+    for f in sorted({c[1:] for c, _ in by if c.startswith("+") and "@" not in c and "," not in c}):
+        out[f] = {}
+        for p in sorted({p for _, p in by}):
+            base, on = by.get(("minimal", p)), by.get((f"+{f}", p))
+            if base and on:
+                out[f][p] = {m: paired_delta(_series(on, m), _series(base, m)) for m in ("success", "cost")}
+    return out
+
+
+def group_effects(eps: list[dict]) -> dict:
+    """group -> profile -> {"loo": full - (-@g), "solo": (+@g) - minimal} success deltas."""
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in eps:
+        by[(r["config"], r["profile"])].append(r)
+    out: dict = {}
+    for g in sorted({c[2:] for c, _ in by if c.startswith(("-@", "+@"))}):
+        out[g] = {}
+        for p in sorted({p for _, p in by}):
+            e = {}
+            if by.get(("full", p)) and by.get((f"-@{g}", p)):
+                e["loo"] = paired_delta(_series(by[("full", p)], "success"), _series(by[(f"-@{g}", p)], "success"))
+                e["loo_cost"] = paired_delta(_series(by[("full", p)], "cost"), _series(by[(f"-@{g}", p)], "cost"))
+            if by.get(("minimal", p)) and by.get((f"+@{g}", p)):
+                e["solo"] = paired_delta(_series(by[(f"+@{g}", p)], "success"), _series(by[("minimal", p)], "success"))
+            out[g][p] = e
     return out
 
 
@@ -142,7 +176,7 @@ def verdict(per_profile: dict) -> tuple[str, str]:
 def analyze(eps: list[dict]) -> dict:
     effects = flag_effects(eps)
     verdicts = {f: dict(zip(("verdict", "why"), verdict(pp))) for f, pp in effects.items()}
-    return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts,
+    return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts, "solo": solo_effects(eps), "groups": group_effects(eps),
             "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
             "instances": len({_key(r)[0] for r in eps}), "episodes": len(eps)}
 
@@ -195,6 +229,28 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
             vals = [pp[p]["by_family"].get(fam, 0.0) for p in pp if fam in pp[p]["by_family"]] if (pp := a["effects"][f]) else []
             cells.append(f"{100 * mean(vals):+.0f}pp" if vals else "–")
         L.append(f"| `{f}` | " + " | ".join(cells) + " |")
+    if a.get("groups"):
+        from evals.suite import GROUPS
+
+        L += ["", "## Idea groups", "", "Overlapping ideas judged together. LOO: full minus full-without-group. "
+              "Solo: minimal-plus-group minus minimal.", "",
+              "| group | members | " + " | ".join(f"{p} LOO Δ success" for p in profs) + " | "
+              + " | ".join(f"{p} solo Δ success" for p in profs) + " |",
+              "|---|---|" + "---|" * (2 * len(profs))]
+        for g, pp in sorted(a["groups"].items()):
+            loo = [_d(pp[p]["loo"], pct=True) if "loo" in pp.get(p, {}) else "–" for p in profs]
+            solo = [_d(pp[p]["solo"], pct=True) if "solo" in pp.get(p, {}) else "–" for p in profs]
+            L.append(f"| {g} | {', '.join(GROUPS.get(g, ()))} | " + " | ".join(loo + solo) + " |")
+    if a.get("solo"):
+        L += ["", "## Solo effects (minimal plus one flag, minus minimal)", "",
+              "Leave-one-out hides ideas that overlap (output cap, spill, read window, clearing and compaction all "
+              "keep context small, so removing one alone changes little). This table shows each idea on its own.", "",
+              "| flag | " + " | ".join(f"{p} Δ success" for p in profs) + " | Δ cost/episode (mean over profiles) |",
+              "|---|" + "---|" * (len(profs) + 1)]
+        for f, pp in sorted(a["solo"].items()):
+            cells = [_d(pp[p]["success"], pct=True) if p in pp else "–" for p in profs]
+            mc = mean(pp[p]["cost"]["delta"] for p in pp) if pp else 0.0
+            L.append(f"| `{f}` | " + " | ".join(cells) + f" | ${mc:+.4f} |")
     L += ["", "## Flag effects by profile", "",
           "| flag | profile | Δ success | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |",
           "|---|---|---|---|---|---|---|"]
