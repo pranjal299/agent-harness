@@ -34,6 +34,12 @@ STATUS_FOOTER = register_flag(
     "Append a numbers-only status line (turn, context used, cost so far) to the newest tool result each turn; "
     "append-only, so the cache and preserved thinking are untouched (Freehand)",
     area="context", default=False)  # off: the simulator cannot value it; live-run arm (context-round17.md)
+REPO_MAP = register_flag(
+    "repo_map",
+    "Give the model a map of where things are defined: a token-capped symbol map in the first message, and, "
+    "after each tool result, the definition sites of known symbols that result names (Aider-style ranking "
+    "by mention). Both are append-only",
+    area="context", default=False)
 CONTEXT_RESET = register_flag(
     "context_reset",
     "When compaction triggers, drop the history without asking the model for a summary: keep the task, "
@@ -46,6 +52,9 @@ DEFAULTS = {
     "rehydrate_tokens": 6_000,
     "episode_trigger_tokens": 8_000,  # was 16k; 8k = 4k with batched_clearing on, cheaper suite-wide (context-round13.md)
     "clear_at_least": 4_000,
+    "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
+    "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined
+    "repo_map_live_max": 6,    # repo_map: most definition sites per note
     "evict_requires_use": True,  # episode_eviction: evict a result only once a later action carries one of its identifiers (context-round9.md)
     "evict_max_age": 0,      # evict_requires_use: evict an unused result anyway after this many later actions (0 = never)
     "evict_common_min": 4,   # evict_requires_use: identifiers in this many results are boilerplate (0 = off)
