@@ -156,3 +156,12 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   about one step, +1pp success: keep off. critic_review: no measurable effect over the verifier in the
   sim (the simulated critic finds what the verifier finds); it needs a real-model run to judge.
   todo_recitation off: -4pp success, detection 85 to 94%, cheaper per solved task ($0.156).
+
+## Round 6 (ws/evals)
+
+- Report now splits success variance into model, harness, interaction, task and rest, and keeps cost
+  and simulated time beside pass rate in every headline (ShellBench note from the papers watch).
+- r3m6: model 7%, harness 7% (2% without the bare harness), interaction 0%. r5_verify: model 4 to 5%,
+  harness 38% (13% without bare). The sim's profiles span far less than real models (ShellBench: model
+  95.7%, harness 0.36%), so simulated harness gains are upper bounds on what carries over.
+  Details: docs/proposals/evals-round6-variance-report.md.
