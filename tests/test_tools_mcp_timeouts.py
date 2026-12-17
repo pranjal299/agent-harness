@@ -77,5 +77,53 @@ class McpTimeoutTest(unittest.TestCase):
                     cl.close()
 
 
+class McpHttpTimeoutTest(unittest.TestCase):
+    """Round 19: the same behaviour over streamable HTTP."""
+
+    def setUp(self):
+        from tests.fixtures.fake_mcp_http import FakeMCPHTTP
+        self.srv = FakeMCPHTTP()
+
+    def tearDown(self):
+        self.srv.stop()
+
+    def client(self, progress=True, cancel=True, cap=2.0):
+        from harness.tools.mcp import MCPHTTPClient
+        c = MCPHTTPClient(self.srv.url, name="web", request_timeout_s=0.4)
+        c.progress_resets_timeout, c.cancel_on_timeout, c.max_call_s = progress, cancel, cap
+        return c
+
+    def test_progress_keeps_long_call_alive(self):
+        with self.client() as c:
+            text, err, _ = c.call_tool("work", {"seconds": 1.0, "progress": True, "effect": "a"})
+        self.assertFalse(err, text)
+        self.assertEqual(self.srv.effects, ["a"])
+
+    def test_cancel_stops_the_job(self):
+        with self.client(progress=False) as c:
+            text, err, _ = c.call_tool("work", {"seconds": 1.0, "effect": "a"})
+            self.assertTrue(err)
+            self.assertIn("cancel", text)
+            time.sleep(1.0)
+        self.assertEqual(self.srv.effects, [])
+
+    def test_old_behaviour_leaves_ghost(self):
+        with self.client(progress=False, cancel=False) as c:
+            _, err, _ = c.call_tool("work", {"seconds": 1.0, "effect": "a"})
+            self.assertTrue(err)
+            time.sleep(1.0)
+        self.assertEqual(self.srv.effects, ["a"])
+
+    def test_cap_stops_endless_progress(self):
+        with self.client(cap=1.0) as c:
+            t0 = time.monotonic()
+            text, err, _ = c.call_tool("work", {"seconds": 20, "progress": True})
+            took = time.monotonic() - t0
+            self.assertTrue(err)
+            self.assertLess(took, 1.6)
+            text2, err2, _ = c.call_tool("add", {"a": 1, "b": 2})  # still usable
+        self.assertFalse(err2, text2)
+
+
 if __name__ == "__main__":
     unittest.main()

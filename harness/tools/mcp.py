@@ -208,6 +208,7 @@ class MCPClient:
                         self._pending.pop(rid, None)
                         prog = self._progress.get(token, (0, {}))[1]
                     self.counters["timeouts"] += 1
+                    self._abandon(rid)
                     note = ""
                     if prog.get("progress") is not None:
                         note = f" (last progress {prog.get('progress')}" + (f" of {prog['total']}" if prog.get("total") else "") + ")"
@@ -228,6 +229,9 @@ class MCPClient:
             e = resp["error"]
             raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})")
         return resp.get("result", {})
+
+    def _abandon(self, rid: int) -> None:
+        """Stop reading a request the client gave up on (the HTTP client closes its stream)."""
 
     def notify(self, method: str, params: dict | None = None) -> None:
         msg = {"jsonrpc": "2.0", "method": method}
@@ -342,6 +346,7 @@ class MCPHTTPClient(MCPClient):
         self.listen = listen  # open the standalone GET stream for server-initiated messages
         self._listen_resp = None
         self.listening = False
+        self._inflight: dict = {}  # request id -> open response, so a timed-out call can be dropped
 
     def start(self) -> "MCPHTTPClient":
         self._open = True
@@ -416,6 +421,23 @@ class MCPHTTPClient(MCPClient):
     def _send(self, msg: dict, _retried: bool = False) -> None:
         if not self._open:
             raise MCPError(f"MCP server {self.name!r} is not connected")
+        if (self.progress_resets_timeout or self.cancel_on_timeout) and "id" in msg and "method" in msg \
+                and msg["method"] != "initialize" and not _retried:
+            # POST in a worker so request()'s wait loop (progress resets, cap, cancel) applies over HTTP too
+            threading.Thread(target=self._post, args=(msg,), daemon=True).start()
+            return
+        self._post(msg, _retried)
+
+    def _abandon(self, rid: int) -> None:
+        resp = self._inflight.pop(rid, None)
+        if resp is not None:
+            try:
+                import socket
+                resp.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _post(self, msg: dict, _retried: bool = False) -> None:
         body = json.dumps(msg, separators=(",", ":")).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers=self._headers())
         try:
@@ -425,12 +447,27 @@ class MCPHTTPClient(MCPClient):
             e.close()
             if e.code == 404 and self.session_id and not _retried and msg.get("method") != "initialize":
                 self._initialize()  # session expired: start a new one and retry once
-                return self._send(msg, _retried=True)
+                return self._post(msg, _retried=True)
             self._fail(msg, f"HTTP {e.code} from MCP server {self.name!r}: {detail}")
             return
         except (urllib.error.URLError, OSError) as e:
             self._fail(msg, f"cannot reach MCP server {self.name!r}: {getattr(e, 'reason', e)}")
             return
+        rid = msg.get("id") if "method" in msg else None
+        if rid is not None:
+            self._inflight[rid] = resp
+        try:
+            self._read_response(msg, resp)
+        except OSError as e:
+            if rid is not None and rid in self._inflight:  # not abandoned: the stream broke or went quiet
+                self._fail(msg, f"MCP server {self.name!r} stream failed: {e}")
+        finally:
+            if rid is not None:
+                self._inflight.pop(rid, None)
+        if msg.get("method") == "initialize":
+            self.protocol_version = PROTOCOL_VERSION
+
+    def _read_response(self, msg: dict, resp) -> None:
         with resp:
             if msg.get("method") == "initialize":
                 self.session_id = resp.headers.get("Mcp-Session-Id") or None
@@ -443,8 +480,6 @@ class MCPHTTPClient(MCPClient):
                 raw = resp.read()
                 if raw.strip():
                     self._dispatch(json.loads(raw))
-        if msg.get("method") == "initialize":
-            self.protocol_version = PROTOCOL_VERSION
 
     def _read_sse(self, resp) -> None:
         data: list[str] = []

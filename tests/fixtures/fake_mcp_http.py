@@ -24,6 +24,8 @@ class FakeMCPHTTP:
         self.get_stream = False  # answer GET with an SSE stream fed by push(); else 405
         self.pushes: queue.Queue = queue.Queue()
         self.streams_open = 0
+        self.cancelled: set = set()
+        self.effects: list[str] = []
         self._stopping = False
         ids = itertools.count(1)
         outer = self
@@ -42,6 +44,32 @@ class FakeMCPHTTP:
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
                 self.wfile.write(data)
+
+            def _work(self, mid, p):
+                """Slow job streamed as SSE: progress every 0.1s, stops on cancel, then an effect."""
+                import time
+                a, token = p.get("arguments") or {}, (p.get("_meta") or {}).get("progressToken")
+                self.send_response(200)
+                self.send_header("Content-Type", "text/event-stream")
+                self.end_headers()
+                self.close_connection = True
+                steps = int(float(a.get("seconds", 1)) / 0.1)
+                try:
+                    for i in range(steps):
+                        time.sleep(0.1)
+                        if mid in outer.cancelled:
+                            return
+                        if token is not None and a.get("progress"):
+                            ev = {"jsonrpc": "2.0", "method": "notifications/progress",
+                                  "params": {"progressToken": token, "progress": i + 1, "total": steps}}
+                            self.wfile.write(f"data: {json.dumps(ev)}\n\n".encode())
+                            self.wfile.flush()
+                    outer.effects.append(a.get("effect", ""))
+                    res = {"jsonrpc": "2.0", "id": mid, "result": {"content": [{"type": "text", "text": "done"}]}}
+                    self.wfile.write(f"data: {json.dumps(res)}\n\n".encode())
+                    self.wfile.flush()
+                except OSError:
+                    outer.effects.append(a.get("effect", ""))  # client hung up; the job still ran to the end
 
             def do_GET(self):
                 outer.log.append(("GET", dict(self.headers), {}))
@@ -84,10 +112,14 @@ class FakeMCPHTTP:
                     return self._reply(400, {"error": "missing session"})
                 if sid not in outer.sessions:
                     return self._reply(404, {"error": "unknown session"})
+                if method == "notifications/cancelled":
+                    outer.cancelled.add(msg["params"]["requestId"])
                 if mid is None or method is None:  # notification or a response to our ping
                     if "result" in msg:
                         outer.pings_answered += 1
                     return self._reply(202)
+                if method == "tools/call" and msg["params"]["name"] == "work":
+                    return self._work(mid, msg["params"])
                 if method == "tools/call":
                     events = [{"jsonrpc": "2.0", "id": f"p{mid}", "method": "ping"},
                               {"jsonrpc": "2.0", "method": "notifications/progress", "params": {"progress": 1}},
