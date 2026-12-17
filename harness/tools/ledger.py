@@ -21,7 +21,8 @@ On a call with the same tool and arguments (the idempotency key) in the same tas
 
 The ledger is scoped to the task prompt, expires after `effect_ledger.ttl_s` (6 h), and is
 cleared once the run finishes, so the same request next week is not blocked. Tools a trusted MCP
-server marks idempotentHint, and names in `effect_ledger.exempt`, are skipped.
+server marks idempotentHint, names in `effect_ledger.exempt`, and harness tools marked `workspace_only` (they
+change only workspace files and check the state themselves, like undo_edit) are skipped.
 """
 from __future__ import annotations
 
@@ -41,6 +42,8 @@ FLAG = register_flag("effect_ledger", "Keep a durable ledger of calls with outsi
 
 def guarded(tool, cfg) -> bool:
     if tool.read_only or tool.name in set(cfg.extra.get("effect_ledger.exempt", [])):
+        return False
+    if getattr(tool, "workspace_only", False):  # changes only the workspace and checks its own state (undo_edit)
         return False
     if getattr(tool, "idempotent", False) and getattr(tool, "trusted_server", False):
         return False

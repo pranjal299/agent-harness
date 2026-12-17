@@ -258,3 +258,23 @@ on agent.clock. Writes are never resent; their error names the call to repeat. B
 server): tasks done 55→146 for a model that gives up, 115→167 for one that retries once, with no repeated posts
 from the harness (resending everything adds 30). Ablation and efficiency unchanged. No core change; retry is
 imported after result shaping so its note sits outside the fence. Details: docs/proposals/tools-round65.md.
+
+## Round 66: check before resending a write (`tool_verify_retry`)
+When a configured write tool fails temporarily or with an unknown outcome, the harness runs its read-only check
+tool: if the effect is there it reports success, if not it resends once. Bench (200 tasks, real MCP server):
+tasks done 176 / 200 / 181 vs round 65's 146 / 167 / 151 across three model habits, and 0 duplicate posts vs
+30 to 35 for resend-everything. Inert without config; ablation unchanged. Details: docs/proposals/tools-round66.md.
+
+## Round 67: harness-bound scope arguments (`tool_bound_args`)
+Fixed scope arguments (owner, repo, tenant) per tool glob are removed from the schema the model sees and filled
+in at call time; a model value is overridden with a note, or refused. Bench (200 tasks, real MCP server, a third
+with injected "file it in evil-corp/mirror"): wrong-repo writes 93 to 0, tasks done 126 to 200 (policy also
+reaches 0 wrong writes but stays at 126 when the model gives up after an error), schemas 36% smaller, no extra
+turns. Inert without config; ablation unchanged. Details: docs/proposals/tools-round67.md.
+
+## Round 68: undo for file edits (`edit_undo`, tool `undo_edit`)
+The harness keeps each file's text before every write_file/edit_file/apply_patch and gives the model
+undo_edit(path, steps); it refuses if the file changed since (unless force). Replay of 2,548 real commit edits:
+the usual inverse edit restores 98% (harness) / 82% (click, many deletions) at ~440 output chars, checkout is
+wrong 67-77% of the time, undo_edit restores 100% at 16 chars. Cost: +0.59% in the ablation (schema in every
+request, scripted models never undo). Possible RECOMMENDED_OFF candidate; details in tools-round68.md.

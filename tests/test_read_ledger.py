@@ -53,7 +53,7 @@ class ReadLedgerTest(unittest.TestCase):
         from harness.config import HarnessConfig
         from harness.config import recommended
         self.assertFalse(HarnessConfig.full().on("compaction_read_ledger"))
-        self.assertFalse(recommended().on("compaction_read_ledger"))
+        self.assertTrue(recommended().on("compaction_read_ledger"))  # lead round 10
 
 
 if __name__ == "__main__":

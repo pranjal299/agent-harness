@@ -125,15 +125,108 @@ class AgentTest(unittest.TestCase):
         self.assertFalse(hasattr(a2.registry.get("read_file"), "_retry_owner"))
 
 
+def board_tools(fails, lands, message="503 Service Unavailable"):
+    """A write tool that posts to a board (failing `fails` times; `lands` says whether a failed post still
+    lands) and a read-only check tool that reads the board."""
+    board, state = [], {"n": 0}
+
+    def post(ctx, args):
+        state["n"] += 1
+        failing = state["n"] <= fails
+        if not failing or lands:
+            board.append(args["line"])
+        if failing:
+            raise ToolError(message, "Try again.")
+        return "posted"
+    sch = {"type": "object", "properties": {"line": {"type": "string"}}, "required": ["line"]}
+    w = Tool(ToolSchema("ext_post", "post a line", sch), post, read_only=False)
+    w.external = True
+    c = Tool(ToolSchema("ext_board", "read the board", {"type": "object", "properties": {}}),
+             lambda ctx, args: "\n".join(board) or "(empty)", read_only=True)
+    return w, c, board, state
+
+
+CHECK = {"tool": "ext_post", "check": "ext_board", "expect": "{line}", "resend": True}
+
+
+class VerifyTest(AgentTest):
+    def _cfg(self, checks):
+        cfg = HarnessConfig.full()
+        cfg.extra["tool_verify_retry.checks"] = list(checks)
+        return cfg
+
+    def test_landed_reported_not_resent(self):
+        w, c, board, st = board_tools(1, lands=True)
+        a = self.agent([w, c], self._cfg([CHECK]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertFalse(err, out)
+        self.assertIn("shows it took effect", out)
+        self.assertEqual(board, ["hi"])
+        self.assertEqual(st["n"], 1)
+        self.assertEqual(a.stats["verify_landed"], 1)
+
+    def test_absent_resent_once(self):
+        w, c, board, st = board_tools(1, lands=False)
+        a = self.agent([w, c], self._cfg([CHECK]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertFalse(err, out)
+        self.assertEqual(board, ["hi"])
+        self.assertEqual(st["n"], 2)
+        self.assertIn("succeeded after 1 retry", out)
+
+    def test_absent_twice_gives_back(self):
+        w, c, board, st = board_tools(5, lands=False)
+        a = self.agent([w, c], self._cfg([CHECK]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertTrue(err)
+        self.assertEqual(st["n"], 2)
+        self.assertEqual(board, [])
+        self.assertIn("did not take effect", out)
+        self.assertIn("again later", out)
+
+    def test_no_resend_option(self):
+        w, c, board, st = board_tools(1, lands=False)
+        a = self.agent([w, c], self._cfg([dict(CHECK, resend=False)]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertTrue(err)
+        self.assertEqual(st["n"], 1)
+        self.assertIn("did not take effect. Call ext_post", out)
+
+    def test_ambiguous_error_checked(self):
+        w, c, board, st = board_tools(1, lands=True, message="connection lost; the call may or may not have taken "
+                                                             "effect")
+        a = self.agent([w, c], self._cfg([CHECK]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertIn("shows it took effect", out)
+        self.assertEqual(st["n"], 1)
+
+    def test_check_must_be_read_only(self):
+        w, c, board, st = board_tools(1, lands=False)
+        c.read_only = False
+        a = self.agent([w, c], self._cfg([CHECK]))
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertIn("did not send it again", out)  # falls back to round 65 note
+        self.assertEqual(st["n"], 1)
+
+    def test_flag_off_keeps_round65(self):
+        w, c, board, st = board_tools(1, lands=False)
+        cfg = self._cfg([CHECK]).without("tool_verify_retry")
+        cfg.extra["tool_verify_retry.checks"] = [CHECK]
+        a = self.agent([w, c], cfg)
+        _, out, err = self.run_call(a, "ext_post", line="hi")
+        self.assertIn("did not send it again", out)
+        self.assertEqual(st["n"], 1)
+
+
 class McpTest(unittest.TestCase):
     def setUp(self):
         self.ws = Path(tempfile.mkdtemp())
         self.addCleanup(shutil.rmtree, self.ws, True)
         self.log = self.ws / "post.log"
 
-    def run_with(self, script, cfg=None):
+    def run_with(self, script, cfg=None, env=None):
         conf = {"mcpServers": {"shop": {"command": sys.executable, "args": [FLAKY], "trusted": True,
-                                        "env": {"FLAKY_LOG": str(self.log)}}}}
+                                        "env": {"FLAKY_LOG": str(self.log), **(env or {})}}}}
         cfg = cfg or HarnessConfig.full()
         with mcp_config.load(conf, cfg, request_timeout_s=5) as loaded:
             agent = Agent(ScriptedModel(script + [[ToolCall("f", "finish", {"summary": "x"})]]), self.ws, cfg,
@@ -150,6 +243,17 @@ class McpTest(unittest.TestCase):
                         outs[0].index("succeeded after"))
         self.assertIn("did not send it again", outs[1])
         self.assertEqual(self.log.read_text().splitlines(), ["hello"])
+
+    def test_mcp_write_verified(self):
+        cfg = HarnessConfig.full()
+        cfg.extra["tool_verify_retry.checks"] = [{"tool": "shop__post", "check": "shop__log", "expect": "{line}",
+                                                  "resend": True}]
+        plan = '{"post:landed": [1, true], "post:lost": [1, false]}'
+        outs, _ = self.run_with([[ToolCall("a", "shop__post", {"line": "landed"})],
+                                 [ToolCall("b", "shop__post", {"line": "lost"})]], cfg, {"FLAKY_PLAN": plan})
+        self.assertIn("shows it took effect", outs[0])
+        self.assertIn("succeeded after 1 retry", outs[1])
+        self.assertEqual(self.log.read_text().splitlines(), ["landed", "lost"])
 
     def test_mcp_off(self):
         outs, _ = self.run_with([[ToolCall("a", "shop__price", {"sku": "A1"})]],
