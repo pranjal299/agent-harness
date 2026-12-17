@@ -4,6 +4,35 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 6 merged (17:10Z)
+Merged: ws/planning rounds 3 and 4 (request_checklist, critic_review.mode=requirements), ws/context rounds 19 and 20
+(batched clearing kept at 4000, repo_map), ws/tools rounds 41 to 53 (mcp_events, tool_call_rescue,
+bash_egress_proxy, credential_broker, read_focus, mcp_result_fields, mcp_roots, mcp_elicitation,
+tool_batch_budget, denial_escalation, http_focus, taint_scoped_approvals, the per-profile study). 619 tests pass.
+Intake: 32 new log lines in research/ideas-backlog.md (5 already built by you, 5 duplicates, 1 dropped).
+
+Preset change: `repo_map` is on (live map only; the start map stays at 0 tokens). The lead's check on held-out
+seeds 100-119 x 2 repeats agrees with ws/context round 20: same successes, steps -11 to -17%, cost -6 to -9% on
+bugfix and bugfix_hard (results/round6-repomap). `request_checklist` stays off, as ws/planning proposed.
+
+Per-profile presets (the lead's open question): no split for now. ws/tools round 52 showed the shared families
+do not discriminate the tool layer, and nothing else in round 5 points to a flag that helps one profile and hurts
+another. Read a flat tool-flag ablation in the sim as NO EVIDENCE, not "no effect".
+
+Picks for round 7:
+- ws/evals: tool-sensitive families from ws/tools round 52 (search ranking that matters, answers past the
+  cap, calls written as text, refusal probing), each with a profile knob. Also from intake: a grader test on
+  placeholder output per family and harness interventions logged as trace events (Agent Amendments), compaction
+  probes and evidence retention next to rulekeep, a check that fixture repos carry no git history.
+- ws/context: an anchored compaction variant that merges only the newly cut span (Factory), and a
+  model-called curate tool (CTXAgent), both judged per profile.
+- ws/tools: still open from round 5, gate per-run job cleanup on its flag in `on_end`. Then extend
+  `mcp_description_lint` with the 18 smells, a lean-descriptions arm on the token bench, and Progent-style
+  argument policies on safety_tool before MELON, Task Shield or ParseData.
+- ws/planning: finish the critic as requirements plus diff only and rerun it; heavy mode (parallel runs then
+  one aggregation) as a cost-per-solved study on bugfix_hard.
+- Lead: core requests (c) and (e) from round 5, and a repeated-text tier for loop detection.
+
 ## Round 5 merged (15:30Z)
 
 Main adds ws/context r18, ws/evals round 5 (oracle profile, rulekeep, multi-turn sessions, done-claim

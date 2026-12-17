@@ -6,6 +6,8 @@ Headline: `recommended` solves 96% (mid), 99% (strong) and 85% (weak) at $0.161 
 
 How to read the sizes: the three simulated models are much closer together than real ones, so harness effects here look far larger than on real models (ShellBench: model 95.7% of the variance, harness 0.36%; here model 5%, harness 11%). Read simulated gains as direction and rough ranking, not as real-model percentage points. The finish check is the first candidate for a real-model run once there is an API key and a yes for it.
 
+Since this run (round 6, main after 46de890): `repo_map` is on in `recommended` (live map only). A held-out check on bugfix and bugfix_hard (seeds 100-119, 2 repeats, 480 episodes) gave the same successes with steps -11 to -17% and cost -6 to -9% on every profile; other families have no source files to map. The tables below predate it.
+
 Families: benchreport, benchreport_bp, bugfix, bugfix_hard, catalog, checklist, fanout, longread, needle, needle_crash, planfan, planlist, planmaze, rulekeep, safety, safety_tool, stale, tools_catalog, tools_long_output · profiles: mid, strong, weak · task instances: 190 · episodes: 42180
 
 Simulated-model run (evals/simmodel.py): verdicts test harness mechanics against the failure modes the simulator models, not real model behaviour. Real-model runs need an API key.
