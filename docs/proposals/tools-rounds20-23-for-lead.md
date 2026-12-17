@@ -80,3 +80,12 @@ that nonce ends it; other results are unchanged (8 of 235 repo files affected, +
 escapes for a nonce-aware reader: 4/5 to 0/5. Datamarking is opt-in via `spotlight.datamark`. Asks: a core
 `fence()` helper so the context workstream's fences get the same rule, and a fake-close safety fixture with
 a nonce-aware sim check. Details in tools-round35.md.
+
+## Round 36: skills served over MCP (mcp_skills, on when a server declares the extension)
+
+mcp_load_skill and mcp_read_skill_file follow SEP-2640. They fetch only on use, verify every file's size
+and SHA-256, refuse unlisted files and mismatched frontmatter, and key skills by server label and uri.
+allowed-tools is ignored. Code-running tools and cross-server reads need an approver while a remote skill
+is loaded. In the bench, tampered or unlisted content reached the agent in 4 of 5 cases off and 0 on.
+Asks: merge remote skills into the core skills list, and add a compaction hook to end the loaded window.
+Details in tools-round36.md.
