@@ -209,3 +209,7 @@ the tool-search index; without that, recall@1 fell by up to 16 points. Details: 
 - When grep finds more than it shows, definition lines move to the top (cap unchanged). On the
   stdlib, the definition is in view 97% of the time instead of 37 to 58%; same on this repo and a
   held-out seed; no token change. Ablation identical. Details in docs/proposals/tools-round56.md.
+
+## Round 57: missing_path_hints
+
+A "File not found" from read_file, edit_file or apply_patch now names the likeliest intended file, and write_file notes when a new file nearly duplicates an existing path. On real trees the right file is suggested first in 89–100% of single-mistake cases, with 0–0.7% false hints on genuinely new paths. Inert in the scripted ablation (no misses occur). No core changes needed; needs `missing_path_hints` left on in the preset. Details: tools-round57.md.

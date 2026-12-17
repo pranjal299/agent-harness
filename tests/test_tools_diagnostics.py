@@ -157,8 +157,8 @@ class MiddlewareTest(unittest.TestCase):
         return Agent(ScriptedModel([]), self.ws, cfg)
 
     def run_call(self, a, name, **args):
-        out = a._execute_call(ToolCall(id=f"c{len(a.stats)}{name}", name=name, args=args))
-        return out if isinstance(out, str) else getattr(out, "content", str(out))
+        _, out, _ = a._execute_call(ToolCall(id=f"c{len(a.stats)}{name}", name=name, args=args))
+        return out
 
     def test_typo_edit_gets_note(self):
         a = self.agent()
