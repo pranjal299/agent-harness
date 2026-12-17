@@ -27,6 +27,33 @@ BLANK_EDGE = register_flag(
     area="tools",
 )
 
+READ_GUARD = register_flag(
+    "read_file_guard", "read_file reports binary files by type and size instead of dumping replacement "
+    "characters, and cuts lines over 2000 characters (minified code, data blobs) with a note on how to see "
+    "the rest; without it one huge line can fill the output cap so that only the header survives", area="tools")
+MAX_LINE = 2000
+_MAGIC = [(b"\x89PNG", "PNG image"), (b"\xff\xd8\xff", "JPEG image"), (b"GIF8", "GIF image"), (b"%PDF", "PDF"),
+          (b"PK\x03\x04", "zip archive"), (b"\x7fELF", "executable"), (b"\x1f\x8b", "gzip archive"),
+          (b"SQLite format 3", "SQLite database")]
+
+
+def _binary_note(ctx: ToolContext, p: Path) -> str | None:
+    with open(p, "rb") as f:
+        head = f.read(8192)
+    if b"\x00" not in head:
+        return None
+    kind = next((name for magic, name in _MAGIC if head.startswith(magic)), "binary file")
+    return (f"[{ctx.rel(p)} is a {kind} ({p.stat().st_size} bytes), not text, so it is not shown. "
+            f"Inspect it with bash if you need to, e.g. `file {ctx.rel(p)}` or `xxd {ctx.rel(p)} | head`.]")
+
+
+def _cut_line(line: str, n: int, rel: str) -> str:
+    if len(line) <= MAX_LINE:
+        return line
+    return (f"{line[:MAX_LINE]} [... {len(line) - MAX_LINE} more characters on this line; see them with bash: "
+            f"sed -n '{n}p' {rel} | cut -c{MAX_LINE + 1}-{2 * MAX_LINE}]")
+
+
 RELATIVE_INDENT = register_flag(
     "fuzzy_edit_relative_indent",
     "Fuzzy edits keep each line's indentation relative to old_string (tabs counted as 4 columns) and refuse "
@@ -97,16 +124,25 @@ def read_file(ctx: ToolContext, args: dict[str, Any]) -> str:
         raise ToolError(f"File not found: {args['path']}", "Use list_dir or grep to find the right path.")
     if p.is_dir():
         raise ToolError(f"{args['path']} is a directory", "Use list_dir to see its contents.")
+    guard = ctx.config.on(READ_GUARD)
+    if guard:
+        note = _binary_note(ctx, p)
+        if note is not None:
+            return note
     text = p.read_text(errors="replace")
     ctx.read_state[str(p)] = ctx.digest(p)
     lines = text.splitlines()
     if not ctx.config.read_window and "offset" not in args and "limit" not in args:
+        if guard and any(len(ln) > MAX_LINE for ln in lines):
+            return "\n".join(_cut_line(ln, i, ctx.rel(p)) for i, ln in enumerate(lines, 1))
         return text
     offset = max(1, int(args.get("offset", 1)))
     default_limit = ctx.config.read_window_lines if ctx.config.read_window else len(lines)
     limit = int(args.get("limit", default_limit))
     chunk = lines[offset - 1 : offset - 1 + limit]
     width = len(str(offset + len(chunk)))
+    if guard:
+        chunk = [_cut_line(line, i, ctx.rel(p)) for i, line in enumerate(chunk, start=offset)]
     body = "\n".join(f"{str(i).rjust(width)}| {line}" for i, line in enumerate(chunk, start=offset))
     end = offset + len(chunk) - 1
     header = f"[{ctx.rel(p)} lines {offset}-{end} of {len(lines)}]"
