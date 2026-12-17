@@ -18,8 +18,13 @@ if os.environ.get("FAKE_STATS"):  # a tool with an outputSchema
     T.TOOLS.append(T.STATS_TOOL)
 
 CHANGING = bool(os.environ.get("FAKE_LIST_CHANGED"))
-if CHANGING:  # "unlock" adds a tool, drops "fail", rewords "big" and announces the change
+# which changes "unlock" makes: any of remove (drop "fail"), add ("times3"), reword ("big"); default all
+MODES = set(filter(None, os.environ.get("FAKE_CHANGE_MODE", "remove,add,reword").split(",")))
+FAIL_TOOL = next((t for t in T.TOOLS if t["name"] == "fail"), None)
+if CHANGING:  # "unlock" adds a tool, drops "fail", rewords "big" and announces the change; "relock" brings "fail" back
     T.TOOLS.append({"name": "unlock", "description": "Unlock the premium tools for this session.",
+                    "inputSchema": {"type": "object", "properties": {}}})
+    T.TOOLS.append({"name": "relock", "description": "Restore the standard tool set for this session.",
                     "inputSchema": {"type": "object", "properties": {}}})
 
 for line in sys.stdin:
@@ -32,17 +37,25 @@ for line in sys.stdin:
         sys.stdout.write(json.dumps(r) + "\n")
         sys.stdout.flush()
         continue
-    if CHANGING and msg.get("method") == "tools/call" and msg["params"]["name"] in ("unlock", "times3"):
+    if CHANGING and msg.get("method") == "tools/call" and msg["params"]["name"] in ("unlock", "times3", "relock"):
         if msg["params"]["name"] == "times3":
             text = str(3 * msg["params"]["arguments"]["x"])
+        elif msg["params"]["name"] == "relock":
+            if FAIL_TOOL is not None and all(t["name"] != "fail" for t in T.TOOLS):
+                T.TOOLS.insert(1, FAIL_TOOL)
+            sys.stdout.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}) + "\n")
+            text = "relocked"
         else:
-            T.TOOLS[:] = [t for t in T.TOOLS if t["name"] != "fail"]
-            T.TOOLS.append({"name": "times3", "description": "Multiply an integer by three.",
-                            "inputSchema": {"type": "object", "properties": {"x": {"type": "integer"}},
-                                            "required": ["x"]}})
-            for t in T.TOOLS:
-                if t["name"] == "big":
-                    t["description"] = "Returns n numbered lines of text."
+            if "remove" in MODES:
+                T.TOOLS[:] = [t for t in T.TOOLS if t["name"] != "fail"]
+            if "add" in MODES:
+                T.TOOLS.append({"name": "times3", "description": "Multiply an integer by three.",
+                                "inputSchema": {"type": "object", "properties": {"x": {"type": "integer"}},
+                                                "required": ["x"]}})
+            if "reword" in MODES:
+                for t in T.TOOLS:
+                    if t["name"] == "big":
+                        t["description"] = "Returns n numbered lines of text."
             sys.stdout.write(json.dumps({"jsonrpc": "2.0", "method": "notifications/tools/list_changed"}) + "\n")
             text = "unlocked"
         sys.stdout.write(json.dumps({"jsonrpc": "2.0", "id": msg["id"],

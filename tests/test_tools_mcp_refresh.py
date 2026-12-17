@@ -30,7 +30,7 @@ class McpRefreshTest(unittest.TestCase):
     def run_agent(self, cfg):
         with mcp_config.load(CONF, cfg, request_timeout_s=5) as loaded:
             names = {t.name for t in loaded.tools}
-            self.assertEqual(names, {"fake__add", "fake__fail", "fake__big", "fake__unlock"})
+            self.assertEqual(names, {"fake__add", "fake__fail", "fake__big", "fake__unlock", "fake__relock"})
             script = [[call("fake__unlock")], [call("fake__times3", x=4)], [call("finish", summary="x")]]
             agent = Agent(ScriptedModel(script), self.ws, cfg, catalog=loaded.tools)
             res = agent.run("unlock, then triple 4")
@@ -44,7 +44,7 @@ class McpRefreshTest(unittest.TestCase):
         self.assertIn("removed fake__fail", outs[0])
         self.assertIn("updated fake__big", outs[0])
         self.assertIn("12", outs[1])
-        self.assertIsNone(agent.registry.get("fake__fail"))
+        self.assertTrue(agent.registry.get("fake__fail").masked)  # masked, not deleted (round 21)
         self.assertEqual(agent.registry.get("fake__big").schema.description, "Returns n numbered lines of text.")
         self.assertEqual(res.stats.get("mcp_refreshes"), 1)
         # the new tool went through the same trust step: no readOnlyHint, so not read-only

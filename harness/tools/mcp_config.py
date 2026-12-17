@@ -33,7 +33,7 @@ from pathlib import Path
 
 from ..config import HarnessConfig, register_flag
 from ..middleware import Middleware, register
-from .base import Tool
+from .base import Tool, ToolError
 from .mcp import MCPClient, MCPHTTPClient
 
 SANITIZE = register_flag("mcp_sanitize", "Rewrite MCP tool names to fit model APIs, strip invisible characters "
@@ -55,6 +55,12 @@ CANCEL = register_flag("mcp_cancel_on_timeout", "When an MCP call times out, sen
 TRUST = register_flag("mcp_annotations_need_trust", "Ignore MCP tool annotations (readOnlyHint and the like) unless "
                       "the server is marked \"trusted\": true in the config, as the MCP spec requires; untrusted "
                       "read-only tools then run one at a time and are never re-run", area="tools")
+
+MASK = register_flag("mcp_mask_removed_tools", "When an MCP server drops a tool the model can see, keep its schema "
+                     "listed byte for byte and make calls to it fail with a clear error, instead of deleting it: "
+                     "deleting a tool changes the tool block and re-bills every later tool, the system prompt "
+                     "and the whole conversation at cache-write price (Manus: mask, don't remove). At most "
+                     "mcp_mask.max_masked (16) per server; a tool the server brings back is restored", area="tools")
 
 _NAME_OK = re.compile(r"^[a-zA-Z0-9_-]{1,64}$")
 _SUSPICIOUS = re.compile(
@@ -198,17 +204,30 @@ def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None
     mine = {getattr(t, "remote_name", t.name): t for t in reg.all() if getattr(t, "mcp_client", None) is client}
     fresh = {t.remote_name: t for t in client.as_tools()}  # type: ignore[attr-defined]
     added, removed, changed = [], [], []
+    cap = int(cfg.extra.get("mcp_mask.max_masked", 16))
+    n_masked = sum(1 for t in mine.values() if getattr(t, "masked", False))
     for remote, old in mine.items():
-        if remote not in fresh:
+        if remote in fresh:
+            continue
+        if getattr(old, "masked", False):
+            continue  # still gone; already announced
+        in_prefix = not old.deferred or old.name in agent.ctx.loaded_tools
+        if cfg.on(MASK) and in_prefix and n_masked < cap:
+            mask_tool(old, client)
+            n_masked += 1
+        else:
             reg._tools.pop(old.name, None)
             agent.ctx.loaded_tools.discard(old.name)
-            removed.append(old.name)
+        removed.append(old.name)
     taken = set(reg.names())
     trusted = getattr(client, "trusted", False)
     warnings = [] if warnings is None else warnings
     for remote, t in fresh.items():
         if remote in mine:
             old = mine[remote]
+            if getattr(old, "masked", False):
+                unmask_tool(old)
+                added.append(old.name)
             desc = clean_description(t.schema.description, int(cfg.extra.get("mcp_sanitize.max_description", 1024))) \
                 if cfg.on(SANITIZE) else t.schema.description
             if (desc, t.schema.parameters) != (old.schema.description, old.schema.parameters):
@@ -223,6 +242,23 @@ def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None
         taken.add(t.name)
         added.append(t.name)
     return added, removed, changed
+
+
+def mask_tool(t: Tool, client) -> None:
+    """Keep `t` listed exactly as it was, but make it fail: the prompt-cache prefix stays intact."""
+    server = getattr(client, "name", "the server")
+    name = t.name
+
+    def gone(ctx, args):
+        raise ToolError(f"{name} is no longer offered by MCP server {server}; it stays listed only so the "
+                        f"prompt cache is kept", hint="Use another tool; calling this one again will fail the same way.")
+
+    t._mask_fn, t.fn, t.masked = t.fn, gone, True
+
+
+def unmask_tool(t: Tool) -> None:
+    t.fn, t.masked = t._mask_fn, False
+    del t._mask_fn
 
 
 @register(REFRESH)
@@ -257,7 +293,13 @@ class McpToolRefresh(Middleware):
             if added:
                 parts.append("added " + ", ".join(added) + (" (find them with search_tools)" if agent.has_catalog else ""))
             if removed:
-                parts.append("removed " + ", ".join(removed))
+                kept = [n for n in removed if getattr(agent.registry.get(n), "masked", False)]
+                gone = [n for n in removed if n not in kept]
+                if gone:
+                    parts.append("removed " + ", ".join(gone))
+                if kept:
+                    parts.append("removed " + ", ".join(kept) + " (still listed so the prompt cache holds, "
+                                 "but calls to " + ("them" if len(kept) > 1 else "it") + " now fail)")
             if changed:
                 parts.append("updated " + ", ".join(changed))
             if parts:
