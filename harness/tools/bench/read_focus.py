@@ -49,11 +49,25 @@ QUESTIONS = [
     ("harness/tools/fs.py", "refuse to save a python file with syntax errors", ["def _lint"]),
     ("harness/tools/fs.py", "detect binary files before reading", ["def _binary_note"]),
 ]
+# Written in round 49 after the acronym change, before it was run on them, and never tuned on: a check that
+# the change does not only fit the question it was made for.
+HELD_OUT = [
+    ("harness/tools/redact.py", "replace secrets with placeholders in text", ["def redact("]),
+    ("harness/tools/redact.py", "put the real values back when writing a file", ["def _restore"]),
+    ("harness/tools/redact.py", "decide whether a string looks like a real secret", ["def _plausible"]),
+    ("harness/tools/mcp_config.py", "expand environment variables in server settings", ["def _expand"]),
+    ("harness/tools/mcp_config.py", "warn about tool descriptions that are too short", ["def lint_description"]),
+    ("harness/tools/mcp_config.py", "hide a tool the server removed", ["def mask_tool"]),
+    ("harness/tools/mcp_config.py", "flag descriptions that look like prompt injection", ["def suspicious"]),
+    ("harness/tools/shell.py", "strip ANSI colour codes and progress bars from output", ["def clean_output"]),
+    ("harness/tools/mcp.py", "check whether a task passed its TTL", ["def _expired"]),
+    ("harness/tools/mcp.py", "time to live of a cached tool list", ["def _ttl_s"]),
+]
 
 
 def _corpus(ws: Path) -> str:
     source = f"commit {PIN}"
-    for rel in sorted({q[0] for q in QUESTIONS}):
+    for rel in sorted({q[0] for q in QUESTIONS + HELD_OUT}):
         dst = ws / rel
         dst.parent.mkdir(parents=True, exist_ok=True)
         try:
@@ -67,6 +81,20 @@ def _corpus(ws: Path) -> str:
 
 def _defined(out: str, targets: list[str]) -> bool:
     return any(t in out for t in targets)
+
+
+def held_out(ws: Path) -> None:
+    from harness.tools import focus as fo
+    print(f"\nheld-out questions ({len(HELD_OUT)}), focus read with and without acronym matching:")
+    for on in (False, True):
+        fo.ACRONYMS = on
+        a = Agent(ScriptedModel([]), ws, HarnessConfig.full())
+        hits = 0
+        for rel, q, targets in HELD_OUT:
+            _, out, _ = a._execute_call(ToolCall("c", "read_file", {"path": rel, "focus": q}))
+            hits += _defined(str(out), targets)
+        print(f"  acronyms {'on ' if on else 'off'}: answer shown in {hits} of {len(HELD_OUT)}")
+    fo.ACRONYMS = True
 
 
 def main() -> None:
@@ -101,6 +129,7 @@ def main() -> None:
         print(f"focus reads cut by the core output cap: {sum(r['focus_cut'] for r in rows)}")
         print(f"word grep: definition line among the matches in {sum(r['grep_hit'] for r in rows)} of {n}; "
               f"{sum(r['grep_lines'] for r in rows) // n} matching lines per question on average")
+        held_out(ws)
     finally:
         shutil.rmtree(ws, ignore_errors=True)
 

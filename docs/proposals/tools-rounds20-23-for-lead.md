@@ -162,3 +162,8 @@ once, before the results are first sent, so the cache prefix holds. Bench (12 pa
 20,756 to 9,764 tokens, input over the next 20 turns 52% lower counting the extra grep the model needs in
 about half the trials. Evals unchanged (no simulated turn passes the budget). Details:
 docs/proposals/tools-round48.md.
+
+## Round 49: acronym matching in focused reads
+Focused reads now match acronyms both ways ("server sent events" finds `_read_sse`, "TTL" finds "time to live").
+Main bench 17/18 to 18/18; a held-out set of 10 stays 10/10. Ablation neutral. TOON table encoding dropped on
+published evidence (2–18% savings, about 9 pp accuracy cost). Details: tools-round49.md.

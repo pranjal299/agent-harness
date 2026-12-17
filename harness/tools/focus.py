@@ -74,10 +74,33 @@ def sections(lines: list[str], max_len: int = 60, min_len: int = 6) -> list[tupl
     return out
 
 
+ACRONYMS = True  # round 49; the bench turns it off to compare
+
+
+def _initials(words: list[str], sizes: tuple[int, ...] = (3, 4)) -> Counter:
+    """Initials of each run of 3 or 4 consecutive words: "server sent event" -> "sse"."""
+    out: Counter = Counter()
+    for k in sizes:
+        for i in range(len(words) - k + 1):
+            out["".join(w[0] for w in words[i:i + k])] += 1
+    return out
+
+
 def rank(lines: list[str], spans: list[tuple[int, int]], focus: str) -> list[tuple[float, tuple[int, int]]]:
     q = set(_words(focus))
     raw_q = {w.lower() for w in re.findall(r"[A-Za-z_][A-Za-z0-9_]{3,}", focus)}
-    docs = [Counter(_words("\n".join(lines[s:e]))) for s, e in spans]
+    texts = ["\n".join(lines[s:e]) for s, e in spans]
+    docs = [Counter(_words(t)) for t in texts]
+    # acronyms both ways (round 49): a spelled-out focus finds an acronym in the code, and the reverse
+    q_ini = set(_initials(tokenize(focus, synonyms=False))) - q if ACRONYMS else set()
+    q |= q_ini
+    short = {w for w in q if 3 <= len(w) <= 4 and w.isalpha()} if ACRONYMS else set()
+    if short:
+        for t, d in zip(texts, docs):
+            ini = _initials(tokenize(t, synonyms=False))
+            for w in short:
+                if ini.get(w) and not d.get(w):
+                    d[w] = ini[w]
     lens = [sum(d.values()) or 1 for d in docs]
     avg = sum(lens) / len(lens)
     n = len(docs)
@@ -91,7 +114,7 @@ def rank(lines: list[str], spans: list[tuple[int, int]], focus: str) -> list[tup
                 idf = math.log(1 + (n - df[w] + 0.5) / (df[w] + 0.5))
                 score += idf * f * 2.2 / (f + 1.2 * (0.25 + 0.75 * ln / avg))
         head = lines[s].lower()
-        if raw_q and any(w in head for w in raw_q):
+        if (raw_q and any(w in head for w in raw_q)) or (q_ini and q_ini & set(tokenize(head, synonyms=False))):
             score += 2.0
         if score > 0:
             out.append((score, (s, e)))

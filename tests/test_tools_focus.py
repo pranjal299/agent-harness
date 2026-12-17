@@ -116,5 +116,26 @@ class FocusTest(unittest.TestCase):
         self.assertIn("## Rollback", out)
 
 
+    def test_acronyms_both_ways(self):
+        lines = ["def setup():", "    pass", ""] + [f"def filler_{i}(x):\n    return x + {i}\n" for i in range(30)]
+        lines += ["def _read_sse(resp):", "    for raw in resp:", "        yield raw", ""]
+        lines += [f"def other_{i}(x):\n    return x * {i}\n" for i in range(30)]
+        lines += ["def refresh(cache):", '    """Refetch once the time to live has passed."""', "    return cache", ""]
+        text = "\n".join(lines).splitlines()
+        spans = fo.sections(text)
+        def best(q):
+            s, e = fo.rank(text, spans, q)[0][1]
+            return "\n".join(text[s:e])
+
+        self.assertIn("def _read_sse", best("parse server sent events from the stream"))
+        self.assertIn("def refresh", best("refetch after the TTL"))
+        fo.ACRONYMS = False
+        try:
+            hits = fo.rank(text, spans, "parse server sent events from the stream")
+            self.assertFalse(any("def _read_sse" in "\n".join(text[s:e]) for _, (s, e) in hits))
+        finally:
+            fo.ACRONYMS = True
+
+
 if __name__ == "__main__":
     unittest.main()
