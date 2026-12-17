@@ -86,6 +86,11 @@ class MCPClient:
         self.tools_fresh_until: float | None = None  # earliest page expiry, when every page gave ttlMs > 0
         self.counters.update({"list_hits": 0, "list_fetches": 0, "list_stale_served": 0,
                               "list_invalidations": 0, "ttl_clamped": 0})
+        # round 47: client capabilities (set by the loader from mcp_roots / mcp_elicitation)
+        self.client_capabilities: dict = {}  # declared in initialize
+        self.roots: list[dict] = []  # the answer to roots/list when "roots" is declared
+        self.on_elicit = None  # callable(params) -> result; None declines every elicitation/create
+        self.counters.update({"roots_listed": 0, "elicitations": 0})
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -99,7 +104,7 @@ class MCPClient:
     def _initialize(self) -> "MCPClient":
         res = self.request("initialize", {
             "protocolVersion": PROTOCOL_VERSION,
-            "capabilities": {},
+            "capabilities": dict(self.client_capabilities),
             "clientInfo": {"name": "agent-harness", "version": "0.1"},
         })
         self.server_info = res.get("serverInfo", {})
@@ -194,11 +199,47 @@ class MCPClient:
             self.stderr_tail = (self.stderr_tail + [line.rstrip()])[-20:]
 
     def _answer_server_request(self, msg: dict) -> None:
-        if msg["method"] == "ping":
+        method = msg["method"]
+        if method == "ping":
             self._send({"jsonrpc": "2.0", "id": msg["id"], "result": {}})
+        elif method == "roots/list" and "roots" in self.client_capabilities:
+            self.counters["roots_listed"] += 1
+            self._send({"jsonrpc": "2.0", "id": msg["id"], "result": {"roots": list(self.roots)}})
+        elif method == "elicitation/create" and "elicitation" in self.client_capabilities:
+            self.counters["elicitations"] += 1
+            # answered off the read loop: an answerer may take time, and the loop must keep reading
+            threading.Thread(target=self._elicit, args=(msg,), daemon=True).start()
         else:
             self._send({"jsonrpc": "2.0", "id": msg["id"],
                         "error": {"code": -32601, "message": f"method {msg['method']} not supported"}})
+
+    def _elicit(self, msg: dict) -> None:
+        result: dict = {"action": "decline"}
+        handler = self.on_elicit
+        if handler is not None:
+            try:
+                got = handler(msg.get("params") or {})
+                if isinstance(got, dict) and got.get("action") in ("accept", "decline", "cancel"):
+                    result = got
+            except Exception:  # noqa: BLE001  a broken answerer declines; it never breaks the call
+                result = {"action": "decline"}
+        try:
+            self._send({"jsonrpc": "2.0", "id": msg["id"], "result": result})
+        except Exception:  # noqa: BLE001  the server went away meanwhile
+            pass
+
+    def set_roots(self, roots: list[dict]) -> bool:
+        """Replace the roots; tell the server when they changed and it was told we can say so."""
+        if roots == self.roots:
+            return False
+        self.roots = list(roots)
+        caps = self.client_capabilities.get("roots")
+        if isinstance(caps, dict) and caps.get("listChanged"):
+            try:
+                self.notify("notifications/roots/list_changed")
+            except Exception:  # noqa: BLE001  not started or gone: the next roots/list reads the new list
+                pass
+        return True
 
     def request(self, method: str, params: dict | None = None, timeout: float | None = None,
                 track_progress: bool = False) -> dict:

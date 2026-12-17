@@ -142,3 +142,14 @@ tools-round43.md.
 ## Round 46: result fields for MCP tools (`mcp_result_fields`)
 
 MCP tools with an outputSchema take `result_fields` (dot paths); only those fields come back, one item per line, the full result is saved to a file named on the first line, and unknown paths are refused before the call. Also fixed result_shaping's cut point, which dropped nearly all of a single-line result. Bench, 40 issues with 14 fields: 944 tokens with all 40 visible, vs 2039 tokens with 11 visible under today's shaping, vs 7307 raw. Ablation identical (no family uses it). Asks: an eval family with an output-schema MCP tool; the same cut fix in core `_postprocess`. Details in tools-round46.md.
+
+## Round 47: MCP roots and elicitation (flags mcp_roots, mcp_elicitation)
+
+The MCP client now declares roots to local servers (remote only with "roots": true) and answers roots/list
+with the workspace, so file-working servers act in the right folder (bench: workspace listed 0 of 1 before,
+1 of 1 after). Elicitation is declared only when an answerer is configured (callable, facts table or URL
+hook); secret-looking fields and server links are always declined, answers are schema-checked, and a
+declined request adds a note naming what the server asked. Bench: with the team's project in the facts
+table the ticket lands in the right project on both server types; without it a "default" server filed it
+silently in INBOX. Ask: pass workspace= to mcp_config.load, wire the answerer to a prompt in interactive
+runs. Details: docs/proposals/tools-round47.md.
