@@ -204,3 +204,8 @@ the tool-search index; without that, recall@1 fell by up to 16 points. Details: 
 - Bench on 1,000 injected faults per seed: 97 to 100% flagged; 0 notes on 2,400 clean edits over
   3 seeds; edit_lint catches none of them. Ablation identical (no typos in sim). Details in
   docs/proposals/tools-round55.md.
+
+## Round 56: grep_definitions_first
+- When grep finds more than it shows, definition lines move to the top (cap unchanged). On the
+  stdlib, the definition is in view 97% of the time instead of 37 to 58%; same on this repo and a
+  held-out seed; no token change. Ablation identical. Details in docs/proposals/tools-round56.md.
