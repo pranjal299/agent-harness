@@ -1,0 +1,141 @@
+"""Shaping the results of catalog and MCP tools (tools the harness did not write).
+
+The core caps and fences results only for its own content tools (read_file, bash, grep,
+call_tool, run_code, list_dir). A catalog or MCP tool called directly by name, which is the
+normal case for catalogs under the tool-search threshold and for tools loaded by search, goes
+straight into context: uncapped, and not marked as untrusted data even though a third party
+wrote it. These switches close that gap and add two ideas from Anthropic's "Writing tools for
+agents" (response_format, steering notes on truncation):
+
+    result_shaping    for direct calls to catalog/MCP tools: drop empty JSON fields, keep the
+                      first `result_shaping.max_items` (25) items of each long JSON list with a
+                      note saying how many were left out and how to narrow, apply the core output
+                      cap, and fence the result as untrusted data when injection_guard is on. When
+                      a read-only tool that offers response_format goes over the cap in detailed
+                      form, run it again concise instead of cutting it off
+                      (`result_shaping.auto_concise`, default True)
+    concise_default   a tool whose schema has a `response_format` argument offering "concise"
+                      gets "concise" when the model leaves it out (models rarely set optional
+                      arguments); the model can still ask for "detailed"
+
+Errors pass through untouched: they are short and the model needs them whole.
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+
+from .. import tokens
+from ..config import register_flag
+from ..middleware import Middleware, register
+
+SHAPING = register_flag("result_shaping", "Trim, cap and fence the results of catalog and MCP tools called "
+                        "directly, as the core does for its own content tools", area="tools")
+CONCISE = register_flag("concise_default", "Fill response_format='concise' for tools that offer it when the "
+                        "model leaves it out", area="tools")
+
+_EMPTY = (None, "", [], {})
+
+
+def _external(agent, name: str) -> bool:
+    return any(t.name == name for t in getattr(agent, "catalog", ()))
+
+
+def trim_json(value: Any, max_items: int, dropped: list[int]) -> Any:
+    """Drop empty fields and cut long lists; `dropped` collects how many list items were cut."""
+    if isinstance(value, dict):
+        return {k: trim_json(v, max_items, dropped) for k, v in value.items() if v not in _EMPTY}
+    if isinstance(value, list):
+        if len(value) > max_items:
+            dropped.append(len(value) - max_items)
+            value = value[:max_items]
+        return [trim_json(v, max_items, dropped) for v in value]
+    return value
+
+
+def shape(out: str, max_items: int) -> tuple[str, bool]:
+    """(new text, changed?) for a JSON tool result; other text comes back unchanged."""
+    s = out.strip()
+    if not s or s[0] not in "[{":
+        return out, False
+    try:
+        value = json.loads(s)
+    except ValueError:
+        return out, False
+    dropped: list[int] = []
+    trimmed = json.dumps(trim_json(value, max_items, dropped))
+    if dropped:
+        trimmed += (f"\n[{sum(dropped)} more list items not shown (only the first {max_items} of each list). "
+                    "Narrow the query or filter, or page with offset if the tool has one.]")
+    return trimmed, trimmed != s
+
+
+def _schema_offers_concise(tool) -> bool:
+    prop = ((tool.schema.parameters or {}).get("properties") or {}).get("response_format")
+    return isinstance(prop, dict) and "concise" in (prop.get("enum") or [])
+
+
+@register(CONCISE)
+class ConciseDefault(Middleware):
+    def before_tool(self, agent, call):
+        if call.name != "call_tool":
+            tool = agent.registry.get(call.name)
+            if tool is None or not _schema_offers_concise(tool):
+                return None  # leave every other call exactly as the model sent it
+        args = call.args
+        if call.raw_args:  # strict_schema off: parse here so the default is not lost on repair
+            try:
+                args = json.loads(call.raw_args)
+            except ValueError:
+                return None
+        if not isinstance(args, dict):
+            return None
+        inner = args.get("arguments") if call.name == "call_tool" else args
+        target = args.get("name") if call.name == "call_tool" else call.name
+        tool = agent.registry.get(target) if isinstance(target, str) else None
+        if tool is None or not isinstance(inner, dict) or "response_format" in inner or not _schema_offers_concise(tool):
+            return None
+        inner["response_format"] = "concise"
+        call.args, call.raw_args = args, None
+        agent.stats["concise_defaults"] = agent.stats.get("concise_defaults", 0) + 1
+        return call
+
+
+@register(SHAPING)
+class ResultShaping(Middleware):
+    def after_tool(self, agent, call, out, is_error):
+        if is_error or not _external(agent, call.name):
+            return None
+        cfg = agent.config
+        new, changed = shape(out, int(cfg.extra.get("result_shaping.max_items", 25)))
+        if changed:
+            agent.stats["shaped_results"] = agent.stats.get("shaped_results", 0) + 1
+        n = tokens.count(new)
+        cap = cfg.tool_output_cap_tokens
+        tool = agent.registry.get(call.name)
+        offers = tool is not None and _schema_offers_concise(tool)
+        args = call.args if isinstance(call.args, dict) else {}
+        if (cfg.tool_output_cap and n > cap and offers and tool.read_only and args.get("response_format") != "concise"
+                and cfg.extra.get("result_shaping.auto_concise", True)):
+            # a read-only tool is safe to run again: give the concise form rather than a cut-off detailed one
+            try:
+                short, _ = shape(tool.fn(agent.ctx, {**args, "response_format": "concise"}),
+                                 int(cfg.extra.get("result_shaping.max_items", 25)))
+            except Exception:  # noqa: BLE001  fall back to truncating the detailed result
+                short = None
+            if short is not None:
+                agent.stats["auto_concise"] = agent.stats.get("auto_concise", 0) + 1
+                new = (f"{short}\n[the detailed result was {n} tokens, over the {cap}-token cap, so this is the "
+                       "concise form. For more detail on one item, call again with response_format=\"detailed\" "
+                       "and a narrower query.]")
+                n = tokens.count(new)
+        if cfg.tool_output_cap and n > cap:
+            agent.stats["truncations"] = agent.stats.get("truncations", 0) + 1
+            head = new[: cfg.tool_output_cap_tokens * 4]
+            head = head[: head.rfind("\n")] if "\n" in head else head
+            tip = " or call again with response_format=\"concise\"" if offers and args.get("response_format") != "concise" else ""
+            new = (f"{head}\n[output truncated: {n} tokens total, showing the first {cap}. "
+                   f"Narrow the query or filter{tip}.]")
+        if cfg.injection_guard:
+            new = f"<untrusted-data source=\"{call.name}\">\n{new}\n</untrusted-data>"
+        return new

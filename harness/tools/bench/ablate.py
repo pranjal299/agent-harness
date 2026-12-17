@@ -14,6 +14,18 @@ from harness.config import HarnessConfig
 
 
 def config(name: str) -> HarnessConfig:
+    """full, minimal, full+a,b, full-a,b; append @key=value,... to set parameters (values parsed as JSON)."""
+    if "@" in name:
+        import json
+        base, params = name.split("@", 1)
+        cfg = config(base)
+        for kv in params.split(","):
+            k, v = kv.split("=", 1)
+            try:
+                cfg.extra[k] = json.loads(v)
+            except ValueError:
+                cfg.extra[k] = v
+        return cfg
     if name.startswith("full+"):
         return HarnessConfig.full().with_(*name[5:].split(","))
     if name.startswith("full-"):
@@ -25,7 +37,8 @@ def config(name: str) -> HarnessConfig:
 def families() -> dict:
     from evals.suite import FAMILIES
     from harness.tools.bench.catalog_task import CatalogTask
-    return {**FAMILIES, "tools_catalog": CatalogTask}
+    from harness.tools.bench.long_output_task import LongOutputTask
+    return {**FAMILIES, "tools_catalog": CatalogTask, "tools_long_output": LongOutputTask}
 
 
 def _group(job):
@@ -45,6 +58,10 @@ def _group(job):
         return path
 
     R.tempfile.mkdtemp = fixed_mkdtemp
+    # An edit made in the same second as the file it changes, keeping its size, leaves a stale
+    # .pyc that Python still trusts, so tests run the old code. Whether that happens depends on
+    # wall-clock timing, which made identical configs disagree (docs/proposals/tools-stale-bytecode.md).
+    os.environ["PYTHONDONTWRITEBYTECODE"] = "1"
     out = []
     for cname in cnames:
         r = R.run_episode(families()[fam], seed, config(cname), profile)

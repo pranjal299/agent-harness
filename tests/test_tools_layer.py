@@ -184,3 +184,63 @@ class MCPTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+def long_tool(read_only=True):
+    calls = []
+
+    def fn(ctx, args):
+        calls.append(dict(args))
+        if args.get("response_format") == "concise":
+            return '{"rows": [{"id": "r1"}, {"id": "r2"}]}'
+        return '{"rows": [' + ", ".join('{"id": "r%d", "notes": "%s", "fax": null}' % (i, "word " * 60)
+                                        for i in range(60)) + "]}"
+    rf = {"type": "string", "enum": ["concise", "detailed"]}
+    t = Tool(ToolSchema("big_list", "List rows.", {"type": "object", "properties": {
+        "q": {"type": "string"}, "response_format": rf}}), fn, read_only=read_only)
+    return t, calls
+
+
+class ShapingTests(unittest.TestCase):
+    def test_shape_drops_empties_and_cuts_lists(self):
+        from harness.tools.shaping import shape
+        out, changed = shape('{"a": null, "b": "", "c": [], "d": [1, 2, 3, 4], "e": {"f": {}}}', 2)
+        self.assertTrue(changed)
+        self.assertTrue(out.startswith('{"d": [1, 2], "e": {}}'))
+        self.assertIn("2 more list items not shown", out)
+        self.assertEqual(shape("plain text", 2), ("plain text", False))
+
+    def test_concise_default_fills_direct_and_call_tool(self):
+        t, calls = long_tool()
+        m = ScriptedModel([[call("big_list", q="x")], [call("finish", summary="x")]])
+        Agent(m, ws(), HarnessConfig.full(), catalog=[t]).run("t")
+        self.assertEqual(calls[0]["response_format"], "concise")
+        t, calls = long_tool()
+        m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
+        Agent(m, ws(), HarnessConfig.full().without("result_shaping"), catalog=[t]).run("t")
+        self.assertEqual(calls, [{"q": "x", "response_format": "detailed"}])  # an explicit choice is kept
+
+    def test_auto_concise_reruns_read_only_tools_over_the_cap(self):
+        t, calls = long_tool()
+        m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
+        res = Agent(m, ws(), HarnessConfig.full(), catalog=[t]).run("t")
+        out = outs(res)[0]
+        self.assertIn('"r2"', out)
+        self.assertIn("this is the concise form", out)
+        self.assertTrue(out.startswith('<untrusted-data source="big_list">'))
+        self.assertEqual([c.get("response_format") for c in calls], ["detailed", "concise"])
+
+    def test_write_tools_are_truncated_not_rerun(self):
+        t, calls = long_tool(read_only=False)
+        m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
+        res = Agent(m, ws(), HarnessConfig.full(), catalog=[t]).run("t")
+        self.assertEqual(len(calls), 1)
+        self.assertIn('output truncated', outs(res)[0])
+        self.assertIn('response_format=\\"concise\\"', outs(res)[0].replace('"', '\\"'))
+
+    def test_off_leaves_catalog_results_alone(self):
+        t, _ = long_tool()
+        m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
+        res = Agent(m, ws(), HarnessConfig.full().without("result_shaping"), catalog=[t]).run("t")
+        self.assertIn('"fax": null', outs(res)[0])
+        self.assertNotIn("untrusted-data", outs(res)[0])
