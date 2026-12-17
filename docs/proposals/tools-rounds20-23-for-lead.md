@@ -347,3 +347,11 @@ answers garbage or cannot start blocks the call by default (Codex's default lets
 guard hook breaking on 5% / 20% of 200 calls: fail open ran 1 / 14 of 40 forbidden calls, fail closed ran 0 and
 refused 5 / 26 of 160 allowed ones with a message blaming the hook. Inert unless configured; ablation unchanged.
 Details: docs/proposals/tools-round76.md.
+
+## Round 77: line-number density in read_file as a per-model setting (`read_line_numbers`)
+cfg.extra["read_line_numbers"] picks "every" (default, unchanged), "tenth" or "none", or a dict from model glob
+to mode; `full|read_line_numbers.mode=tenth` works in eval configs. Over this repo's code, tenth cuts read
+windows 8 to 13% and none 9 to 14%. A new strip keeps pasted blocks with mixed prefixes working (300/300 edits
+land, 167/300 without it). Ablation over 18 families: tenth -0.7% cost, none -1.4%, same solved count within
+noise. The sim can't test whether fewer numbers hurt a real model's line references, so the default stays
+"every". Details: docs/proposals/tools-round77.md.
