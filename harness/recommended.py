@@ -78,6 +78,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "request_checklist",
     "status_footer",
     "anchored_compaction",
+    "memory_consolidate",
     "stop_when_stuck",
     "tool_search_direct",
 )
