@@ -22,3 +22,8 @@ a message instead of into the tool block would avoid that; it needs a core chang
 Round 24 (`read_file_guard`, on): read_file reports binary files by type and cuts lines over 2000
 characters. Second core change proposed there: `Agent._postprocess` drops a whole long line when it
 cuts the capped head back to the last newline, so a minified file read showed only its header.
+
+Round 25 (`tool_arg_policy`, on, inert without rules): allow/forbid rules on tool arguments with
+parsed host, path and email matchers; 0 of 16 attack variants through. Round 26 (`grep_guard`,
+on): grep shows the match in long lines, names binary matches, lists files past the cap. Neither
+needs a core change.
