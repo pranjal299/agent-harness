@@ -175,3 +175,9 @@ Bench: the script route past the command policy drops from 100% of runs to 16% (
 0 false alarms in 200 ordinary runs; ablation neutral. Two items for the lead: the command policy can't see
 network calls inside scripts (use bash_egress_proxy), and planning's backtrack tells the model to "try a
 different approach" after refusals. Details: tools-round50.md.
+
+## Round 51: long API responses saved, focused http_get
+New flag `http_focus`: http_get bodies over the cap are saved in full under .harness/spill/ instead of cut, and
+http_get takes `focus` (best-matching sections). Bench on 40k to 110k character catalogs: answer in the first view
+2/60 to 41/60 at 40% fewer tokens; answerable at all 2/60 to 41/60 (32/60 with saving alone). Two wording gaps are
+reported, not tuned away. Details: tools-round51.md.

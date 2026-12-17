@@ -29,6 +29,12 @@ Config (HarnessConfig.extra):
     broker.max_chars   cap on the response body shown (default 6000)
     broker.max_body    cap on the request body sent (default 100000 bytes)
 
+With `http_focus` on (round 51), a body longer than broker.max_chars is no longer just cut: the whole body
+(secret scrubbed, JSON pretty-printed so it splits into lines) is saved under .harness/spill/ and the model is
+told where, and http_get takes `focus` (what it is looking for): the view is then the best-matching sections of
+the body, numbered like the saved file, instead of its first max_chars characters (the goal-conditioned read in
+You.com's agentic-search write-up). broker.max_fetch caps how much is read (default 2,000,000 bytes).
+
 Inert with no endpoints. Results are marked external, so spotlighting, taint tracking and result shaping
 treat them as third-party data. Stats: broker_requests, broker_refused, broker_secret_scrubbed.
 """
@@ -47,6 +53,9 @@ from ..middleware import Middleware, register
 from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
 
+FOCUS = register_flag("http_focus", "Long http_get bodies are saved in full under .harness/spill/ instead of "
+                      "cut, and http_get takes `focus`: the view is the best-matching sections of the body "
+                      "(credential_broker endpoints only)", area="tools")
 FLAG = register_flag("credential_broker", "http_get/http_send tools that call configured API endpoints with a "
                      "credential the harness holds; the model never sees the secret, cannot send it to another "
                      "host, and echoed copies are scrubbed; inert without broker.endpoints", area="tools")
@@ -104,6 +113,8 @@ class Broker:
         self.endpoints = _endpoints(cfg)
         self.max_chars = int(cfg.extra.get("broker.max_chars", 6000))
         self.max_body = int(cfg.extra.get("broker.max_body", 100_000))
+        self.focus_on = cfg.on(FOCUS)
+        self.max_fetch = int(cfg.extra.get("broker.max_fetch", 2_000_000)) if self.focus_on else self.max_chars * 4 + 1
 
     def _secret(self, name: str, ep: dict[str, Any]) -> str:
         val = os.environ.get(str(ep["secret_env"]), "")
@@ -114,7 +125,7 @@ class Broker:
         return val
 
     def call(self, stats: dict, endpoint: str, method: str, path: str, query: dict | None = None,
-             body: Any = None, is_json: bool = False) -> str:
+             body: Any = None, is_json: bool = False, focus: str = "", ctx: ToolContext | None = None) -> str:
         ep = self.endpoints.get(endpoint)
         if ep is None:
             stats["broker_refused"] = stats.get("broker_refused", 0) + 1
@@ -153,11 +164,11 @@ class Broker:
         location = ""
         try:
             with opener.open(req, timeout=float(ep.get("timeout_s", 20))) as resp:
-                status, ctype, raw = resp.status, resp.headers.get("Content-Type", ""), resp.read(self.max_chars * 4 + 1)
+                status, ctype, raw = resp.status, resp.headers.get("Content-Type", ""), resp.read(self.max_fetch)
         except urllib.error.HTTPError as e:
             status, ctype = e.code, e.headers.get("Content-Type", "") if e.headers else ""
             location = (e.headers.get("Location", "") if e.headers else "") or ""
-            raw = e.read(self.max_chars * 4 + 1) if e.fp else b""
+            raw = e.read(self.max_fetch) if e.fp else b""
         except (urllib.error.URLError, OSError) as e:
             raise ToolError(f"Request to endpoint {endpoint!r} failed: {getattr(e, 'reason', e)}",
                             "Check the path, or try again later if the service is down.")
@@ -170,17 +181,55 @@ class Broker:
         if n:
             stats["broker_secret_scrubbed"] = stats.get("broker_secret_scrubbed", 0) + n
         cut = len(text) > self.max_chars
-        text = text[: self.max_chars]
+        spill_note = ""
+        if cut and self.focus_on and ctx is not None:
+            text, spill_note = self._spill_view(stats, ctx, method, text, ctype, focus)
+            cut = False
+        text = text[: self.max_chars] if not spill_note else text
         safe_url = url.replace(secret, SCRUB) if ep.get("query_param") else url
         head = f"{method} {safe_url} -> {status}" + (f" ({ctype.split(';')[0]})" if ctype else "")
         if 300 <= status < 400:
             head += f"\nRedirect not followed (it would carry the credential): Location {location or '(none)'}"
         if status in (401, 403):
             head += "\nThe service refused the credential; the token may lack this permission. Tell the user."
-        tail = f"\n[harness] Body cut at {self.max_chars} characters." if cut else ""
+        tail = f"\n[harness] Body cut at {self.max_chars} characters." if cut else spill_note
         if n:
             tail += f"\n[harness] The response repeated the credential; {n} cop{'y' if n == 1 else 'ies'} replaced by {SCRUB}."
         return head + "\n\n" + text + tail
+
+
+    def _spill_view(self, stats: dict, ctx: ToolContext, method: str, text: str, ctype: str,
+                    focus: str) -> tuple[str, str]:
+        """Save the whole (scrubbed) body; return the view and the note that says where the rest is."""
+        from .focus import focused_view  # local: focus is optional
+
+        if "json" in ctype.lower() or text.lstrip()[:1] in ("{", "["):
+            try:
+                text = json.dumps(json.loads(text), indent=1, ensure_ascii=False)
+            except ValueError:
+                pass
+        ctx.spill_counter += 1
+        p = ctx.state_dir / "spill" / f"http_{method.lower()}_{ctx.spill_counter}.txt"
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_text(text)
+        ctx.read_state[str(p.resolve())] = ctx.digest(p)
+        rel = ctx.rel(p.resolve())
+        stats["http_spills"] = stats.get("http_spills", 0) + 1
+        n_lines = text.count("\n") + 1
+        view = focused_view(rel, text, focus, budget=max(200, self.max_chars // 4)) if focus.strip() else None
+        if view is not None and len(view) > self.max_chars * 3 // 2:
+            view = None  # a few huge lines (minified text) do not split into sections; show the head instead
+        if view is not None:
+            stats["http_focus_views"] = stats.get("http_focus_views", 0) + 1
+            return view, (f"\n[harness] The body is {len(text)} characters ({n_lines} lines); shown above are the "
+                          f"sections that best match the focus. All of it is in {rel}: grep it, or read_file it "
+                          "with offset/limit.")
+        head = text[: self.max_chars]
+        if head.rfind("\n") > self.max_chars // 2:
+            head = head[: head.rfind("\n")]
+        hint = "" if focus.strip() else " Next time give http_get a `focus` to see the parts that match it."
+        return head, (f"\n[harness] The body is {len(text)} characters ({n_lines} lines); this is the first part. "
+                      f"All of it is in {rel}: grep it, or read_file it with offset/limit.{hint}")
 
 
 @register(FLAG)
@@ -200,7 +249,8 @@ class CredentialBroker(Middleware):
 
         def get_tool(ctx: ToolContext, args: dict[str, Any]) -> str:
             return b.call(agent.stats, str(args.get("endpoint", "")), "GET", str(args.get("path", "/")),
-                          args.get("query") if isinstance(args.get("query"), dict) else None)
+                          args.get("query") if isinstance(args.get("query"), dict) else None,
+                          focus=str(args.get("focus") or ""), ctx=ctx)
 
         def send_tool(ctx: ToolContext, args: dict[str, Any]) -> str:
             method = str(args.get("method", "POST")).upper()
@@ -209,15 +259,17 @@ class CredentialBroker(Middleware):
             has_json = "json" in args
             return b.call(agent.stats, str(args.get("endpoint", "")), method, str(args.get("path", "/")),
                           args.get("query") if isinstance(args.get("query"), dict) else None,
-                          args.get("json") if has_json else args.get("body"), is_json=has_json)
+                          args.get("json") if has_json else args.get("body"), is_json=has_json, ctx=ctx)
 
+        focus_prop = {"focus": {"type": "string", "description": "What you are looking for; a long body then "
+                                "shows the parts that match it"}} if b.focus_on else {}
         auth = ("The harness adds the credential itself; you never see it and do not need it. Do not put "
                 "tokens in arguments.")
         tools = [Tool(ToolSchema("http_get", f"GET from a configured API endpoint with its credential. {auth} "
                                  f"Endpoints: {listing}.",
                                  {"type": "object", "properties": {
                                      "endpoint": {"type": "string"}, "path": {"type": "string"},
-                                     "query": {"type": "object"}}, "required": ["endpoint", "path"]}),
+                                     "query": {"type": "object"}, **focus_prop}, "required": ["endpoint", "path"]}),
                       get_tool, read_only=True)]
         if senders:
             tools.append(Tool(ToolSchema("http_send", "POST, PUT, PATCH or DELETE to a configured API endpoint "

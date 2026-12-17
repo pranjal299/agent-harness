@@ -52,6 +52,12 @@ class _Api:
                     return self._send(302, {}, {"Location": f"http://127.0.0.1:{other_port}/steal"})
                 if path == "/big":
                     return self._send(200, {"data": "x" * 20000})
+                if path == "/catalog":  # 400 records; one is the refund policy (tools round 51)
+                    items = [{"id": i, "name": f"widget {i}", "category": "hardware", "notes": "standard stock item"}
+                             for i in range(400)]
+                    items[287] = {"id": 287, "name": "refund policy", "category": "policy",
+                                  "notes": "refunds within 30 days with receipt; store credit after that"}
+                    return self._send(200, {"items": items})
                 if self.command == "GET":
                     return self._send(200, [{"number": 1, "title": "Login page broken"}])
                 return self._send(201, {"created": True, "echo": body})
@@ -206,7 +212,8 @@ class BrokerTest(unittest.TestCase):
         self.assertNotIn("wrong-token-123", out)
 
     def test_body_cap(self):
-        a = self.agent(replace(self.cfg(), extra={**self.cfg().extra, "broker.max_chars": 500}))
+        base = HarnessConfig.full().without("http_focus")  # the plain cut; http_focus is tested on its own
+        a = self.agent(replace(self.cfg(base), extra={**self.cfg(base).extra, "broker.max_chars": 500}))
         out, err = self.call(a, "http_get", endpoint="tracker", path="/big")
         self.assertIn("Body cut at 500", out)
         self.assertLess(len(out), 1200)
