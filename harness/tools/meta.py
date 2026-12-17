@@ -49,7 +49,7 @@ def read_notes(ctx: ToolContext, args: dict[str, Any]) -> str:
 
 def finish(ctx: ToolContext, args: dict[str, Any]) -> str:
     summary = str(args.get("summary", ""))
-    if ctx.config.verify_before_finish and ctx.agent is not None:
+    if ctx.agent is not None:  # middleware gates always; the task verifier only with verify_before_finish
         ok, report = ctx.agent.verify(args.get("summary", ""))
         if not ok:
             raise ToolError(

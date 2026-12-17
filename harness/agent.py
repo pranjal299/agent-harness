@@ -184,7 +184,7 @@ class Agent:
             if r is not None and not r[0]:
                 self.stats["verify_rejections"] += 1
                 return r
-        if self.verifier is None:
+        if self.verifier is None or not self.config.verify_before_finish:
             return True, ""
         ok, report = self.verifier()
         if not ok:
@@ -252,12 +252,13 @@ class Agent:
 
     def _handle_text_only(self, text: str) -> None:
         """A reply without tool calls is a claim of completion."""
-        if self.config.verify_before_finish:
-            ok, report = self.verify(text)
-            if not ok:
-                self.messages.append(Message("user", "[harness] Not finished: verification failed.\n" + report +
-                                             "\nFix the failures, re-run the checks, then call finish."))
-                return
+        # middleware completion gates run even when verify_before_finish is off; verify() skips
+        # the task verifier itself when that flag is off
+        ok, report = self.verify(text)
+        if not ok:
+            self.messages.append(Message("user", "[harness] Not finished: verification failed.\n" + report +
+                                         "\nFix the failures, re-run the checks, then call finish."))
+            return
         self.ctx.finished = {"summary": text}
 
     def _tail_notes(self, nudges: list[str]) -> str:

@@ -21,7 +21,7 @@ from harness.tools.meta import render_todos
 TODO_GATE = register_flag("todo_gate", "Refuse finish while todo items are still open", area="planning")
 CHECKLIST = register_flag("completion_checklist",
                           "On the first completion claim, ask once for a requirement-by-requirement check",
-                          area="planning")
+                          area="planning", default=False)
 
 CHECKLIST_MARK = "[harness] Pre-completion check"
 

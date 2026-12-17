@@ -196,9 +196,10 @@ class ReliabilityTests(unittest.TestCase):
             raise Crash()
 
         script = [[call("todo_write", items=[{"content": "a", "status": "in_progress"}])], boom]
+        cfg = HarnessConfig.full().without("todo_gate")  # the open todo would (rightly) block finish
         with self.assertRaises(Crash):
-            Agent(ScriptedModel(script), d).run("t")
-        a2 = Agent(ScriptedModel([[call("finish", summary="x")]]), d)
+            Agent(ScriptedModel(script), d, cfg).run("t")
+        a2 = Agent(ScriptedModel([[call("finish", summary="x")]]), d, cfg)
         res = a2.run("t", resume=True)
         self.assertTrue(res.finished)
         self.assertEqual(res.steps, 2)
