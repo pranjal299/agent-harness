@@ -15,6 +15,7 @@ Off, with the reason:
 - context_reset: helps only where compaction fires (ws/context round 8, one weak case); needs a
   real small-window model to judge.
 - status_footer: append-only status line; the simulator cannot value it (ws/context round 17), live-run arm.
+  The round 4 rerun puts its sim cost at about $0.003 per episode with no gain.
 - memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
   workspace, so it is opt-in.
 
@@ -30,8 +31,12 @@ archive_cleared, batched_clearing, code_mode.
 code_mode (lead, round 4): adding it to `recommended` raised weak success 81% to 87% and cut cost
 $0.1734 to $0.1698 per episode (25,200 episodes); round 3's leave-one-out from full agreed (+8pp weak).
 The gain is all in the fanout family (weak 0/10 to 10/10, mid 7/10 to 10/10); the one loss is
-benchreport_bp weak 7/10 to 6/10, the script-bug risk ws/tools round 5 found. Check on a real model. ws/context round 12 measured them together across the suite:
-+68 successes in 2,700 episodes, cost -7.8%, no task type worse. The lead's check is the
+benchreport_bp weak 7/10 to 6/10, the script-bug risk ws/tools round 5 found. Round 4 rerun (35,640
+episodes) confirmed it: +6pp weak, survives correction. Check on a real model.
+
+ws/context round 12 measured episode_eviction, archive_cleared and batched_clearing together across
+the suite: +68 successes in 2,700 episodes, cost -7.8%, no task type worse. batched_clearing alone is
+noise-sized and has flipped sign (round 3 saved about $0.003 per episode, round 4 cost about as much). The lead's check is the
 leave-one-out from `recommended` in docs/EVAL_REPORT.md.
 
 Every flag that full() leaves off must be in one of the two lists; tests/test_recommended.py
