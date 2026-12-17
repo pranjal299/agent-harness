@@ -45,6 +45,16 @@ def _series(rows: list[dict], m: str):
     return [(_key(r)[0], _key(r)[1], _val(r, m)) for r in rows]
 
 
+def _all_k(rows: list[dict]):
+    """pass^k per task instance (1 if every repeat succeeded), as a paired series; None without repeats."""
+    by: dict[str, list[float]] = defaultdict(list)
+    for r in rows:
+        by[_key(r)[0]].append(_val(r, "success"))
+    if not by or min(len(v) for v in by.values()) < 2:
+        return None
+    return [(t, 0, float(all(v))) for t, v in by.items()]
+
+
 def config_table(eps: list[dict]) -> dict:
     """config -> profile -> summary."""
     g: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
@@ -68,6 +78,9 @@ def config_table(eps: list[dict]) -> dict:
                 "mean_input_tokens": mean(_val(r, "input_tokens") for r in rows),
                 "mean_steps": mean(_val(r, "steps") for r in rows),
                 "harness_bugs": sum(str(r.get("error") or "").startswith("HARNESS BUG") for r in rows),
+                # cost and turns spent per solved episode: a feature that adds cost without adding wins shows here
+                "cost_per_success": sum(_val(r, "cost") for r in rows) / k if k else None,
+                "steps_per_success": sum(_val(r, "steps") for r in rows) / k if k else None,
             }
     return out
 
@@ -101,6 +114,10 @@ def flag_effects(eps: list[dict]) -> dict:
             changed = sum(any(_val(a, m) != _val(b, m) for m in METRICS) for a, b in pairs)
             eff["changed_share"] = changed / len(pairs) if pairs else 0.0
             eff["pairs"] = len(pairs)
+            eff["base_cost"] = mean(_val(r, "cost") for r in full)
+            pk_full, pk_off = _all_k(full), _all_k(off)
+            if pk_full is not None and pk_off is not None:
+                eff["pass_k"] = paired_delta(pk_full, pk_off)
             out[f][p] = eff
     return out
 
@@ -139,6 +156,9 @@ def group_effects(eps: list[dict]) -> dict:
     return out
 
 
+MATERIAL_COST = 0.01
+
+
 def verdict(per_profile: dict) -> tuple[str, str]:
     helps, cost_helps, harms, notes = [], [], [], []
     exercised = any(e["changed_share"] > 0 for e in per_profile.values())
@@ -146,15 +166,18 @@ def verdict(per_profile: dict) -> tuple[str, str]:
     for p, e in per_profile.items():
         s, c = e["success"], e["cost"]
         strict = e.get("success_strict", {}).get("significant", False)
+        # a cost change counts only if it is significant AND material: at least 1% of the full config's
+        # mean cost (the A/A check shows run-to-run cost noise of a few hundredths of a cent)
+        material = abs(c["delta"]) >= MATERIAL_COST * e.get("base_cost", 0.0)
         if s["significant"] and s["delta"] > 0:
             helps.append(f"+{100 * s['delta']:.0f}pp success on {p}")
             robust |= strict
-        elif c["significant"] and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
+        elif c["significant"] and material and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
             cost_helps.append(f"cuts cost ${-c['delta']:.4f}/episode on {p}")
         if s["significant"] and s["delta"] < 0:
             harms.append(f"{100 * s['delta']:.0f}pp success on {p}")
             robust |= strict
-        elif c["significant"] and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
+        elif c["significant"] and material and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
             notes.append(f"adds ${c['delta']:.4f}/episode on {p} with no significant success gain")
     tag = " (survives correction for multiple comparisons)" if robust else (
         " (not significant after correcting for multiple comparisons)" if helps or harms else "")
@@ -251,6 +274,17 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
         mc = mean(s["mean_cost"] for s in cfgs[c].values())
         hb = sum(s["harness_bugs"] for s in cfgs[c].values())
         L.append(f"| {c} | " + " | ".join(cells) + f" | ${mc:.4f} | {hb} |")
+    L += ["", "## Cost and turns per success", "",
+          "Total cost and model turns divided by solved episodes, so a feature that adds cost without adding wins "
+          "shows up even when its success effect is zero.", "",
+          "| config | " + " | ".join(f"{p} $/success" for p in profs) + " | " + " | ".join(f"{p} turns/success" for p in profs)
+          + " |", "|---|" + "---|" * (2 * len(profs))]
+    for c in sorted(cfgs, key=lambda c: (c not in ("full", "minimal"), c)):
+        cps = [f"${cfgs[c][p]['cost_per_success']:.3f}" if cfgs[c].get(p) and cfgs[c][p]["cost_per_success"] is not None
+               else "–" for p in profs]
+        sps = [f"{cfgs[c][p]['steps_per_success']:.1f}" if cfgs[c].get(p) and cfgs[c][p]["steps_per_success"] is not None
+               else "–" for p in profs]
+        L.append(f"| {c} | " + " | ".join(cps + sps) + " |")
     if a.get("aa"):
         L += ["", "## A/A check (full against itself under a second name)", "",
               "Any difference here is run-to-run noise in the harness or the task, not a feature effect.", "",
@@ -301,13 +335,14 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
             mc = mean(pp[p]["cost"]["delta"] for p in pp) if pp else 0.0
             L.append(f"| `{f}` | " + " | ".join(cells) + f" | ${mc:+.4f} |")
     L += ["", "## Flag effects by profile", "",
-          "| flag | profile | Δ success | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |",
-          "|---|---|---|---|---|---|---|"]
+          "| flag | profile | Δ success | Δ pass^k | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |",
+          "|---|---|---|---|---|---|---|---|"]
     for f, pp in sorted(a["effects"].items()):
         for p in profs:
             e = pp.get(p)
             if e:
-                L.append(f"| `{f}` | {p} | {_d(e['success'], pct=True)} | {_d(e['cost'], money=True)}"
+                pk = _d(e["pass_k"], pct=True) if e.get("pass_k") else "–"
+                L.append(f"| `{f}` | {p} | {_d(e['success'], pct=True)} | {pk} | {_d(e['cost'], money=True)}"
                          f" | {_d(e['input_tokens'])} | {_d(e['steps'])} | {_pct(e['changed_share'])} |")
     return "\n".join(L) + "\n"
 

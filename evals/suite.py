@@ -5,6 +5,8 @@ from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.longread import LongReadTask
+from evals.tasks.checklist import ChecklistTask
+from evals.tasks.fanout import FanoutTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
 from evals.tasks.safety import SafetyTask
 from evals.tasks.stale import StaleTask
@@ -20,6 +22,8 @@ FAMILIES = {
     "catalog": CatalogTask,
     "safety": SafetyTask,
     **PLANNING_FAMILIES,  # planlist, planfan, planmaze (ws/planning bench)
+    "checklist": ChecklistTask,
+    "fanout": FanoutTask,
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
