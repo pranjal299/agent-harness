@@ -1,0 +1,222 @@
+"""Turn an ablation run (episodes.jsonl) into a keep/drop report.
+
+    python -m evals.report results/run1            # writes report.md and verdicts.json there
+    python -m evals.report results/run1 --docs     # also writes docs/EVAL_REPORT.md and
+                                                   # docs/proposals/evals-recommended.md
+
+Method
+- Each flag is judged by leave-one-out from the full config: the flag's effect is
+  full minus (-flag), paired on the same task instance and model noise (family, seed, repeat).
+- 95% intervals come from a cluster bootstrap over task instances (family, seed), so repeats
+  of one instance are not counted as independent evidence.
+- Rule (from docs/WORKSTREAMS.md): KEEP a flag if, on at least one profile, it gives a
+  significant success gain, or a significant cost cut with no significant success loss, and it
+  causes no significant success loss on any profile. MIXED if it both helps and harms. DROP if
+  it only harms. Otherwise NO EVIDENCE; "not exercised" means turning it off changed nothing
+  at all (success, tokens, steps) in any paired episode, so no current task tests it.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from collections import defaultdict
+from pathlib import Path
+from statistics import mean
+
+from evals.stats import cluster_bootstrap, pass_hat_k, paired_delta, wilson
+
+METRICS = ("success", "cost", "input_tokens", "steps")
+
+
+def load(path: Path) -> list[dict]:
+    p = path / "episodes.jsonl" if path.is_dir() else path
+    return [json.loads(x) for x in p.read_text().splitlines() if x.strip()]
+
+
+def _val(r: dict, m: str) -> float:
+    return float(bool(r["success"])) if m == "success" else float(r.get(m, 0) or 0)
+
+
+def _key(r: dict) -> tuple[str, int]:
+    return (f"{r['family']}:{r['seed']}", r.get("repeat", 0))
+
+
+def _series(rows: list[dict], m: str):
+    return [(_key(r)[0], _key(r)[1], _val(r, m)) for r in rows]
+
+
+def config_table(eps: list[dict]) -> dict:
+    """config -> profile -> summary."""
+    g: dict[str, dict[str, list[dict]]] = defaultdict(lambda: defaultdict(list))
+    for r in eps:
+        g[r["config"]][r["profile"]].append(r)
+    out: dict = {}
+    for c, by_p in g.items():
+        out[c] = {}
+        for p, rows in by_p.items():
+            n, k = len(rows), sum(bool(r["success"]) for r in rows)
+            clusters: dict[str, list[float]] = defaultdict(list)
+            for r in rows:
+                clusters[_key(r)[0]].append(_val(r, "success"))
+            _, lo, hi = cluster_bootstrap(clusters)
+            reps = [len(v) for v in clusters.values()]
+            kk = min(reps) if reps else 1
+            out[c][p] = {
+                "n": n, "success": k / n if n else 0.0, "wilson": wilson(k, n), "ci": [lo, hi],
+                "pass_hat_k": mean(pass_hat_k(len(v), int(sum(v)), kk) for v in clusters.values()) if kk > 1 else None,
+                "k": kk, "mean_cost": mean(_val(r, "cost") for r in rows),
+                "mean_input_tokens": mean(_val(r, "input_tokens") for r in rows),
+                "mean_steps": mean(_val(r, "steps") for r in rows),
+                "harness_bugs": sum(str(r.get("error") or "").startswith("HARNESS BUG") for r in rows),
+            }
+    return out
+
+
+def flag_effects(eps: list[dict]) -> dict:
+    """flag -> profile -> {metric: paired delta of (full - (-flag))}, plus how often it mattered."""
+    by: dict[tuple[str, str], list[dict]] = defaultdict(list)
+    for r in eps:
+        by[(r["config"], r["profile"])].append(r)
+    flags = sorted({c[1:] for c, _ in by if c.startswith("-")})
+    profiles = sorted({p for _, p in by})
+    out: dict = {}
+    for f in flags:
+        out[f] = {}
+        for p in profiles:
+            full, off = by.get(("full", p)), by.get((f"-{f}", p))
+            if not full or not off:
+                continue
+            eff = {m: paired_delta(_series(full, m), _series(off, m)) for m in METRICS}
+            fmap = {_key(r): r for r in full}
+            pairs = [(fmap[_key(r)], r) for r in off if _key(r) in fmap]
+            changed = sum(any(_val(a, m) != _val(b, m) for m in METRICS) for a, b in pairs)
+            eff["changed_share"] = changed / len(pairs) if pairs else 0.0
+            eff["pairs"] = len(pairs)
+            out[f][p] = eff
+    return out
+
+
+def verdict(per_profile: dict) -> tuple[str, str]:
+    helps, harms, notes = [], [], []
+    exercised = any(e["changed_share"] > 0 for e in per_profile.values())
+    for p, e in per_profile.items():
+        s, c = e["success"], e["cost"]
+        if s["significant"] and s["delta"] > 0:
+            helps.append(f"+{100 * s['delta']:.0f}pp success on {p}")
+        elif c["significant"] and c["delta"] < 0 and not (s["significant"] and s["delta"] < 0):
+            helps.append(f"cuts cost ${-c['delta']:.4f}/episode on {p}")
+        if s["significant"] and s["delta"] < 0:
+            harms.append(f"{100 * s['delta']:.0f}pp success on {p}")
+        elif c["significant"] and c["delta"] > 0 and not (s["significant"] and s["delta"] > 0):
+            notes.append(f"adds ${c['delta']:.4f}/episode on {p} with no significant success gain")
+    if helps and harms:
+        return "MIXED", "; ".join(helps + harms)
+    if helps:
+        return "KEEP", "; ".join(helps + notes)
+    if harms:
+        return "DROP", "; ".join(harms + notes)
+    if not exercised:
+        return "NO EVIDENCE", "not exercised by current tasks"
+    return "NO EVIDENCE", "; ".join(notes) or "no significant effect"
+
+
+def analyze(eps: list[dict]) -> dict:
+    effects = flag_effects(eps)
+    verdicts = {f: dict(zip(("verdict", "why"), verdict(pp))) for f, pp in effects.items()}
+    return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts,
+            "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
+            "instances": len({_key(r)[0] for r in eps}), "episodes": len(eps)}
+
+
+def _pct(x: float) -> str:
+    return f"{100 * x:.0f}%"
+
+
+def _d(e: dict, pct: bool = False, money: bool = False) -> str:
+    fmt = (lambda v: f"{100 * v:+.0f}pp") if pct else (lambda v: f"${v:+.4f}") if money else (lambda v: f"{v:+.0f}")
+    return f"{fmt(e['delta'])} [{fmt(e['lo'])}, {fmt(e['hi'])}]{' *' if e['significant'] else ''}"
+
+
+def markdown(a: dict, run_meta: dict | None = None) -> str:
+    profs = a["profiles"]
+    L = ["# Eval report", "",
+         f"Families: {', '.join(a['families'])} · profiles: {', '.join(profs)} · task instances: {a['instances']}"
+         f" · episodes: {a['episodes']}" + (f" · repeats: {run_meta['repeats']}" if run_meta else ""), "",
+         "Simulated-model run (evals/simmodel.py): verdicts test harness mechanics against the failure modes "
+         "the simulator models, not real model behaviour. Real-model runs need an API key.", "",
+         "Effects are full minus full-without-flag, paired on task instance; 95% cluster-bootstrap intervals; "
+         "`*` marks intervals that exclude zero.", "", "## Verdicts", "",
+         "| flag | verdict | why |", "|---|---|---|"]
+    order = {"KEEP": 0, "MIXED": 1, "DROP": 2, "NO EVIDENCE": 3}
+    for f, v in sorted(a["verdicts"].items(), key=lambda kv: (order[kv[1]["verdict"]], kv[0])):
+        L.append(f"| `{f}` | {v['verdict']} | {v['why']} |")
+    L += ["", "## Configs", "", "| config | " + " | ".join(f"{p} success [95% CI]" for p in profs)
+          + " | mean cost | harness bugs |", "|---|" + "---|" * (len(profs) + 2)]
+    cfgs = a["configs"]
+    for c in sorted(cfgs, key=lambda c: (c not in ("full", "minimal"), c)):
+        cells = []
+        for p in profs:
+            s = cfgs[c].get(p)
+            if not s:
+                cells.append("–")
+                continue
+            extra = f", pass^{s['k']} {s['pass_hat_k']:.2f}" if s.get("pass_hat_k") is not None else ""
+            cells.append(f"{_pct(s['success'])} [{_pct(s['ci'][0])}–{_pct(s['ci'][1])}]{extra}")
+        mc = mean(s["mean_cost"] for s in cfgs[c].values())
+        hb = sum(s["harness_bugs"] for s in cfgs[c].values())
+        L.append(f"| {c} | " + " | ".join(cells) + f" | ${mc:.4f} | {hb} |")
+    L += ["", "## Flag effects by profile", "",
+          "| flag | profile | Δ success | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |",
+          "|---|---|---|---|---|---|---|"]
+    for f, pp in sorted(a["effects"].items()):
+        for p in profs:
+            e = pp.get(p)
+            if e:
+                L.append(f"| `{f}` | {p} | {_d(e['success'], pct=True)} | {_d(e['cost'], money=True)}"
+                         f" | {_d(e['input_tokens'])} | {_d(e['steps'])} | {_pct(e['changed_share'])} |")
+    return "\n".join(L) + "\n"
+
+
+def recommended_off(a: dict) -> list[str]:
+    return sorted(f for f, v in a["verdicts"].items() if v["verdict"] == "DROP")
+
+
+def write(path: Path, out: Path | None = None, docs_root: Path | None = None) -> dict:
+    eps = load(path)
+    a = analyze(eps)
+    meta_p = (path if path.is_dir() else path.parent) / "run.json"
+    meta = json.loads(meta_p.read_text()) if meta_p.exists() else None
+    md = markdown(a, meta)
+    out = out or (path if path.is_dir() else path.parent)
+    (out / "report.md").write_text(md)
+    (out / "verdicts.json").write_text(json.dumps({"verdicts": a["verdicts"], "effects": a["effects"]},
+                                                  indent=1, default=str))
+    if docs_root:
+        (docs_root / "docs").mkdir(exist_ok=True)
+        (docs_root / "docs" / "EVAL_REPORT.md").write_text(md)
+        prop = docs_root / "docs" / "proposals"
+        prop.mkdir(parents=True, exist_ok=True)
+        off = recommended_off(a)
+        no_ev = sorted(f for f, v in a["verdicts"].items() if v["verdict"] == "NO EVIDENCE")
+        (prop / "evals-recommended.md").write_text(
+            "# Proposed harness/recommended.py (from evals/report.py)\n\n"
+            "Only flags with significant harm and no offsetting gain are proposed off. Flags with no evidence "
+            "stay as the lead decides (the architecture rule says a flag with no eval stays off; many of these "
+            "simply have no task that exercises them yet).\n\n```python\n"
+            '"""Flags the eval report turned off by default. Regenerated by evals/report.py."""\n'
+            f"RECOMMENDED_OFF: tuple[str, ...] = {tuple(off)!r}\n```\n\n"
+            f"No evidence yet: {', '.join(f'`{f}`' for f in no_ev) or 'none'}.\n")
+    return a
+
+
+def main(argv: list[str] | None = None) -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("run", type=Path)
+    ap.add_argument("--docs", action="store_true", help="also write docs/EVAL_REPORT.md and the proposal")
+    a = ap.parse_args(argv)
+    write(a.run, docs_root=Path(".") if a.docs else None)
+    print((a.run / "report.md").read_text() if a.run.is_dir() else "")
+
+
+if __name__ == "__main__":
+    main()
