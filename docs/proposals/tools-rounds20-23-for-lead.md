@@ -229,3 +229,9 @@ When the model omits a bash timeout, test runs default to 180 s and installs or 
 ## Round 61: lazy_edit_guard, edit_receipts
 
 A write_file, edit_file or apply_patch whose new text adds a "rest of the code unchanged"-style comment while deleting 5+ lines is refused once (the same call sent again goes through). Real lazy edits on stdlib functions are refused 86% with phrasings never tuned on and 100% with the tuned ones. False refusals: 0 of 2,273 replayed edits from this repo, and 11 of 7,403 (0.15%) from pallets/click's history. Successful writes now carry a receipt read back from disk (changed line ranges, "no change", whole-file overwrite counts), about 11 tokens, +0.3% cost in the scripted ablation with no change in success or steps. No core edits. Details: tools-round61.md.
+
+## Round 62: `mcp_restart_crashed` (commit on ws/tools)
+Restarts a dead stdio MCP server (up to 3 times), resends a call only when the tool reads or is idempotent from a
+trusted server, otherwise says the call may or may not have happened. Bench: writes landed once 17 to 29 of 32,
+no duplicates from the harness. Ablation unchanged (23/24, 0.6857). No core-file change needed. Details:
+docs/proposals/tools-round62.md.

@@ -62,6 +62,12 @@ TRUST = register_flag("mcp_annotations_need_trust", "Ignore MCP tool annotations
                       "the server is marked \"trusted\": true in the config, as the MCP spec requires; untrusted "
                       "read-only tools then run one at a time and are never re-run", area="tools")
 
+RESTART = register_flag("mcp_restart_crashed", "When a stdio MCP server's process has died, restart it (at most "
+                        "mcp_restart_crashed.max times a run, default 3) instead of failing every later call; a call "
+                        "that was in flight when it died is sent again only if the tool is read-only or idempotent "
+                        "(annotations believed per mcp_annotations_need_trust), otherwise the model is told it may "
+                        "or may not have taken effect", area="tools")
+
 MASK = register_flag("mcp_mask_removed_tools", "When an MCP server drops a tool the model can see, keep its schema "
                      "listed byte for byte and make calls to it fail with a clear error, instead of deleting it: "
                      "deleting a tool changes the tool block and re-bills every later tool, the system prompt "
@@ -199,6 +205,9 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
                 env = {k: _expand(str(v)) for k, v in (spec.get("env") or {}).items()}
                 client = MCPClient([spec["command"], *spec.get("args", [])], name=name, env=env,
                                    cwd=spec.get("cwd"), request_timeout_s=request_timeout_s)
+            if not isinstance(client, MCPHTTPClient):
+                client.restart_on_crash = cfg.on(RESTART)
+                client.max_restarts = int(cfg.extra.get("mcp_restart_crashed.max", 3))
             client.progress_resets_timeout = cfg.on(PROGRESS)
             client.cancel_on_timeout = cfg.on(CANCEL)
             client.tasks_enabled = cfg.on(TASKS)
