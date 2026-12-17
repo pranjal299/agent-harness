@@ -11,6 +11,8 @@ Off, with the reason:
 - code_mode, code_chaining_hint: adds cost with no gain in the suite; ws/tools round 5 found the
   weakest model loses runs to script bugs. Worth turning on for strong models.
 - tool_search_direct: ws/tools round 1, about 30% more cost with no success gain.
+- apply_patch_tool: ws/tools round 16. Safe (0 wrong files in its fuzz bench), but the simulated model never
+  calls it, so its schema tokens buy nothing in the suite. Judge it on a real model.
 - context_reset: helps only where compaction fires (ws/context round 8, one weak case); needs a
   real small-window model to judge.
 - memory_folder, memory_journal: help only across sessions (evals/context_memory.py) and writes outside the
@@ -31,6 +33,7 @@ Every flag that full() leaves off must be in one of the two lists; tests/test_re
 checks it, so this docstring cannot claim a flag is on when it is not.
 """
 RECOMMENDED_OFF: tuple[str, ...] = (
+    "apply_patch_tool",
     "code_chaining_hint",
     "code_mode",
     "compaction_rehydrate",

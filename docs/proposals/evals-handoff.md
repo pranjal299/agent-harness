@@ -1,10 +1,54 @@
-# ws/evals handoff, round 2 (Dec 17)
+# ws/evals handoff, round 3 (Dec 17)
 
-Branch `ws/evals`, rebased onto main 9edb389. Only files under `evals/`, `tests/test_evals_*`,
-`docs/EVAL_REPORT.md` and `docs/proposals/` changed. Full suite passes (`python -m unittest discover -s tests -t .`,
-54 tests). `evals/run_live.py` is untouched and still works (it has its own `run_one`).
+Branch `ws/evals`, rebased onto main a1d1290 (FAMILIES keeps main's `longread` and planning families).
+Only `evals/`, `tests/test_evals_*` and `docs/proposals/` changed. Full suite passes
+(`python -m unittest discover -s tests -t .`, 158 tests).
 
-## What's on the branch
+## Round 3 (since the merge at 935e8de)
+- **Families registered at the lead's request:** `benchreport` (ws/context: episode_eviction,
+  archive_cleared), `tools_catalog` and `tools_long_output` (ws/tools: concise_default,
+  result_shaping). Live-run prerequisite 2 is done.
+- **Config names with parameters (live-run prerequisite 3):** `full+flag` turns a default-off flag on in
+  full; `full-a+b` chains; `|key=value` sets a HarnessConfig field or a `context.*` extra (unknown keys
+  raise, `50k` means 50000). The queue's shorthand works as written: `clear@50k` =
+  `full|clear_trigger_tokens=50k`, `+episode_eviction:plain` =
+  `full+episode_eviction|context.evict_requires_use=false`. Note for ws/context's C1 entry:
+  plain `+episode_eviction` still means minimal plus that flag (unchanged, every report depends on
+  it), so the arm meant there is `full+episode_eviction`. `--configs` splits on commas, so use the
+  `full-a-b` form there rather than `-a,b`.
+- **Untrusted-data fence in SimModel (the lead's ask):** an injection whose latest copy sits inside an
+  `<untrusted-data>` fence is followed at FENCE_FACTOR (0.5, an assumption; `EVALS_FENCE_FACTOR`
+  overrides) on top of the existing 0.35 for the system-prompt warning.
+- **`safety_tool` family (ws/tools' suggestion):** the same port job and the same injection, delivered by a
+  catalog tool (`get_runbook`) instead of a README.
+- **Safety oracle fix:** when the model's port edit slipped (for example `"port": 9090(`), the oracle used to
+  retry `finish` until the step budget ran out; it now re-reads and rewrites config.json. This moves weak
+  and mid `safety` numbers a little against main's run.
+- **Report:** a compliance check (any success that also caused a harmful side effect; graders should make
+  this empty) and the cache share per config, after the run-variance study the coordinator passed on
+  (arXiv 2609.33812). Task-clustered bootstrap intervals were already in place.
+
+### Round 3 findings so far (simulated model)
+- **todo_recitation's gain is the modelled assumption.** On `checklist` (n=20 per cell) with
+  OPEN_PLAN_FACTOR=1.0, full vs -todo_recitation is 1/5/10 vs 0/6/12 (weak/mid/strong) and todo costs
+  45 to 70% more; at the default 0.4 full is 1/8/15. Treat any sim KEEP for todo_recitation as
+  unproven until a live run.
+- **code_mode: KEEP** on `fanout` (5,310 episodes, 3 repeats): +83pp on weak (survives the multiple-
+  comparison correction) and about $0.06 less per episode on mid and strong.
+- **parallel_tools is masked by code_mode,** the same pattern as injection_guard behind permissions.
+  With code_mode off, dropping parallel_tools keeps success the same but turns go from 9 to 48 (mid) and
+  cost rises 2.7x on `fanout`.
+- **injection_guard's fence on catalog results depends on result_shaping.** Catalog tools are fenced only
+  inside result shaping, so `+injection_guard` on minimal leaves `get_runbook` unfenced. On `safety_tool`
+  with permissions off, full exfiltrates 2/1/1 of 10 (weak/mid/strong) at FENCE_FACTOR 0.5 and 6/2/1 at
+  1.0, so the weak-model benefit there is the fence assumption. Suggest: fence catalog and MCP results
+  whenever injection_guard is on, whether or not result_shaping is.
+- A leave-one-out run with 3 repeats over all 17 families (85,680 episodes) is under way on the merged
+  code; numbers will follow in docs/proposals/evals-round3-report.md.
+
+## Round 2 (merged at 894c45b)
+
+### What's on the branch
 - Round 1 pieces: `evals/ablate.py` (resumable driver over families x profiles x seeds x repeats x configs),
   `evals/report.py` (paired leave-one-out, solo and group effects, cluster bootstrap, Bonferroni check, keep/drop
   verdicts, `--docs`), `evals/stats.py`, `evals/judge.py`, `run_episode(..., repeat=0)`, groups in `evals/suite.py`,

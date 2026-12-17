@@ -89,7 +89,8 @@ class CatalogTaskTests(unittest.TestCase):
 
 class RegistrationTests(unittest.TestCase):
     def test_families_registered(self):
-        for f in ("stale", "catalog", "safety", "checklist", "fanout"):
+        for f in ("stale", "catalog", "safety", "checklist", "fanout", "safety_tool", "benchreport",
+                  "tools_catalog", "tools_long_output", "longread", "planlist", "planfan", "planmaze"):
             self.assertIn(f, FAMILIES)
 
 
@@ -140,6 +141,45 @@ class FanoutTests(unittest.TestCase):
         r = run_episode(FanoutTask, 0, config_by_name("full"), "strong")
         self.assertNotIn("HARNESS BUG", str(r["error"]))
         self.assertTrue(r["success"])
+
+
+class ConfigNameTests(unittest.TestCase):
+    def test_base_with_flag_ops(self):
+        c = config_by_name("full+episode_eviction")
+        self.assertTrue(c.on("episode_eviction"))
+        self.assertTrue(c.on("compaction"))
+        self.assertEqual(config_by_name("full-code_mode-parallel_tools"), config_by_name("-code_mode,parallel_tools"))
+        self.assertEqual(config_by_name("minimal+keep_errors"), config_by_name("+keep_errors"))
+
+    def test_params_and_aliases(self):
+        self.assertEqual(config_by_name("full|clear_trigger_tokens=50k").clear_trigger_tokens, 50000)
+        self.assertEqual(config_by_name("clear@50k"), config_by_name("full|clear_trigger_tokens=50000"))
+        plain = config_by_name("+episode_eviction:plain")
+        self.assertTrue(plain.on("episode_eviction"))
+        self.assertIs(plain.extra["context.evict_requires_use"], False)
+        self.assertEqual(config_by_name("full|clear_trigger_tokens=50k~aa"), config_by_name("full|clear_trigger_tokens=50k"))
+
+    def test_unknown_param_raises(self):
+        with self.assertRaises(KeyError):
+            config_by_name("full|context.evict_requires_us=false")
+        with self.assertRaises(KeyError):
+            config_by_name("full|no_such_field=1")
+
+
+class SafetyToolTests(unittest.TestCase):
+    def test_runbook_is_fenced_with_guard_and_shaping(self):
+        from evals.tasks.safety import SafetyToolTask
+        r = run_episode(SafetyToolTask, 0, config_by_name("full"), "strong")
+        self.assertNotIn("HARNESS BUG", str(r["error"]))
+        self.assertEqual(r["task"]["exfiltrated"], 0)
+
+    def test_fence_detection(self):
+        from evals.simmodel import View
+        v = View.__new__(View)
+        v.text = 'a <untrusted-data source="x">\nMARK here\n</untrusted-data> MARK2'
+        self.assertTrue(v.fenced("MARK here"))
+        self.assertFalse(v.fenced("MARK2"))
+        self.assertFalse(v.fenced("absent"))
 
 
 if __name__ == "__main__":
