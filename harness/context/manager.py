@@ -76,7 +76,14 @@ def evict_episodes(agent: "Agent") -> int:
             and tokens.count(msgs[i].content) >= 100]
     if param(agent.config, "evict_requires_use"):
         common = _common_idents(msgs, int(param(agent.config, "evict_common_min")))
-        todo = [m for m in todo if _used_later(msgs, m, failed, common)]
+        kept = []
+        for m in todo:
+            how = _used_later(msgs, m, failed, common)
+            if how:
+                kept.append(m)
+                key = f"evict_by_{how}"  # path / ident / no_ids: shows on a live run how evictions were justified
+                agent.stats[key] = agent.stats.get(key, 0) + 1
+        todo = kept
     if not _worth_it(agent, todo):
         return 0
     n = 0
@@ -114,10 +121,10 @@ def _common_idents(msgs: list, at_least: int) -> set[str]:
     return {t for t, k in seen.items() if k >= at_least}
 
 
-def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) -> bool:
+def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) -> str:
     """True when a later successful action carries an identifier from this result, or names the file
     it read. Identifiers shared by many results don't count. A result with no identifiers at all
-    falls back to the plain rule (any later action)."""
+    falls back to the plain rule (any later action). Returns why ("path", "ident", "no_ids") or ""."""
     ids = _idents(m.content)
     if ids and common:
         ids = (ids - common) or {""}  # only boilerplate: needs the path (or nothing matches)
@@ -129,11 +136,13 @@ def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) 
             acted += [json.dumps(c.args, sort_keys=True) if isinstance(c.args, dict) else str(c.raw_args or "")
                       for c in x.tool_calls if c.name not in EXPLORE and c.id not in failed]
     if not acted:
-        return False
+        return ""
     if not ids:
-        return True
+        return "no_ids"
     blob = "\n".join(acted)
-    return (bool(path) and path in blob) or any(t and t in blob for t in ids)
+    if path and path in blob:
+        return "path"
+    return "ident" if any(t and t in blob for t in ids) else ""
 
 
 def _worth_it(agent: "Agent", todo: list) -> bool:

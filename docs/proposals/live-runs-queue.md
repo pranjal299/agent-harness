@@ -23,7 +23,7 @@ up to $1 per episode. Other workstreams can add their own sections.
   4 x 3 x 5 = 60 episodes.
 - Spend cap: **$60** (`--max-cost 60`). Stop early if `full` and both eviction arms are all 5/5 on every family,
   since then there is nothing left to separate.
-- Decision it feeds: turn `episode_eviction` on by default with `evict_requires_use` (and `evict_common_min`, context-round10.md), or raise the clear trigger to 50k. Also count how often a shared identifier faked a use (log the matching token).
+- Decision it feeds: turn `episode_eviction` on by default with `evict_requires_use` (and `evict_common_min`, context-round10.md), or raise the clear trigger to 50k. Compare the `evict_by_path` / `evict_by_ident` / `evict_by_no_ids` stats in the run output to see how evictions were justified.
 
 ### C2 (priority 2): discard instead of summarize (context-round8.md)
 - Question: `context_reset` helped the one weak case where compaction ran (25 to 35% success). Needs a small-window
