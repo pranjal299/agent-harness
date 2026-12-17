@@ -18,6 +18,7 @@ Design choices, each tied to an eval (evals/context_memory.py):
 """
 from __future__ import annotations
 
+import re
 from pathlib import Path
 
 from harness.config import register_flag
@@ -30,7 +31,20 @@ MEMORY_FOLDER = register_flag(
     "Persistent memory folder (topic files, index in the system prompt) shared across sessions and workspaces",
     area="context", default=False)
 
-DEFAULTS = {"memory_dir": "", "memory_index": True, "memory_file_chars": 4000, "memory_max_files": 50, "memory_index_chars": 3000}
+MEMORY_JOURNAL = register_flag(
+    "memory_journal",
+    "With memory_folder: at finish, the harness itself records the state-changing commands that worked "
+    "this session in memory journal.md, so a lesson is kept even when the model forgets to save one",
+    area="context", default=False)
+
+DEFAULTS = {"memory_dir": "", "memory_index": True, "memory_file_chars": 4000, "memory_max_files": 50, "memory_index_chars": 3000,
+            "journal_entries": 8, "journal_commands": 3}
+
+JOURNAL = "journal.md"
+# Commands that only look at things teach nothing a re-read would not; secrets never go to memory.
+_LOOK_ONLY = re.compile(r"^\s*(cat|ls|head|tail|grep|rg|find|wc|pwd|echo|sed -n|git (status|log|diff|show))\b")
+_FAILED_EXIT = re.compile(r"\[exit code [1-9]\d*\]")
+_SECRET = re.compile(r"(?i)(token|passw|secret|api[_-]?key|bearer|authorization)\s*[=:]?")
 
 PROMPT = """- You have a memory folder that persists across sessions and projects. Its index is below (file: first line).
   At the start, view any memory file whose description bears on the task, before exploring.
@@ -155,6 +169,45 @@ class MemoryFolder(Middleware):
                    {"type": "object", "properties": {"path": {"type": "string"}}, "required": ["path"]}),
                  write(lambda ctx, a: st.delete(str(a.get("path", ""))))),
         ]
+
+    def on_finish(self, agent, summary: str):
+        # Runs at every finish attempt (a rejected finish is followed by more work); this session's entry
+        # is replaced each time, so the journal ends with what had worked by the last attempt.
+        if agent.config.on(MEMORY_JOURNAL):
+            try:
+                self._journal(agent)
+            except Exception:  # memory is best-effort, never a reason to fail the finish
+                agent.stats["journal_errors"] = agent.stats.get("journal_errors", 0) + 1
+        return None
+
+    def _journal(self, agent) -> None:
+        ok = {m.tool_call_id for m in agent.messages if m.role == "tool" and not m.meta.get("error")
+              and not _FAILED_EXIT.search(m.content)}
+        cmds = [str(c.args.get("command", "")) for m in agent.messages if m.role == "assistant"
+                for c in m.tool_calls if c.name == "bash" and c.id in ok and isinstance(c.args, dict)]
+        cmds = [c.strip()[:300] for c in cmds if c.strip() and not _LOOK_ONLY.match(c) and not _SECRET.search(c)]
+        cmds = list(dict.fromkeys(cmds))[-int(param(agent.config, "journal_commands")):]
+        if not cmds:
+            return
+        task = " ".join((agent.task_prompt or "").split())[:90]
+        entries = []
+        if (self.store.root / JOURNAL).exists():
+            old = self.store.view(JOURNAL).split("\n## ")[1:]
+            entries = ["## " + e.strip() for e in old]
+            if getattr(self, "_journal_written", False) and entries:
+                entries = entries[:-1]
+        entries.append("## " + task + "\n" + "\n".join(f"- worked: {c}" for c in cmds))
+        entries = entries[-int(param(agent.config, "journal_entries")):]
+        while True:
+            heads = "; ".join(e[3:].split("\n", 1)[0][:50] for e in reversed(entries[-3:]))
+            text = (f"Commands that worked in recent sessions (auto-recorded by the harness, may be stale): {heads}\n\n"
+                    + "\n\n".join(entries) + "\n")
+            if len(text) <= self.store.max_file_chars or len(entries) == 1:
+                break
+            entries = entries[1:]
+        self.store.create(JOURNAL, text[: self.store.max_file_chars])
+        self._journal_written = True
+        agent.stats["journal_writes"] = agent.stats.get("journal_writes", 0) + 1
 
     def on_start(self, agent) -> None:
         # Frozen for the session: the system prompt stays byte-identical, so the cache prefix holds.
