@@ -5,6 +5,7 @@ Functions take the Agent so they can read config, messages, stats and the cache 
 from __future__ import annotations
 
 import json
+import re
 from typing import TYPE_CHECKING
 
 from harness import tokens
@@ -73,6 +74,8 @@ def evict_episodes(agent: "Agent") -> int:
     todo = [msgs[i] for i in range(last_action)
             if msgs[i].role == "tool" and msgs[i].name in EXPLORE and not msgs[i].meta.get("cleared")
             and tokens.count(msgs[i].content) >= 100]
+    if param(agent.config, "evict_requires_use"):
+        todo = [m for m in todo if _used_later(msgs, m, failed)]
     if not _worth_it(agent, todo):
         return 0
     n = 0
@@ -86,6 +89,34 @@ def evict_episodes(agent: "Agent") -> int:
         agent.stats["evictions"] = agent.stats.get("evictions", 0) + 1
         agent.stats["evicted_results"] = agent.stats.get("evicted_results", 0) + n
     return n
+
+
+_IDENT = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_./=:-]{3,}")
+
+
+def _idents(text: str) -> set[str]:
+    """Identifier-like tokens: they hold a digit or one of _ . / = : - (paths, keys, values, names),
+    so plain prose words never count as evidence of use."""
+    return {t.strip(".:-") for t in _IDENT.findall(text) if any(ch.isdigit() or ch in "_./=:" for ch in t)} - {""}
+
+
+def _used_later(msgs: list, m: Message, failed: set) -> bool:
+    """True when a later successful action carries an identifier from this result, or names the file
+    it read. A result with no identifiers at all falls back to the plain rule (any later action)."""
+    ids = _idents(m.content)
+    path = str(m.meta.get("args", {}).get("path", "")) if isinstance(m.meta.get("args"), dict) else ""
+    start = next(i for i, x in enumerate(msgs) if x is m)
+    acted = []
+    for x in msgs[start + 1:]:
+        if x.role == "assistant":
+            acted += [json.dumps(c.args, sort_keys=True) if isinstance(c.args, dict) else str(c.raw_args or "")
+                      for c in x.tool_calls if c.name not in EXPLORE and c.id not in failed]
+    if not acted:
+        return False
+    if not ids:
+        return True
+    blob = "\n".join(acted)
+    return (bool(path) and path in blob) or any(t in blob for t in ids)
 
 
 def _worth_it(agent: "Agent", todo: list) -> bool:

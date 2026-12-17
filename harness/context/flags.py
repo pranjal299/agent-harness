@@ -41,6 +41,7 @@ DEFAULTS = {
     "rehydrate_tokens": 6_000,
     "episode_trigger_tokens": 16_000,
     "clear_at_least": 4_000,
+    "evict_requires_use": True,  # episode_eviction: evict a result only once a later action carries one of its identifiers (context-round9.md)
     "reset_log": True,       # context_reset: include the action log (False = pure discard)
     "reset_log_entries": 40,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)
 }

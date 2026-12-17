@@ -65,6 +65,23 @@ def configs() -> dict[str, HarnessConfig]:
         out[f"{base_name},+context_reset"] = base.with_("context_reset")
         out[f"{base_name},+context_reset,nolog"] = replace(base.with_("context_reset"),
                                                          extra={**base.extra, "context.reset_log": False})
+    # Round 9: where to put the clearing trigger, alone and with episode eviction.
+    for t in (50_000, 70_000, 100_000):
+        at = replace(full, clear_trigger_tokens=t)
+        out.setdefault(f"clear@{t // 1000}k", at)
+        out[f"+episode_eviction,clear@{t // 1000}k"] = at.with_("episode_eviction")
+        out[f"+episode_eviction@24k,clear@{t // 1000}k"] = replace(
+            at.with_("episode_eviction"), extra={**full.extra, "context.episode_trigger_tokens": 24_000})
+    use = {**full.extra, "context.evict_requires_use": True}
+    plain = {**full.extra, "context.evict_requires_use": False}
+    out["+episode_eviction,use"] = replace(full.with_("episode_eviction"), extra=use)
+    out["+episode_eviction,use,clear@50k"] = replace(replace(full, clear_trigger_tokens=50_000).with_("episode_eviction"), extra=use)
+    # round 9: evict_requires_use is the default now; these keep the plain rule measurable
+    out["+episode_eviction,plain"] = replace(full.with_("episode_eviction"), extra=plain)
+    nonotes = full.without("notes_memory")
+    out["-notes_memory"] = nonotes
+    out["-notes_memory,+episode_eviction,use"] = replace(nonotes.with_("episode_eviction"), extra={**nonotes.extra, "context.evict_requires_use": True})
+    out["-notes_memory,+episode_eviction,plain"] = replace(nonotes.with_("episode_eviction"), extra={**nonotes.extra, "context.evict_requires_use": False})
     return out
 
 

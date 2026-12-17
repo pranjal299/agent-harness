@@ -147,7 +147,8 @@ class BatchedClearingTest(unittest.TestCase):
     def _agent(self, script, at_least):
         cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction", "batched_clearing")
         cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
-                                              "context.clear_at_least": at_least})
+                                              "context.clear_at_least": at_least,
+                                              "context.evict_requires_use": False})  # batching under the plain rule
         return Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
 
     def test_waits_until_enough_is_spent(self):
@@ -236,3 +237,22 @@ class ContextResetTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.assertFalse(HarnessConfig.full().on("context_reset"))
+
+
+class EvictRequiresUseTest(unittest.TestCase):
+    def test_only_results_an_action_used_are_evicted(self):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.evict_requires_use": True})
+        script = [call("read_file", path="f0.txt"), call("read_file", path="f1.txt"),
+                  call("note", text="f1 ends with MARKER-1"), call("read_file", path="f2.txt"),
+                  call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertIn("MARKER-0", reads[0].content)                     # never used: kept
+        self.assertTrue(reads[1].content.startswith("[evicted after use"))  # MARKER-1 went into a note
+
+    def test_default_requires_use(self):
+        from harness.context.flags import DEFAULTS
+        self.assertTrue(DEFAULTS["evict_requires_use"])
