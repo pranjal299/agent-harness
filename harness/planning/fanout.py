@@ -48,11 +48,13 @@ def run_many(agent, tasks: list[str]) -> list[str]:
     if isinstance(agent.clock, SimClock):
         start = agent.clock.now()
         clocks = [_ChildClock(start) for _ in tasks]
-        out = [subagents.spawn(agent, t, clock=c) for t, c in zip(tasks, clocks)]
+        pairs = [subagents.run_child(agent, t, clock=c) for t, c in zip(tasks, clocks)]
         agent.clock.advance(max(c.t for c in clocks) - start)
-        return out
-    with ThreadPoolExecutor(max_workers=len(tasks)) as ex:
-        return list(ex.map(lambda t: subagents.spawn(agent, t), tasks))
+    else:
+        with ThreadPoolExecutor(max_workers=len(tasks)) as ex:
+            pairs = list(ex.map(lambda t: subagents.run_child(agent, t), tasks))
+    subagents.record_steps(agent, [n for _, n in pairs])
+    return [r for r, _ in pairs]
 
 
 def spawn_subagents(ctx, args) -> str:

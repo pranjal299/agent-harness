@@ -45,6 +45,13 @@ suite it changes only the checklist family: it catches 9 of the 10 silently wron
 which the simulated model then cannot repair (+1.8% cost, no success change). Needs a repair-capable
 oracle or a real-model check (docs/proposals/planning-checklist-repair.md).
 
+request_checklist (ws/planning round 3) stays off for now. It refuses finish until every listed
+requirement in the request has evidence on disk. With the to-do list off it takes planlist from
+22/38/73% to 93/100/100%, but on top of the to-do gate it adds 1 weak success there, and across the
+suite it changes only the checklist family: it catches 9 of the 10 silently wrong settings files,
+which the simulated model then cannot repair (+1.8% cost, no success change). Needs a repair-capable
+oracle or a real-model check (docs/proposals/planning-checklist-repair.md).
+
 code_mode (lead, round 4): adding it to `recommended` raised weak success 81% to 87% and cut cost
 $0.1734 to $0.1698 per episode (25,200 episodes); round 3's leave-one-out from full agreed (+8pp weak).
 The gain is all in the fanout family (weak 0/10 to 10/10, mid 7/10 to 10/10); the one loss is
