@@ -37,6 +37,21 @@ up to $1 per episode. Other workstreams can add their own sections.
   5 seeds. 10 episodes.
 - Spend cap: **$15**.
 
+### C4 (priority 2): how much does throwing away reasoning cost? (context-round14.md)
+- Question: on a preserved-thinking model, our recommended preset invalidates the thinking of ~51% of turns
+  (sim count). Does that cost successes, and does a 60k clearing trigger or provider-side clearing win it back?
+- Needs first: the lead's adapter round-trips thinking blocks and strips (or `drop_block`s) the ones our edits
+  invalidate (context-round14.md, proposal items 1-2), plus an adapter switch that drops all thinking (today's
+  behaviour) for the baseline arm.
+- Scope: model = the lead's default live model (Opus 5.5 is billed at $4/$20 per M, above `Usage.cost()`'s
+  $3/$15); families `longread,benchreport,checklist`; configs: recommended with thinking dropped (today),
+  recommended with thinking replayed, `recommended|clear_trigger_tokens=60000|context.clear_at_least=12000`,
+  `recommended|-episode_eviction|-clear_old_tool_results`; 5 seeds. 60 episodes.
+- Spend cap: **$60**. Log `input_transformations` on every response; any `thinking_dropped` entry the harness did
+  not expect is a bug in item 2, so stop and report.
+- Decision it feeds: a model-specific clearing profile for preserved-thinking models, and whether to move
+  clearing to the provider side.
+
 ### C3 (priority 3): structured compaction summary (context-round6.md)
 - Question: does a goal / progress / remaining / files / failing-tests summary template beat the free-form one? The sim
   ignores the summary prompt, so only a real model can answer.

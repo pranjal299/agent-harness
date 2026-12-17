@@ -55,6 +55,63 @@ def block_labels(req: ModelRequest) -> list[str]:
     return labels
 
 
+class ThinkingBinding:
+    """Counts reasoning a harness throws away by editing history, on models that bind each thinking block
+    to the exact conversation that produced it (preserved thinking: Claude Opus 5.5, Fable 5.1/5.2 and
+    others; MiniMax M2 asks for the same). A block stays valid only while everything before it is
+    byte-identical to the request that generated it. Clearing or evicting an older tool result, rebuilding
+    the system prompt or tool list, or keep-tail compaction invalidates every later block that is still in
+    the transcript. Turns that are removed altogether are not counted: their reasoning left with them.
+
+    Only main-loop requests (purpose "act") are observed. An assistant turn first seen in request n was
+    produced by request n-1, so it is bound to request n-1's full digest. Counts are an upper bound for a
+    client-side harness: provider-side context editing and compaction do not count as edits."""
+
+    def __init__(self) -> None:
+        self._bound: dict[tuple[str, int], str] = {}
+        self._lost: set[tuple[str, int]] = set()
+        self._prev_digest: str | None = None
+        self.turns = 0          # assistant turns that carried a thinking block
+        self.invalidated = 0    # of those, turns whose block a later request could no longer replay
+        self.edit_requests = 0  # requests that invalidated at least one block
+
+    def observe(self, req: ModelRequest) -> None:
+        if req.purpose != "act":
+            return
+        blocks = request_blocks(req)
+        n_pre = len(req.tools) + 1
+        h = hashlib.sha1()
+        for b in blocks[:n_pre]:
+            h.update(hashlib.sha1(b.encode()).digest())
+        seen: dict[str, int] = {}
+        new_here = 0
+        for m, b in zip(req.messages, blocks[n_pre:]):
+            prefix = h.hexdigest()
+            bh = hashlib.sha1(b.encode()).hexdigest()
+            if m.role == "assistant":
+                key = (bh, seen.get(bh, 0))
+                seen[bh] = key[1] + 1
+                if key not in self._lost:
+                    bound = self._bound.get(key)
+                    if bound is None:
+                        # produced by the previous request; any other first sighting binds to what we see
+                        self._bound[key] = self._prev_digest if self._prev_digest is not None else prefix
+                        bound = self._bound[key]
+                        self.turns += 1
+                    if bound != prefix:
+                        self._lost.add(key)
+                        self.invalidated += 1
+                        new_here += 1
+            h.update(bytes.fromhex(bh))
+        if new_here:
+            self.edit_requests += 1
+        self._prev_digest = h.hexdigest()
+
+    def stats(self) -> dict[str, int]:
+        return {"thinking_turns": self.turns, "thinking_invalidated": self.invalidated,
+                "thinking_edit_requests": self.edit_requests}
+
+
 class CacheSimulator:
     """Prefix-cache estimate. `breaks` attributes re-written tokens (the new versions of blocks that
     sit where the previous request had cached blocks, paid at write price) to the first block that changed,
@@ -64,8 +121,10 @@ class CacheSimulator:
         self._prev: list[str] = []
         self._prev_tokens: int = 0
         self.breaks: dict[str, int] = {}
+        self.thinking = ThinkingBinding()  # survives reset(): compaction is exactly what it watches
 
     def account(self, req: ModelRequest) -> Usage:
+        self.thinking.observe(req)
         blocks = request_blocks(req)
         hashes = [hashlib.sha1(b.encode()).hexdigest() for b in blocks]
         shared = 0
