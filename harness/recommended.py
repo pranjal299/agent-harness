@@ -75,13 +75,13 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_folder",
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
-    "subagent_finish_gate",  # ws/planning round 9: helps only when helpers write files; proposed for the preset, see planning-decisions.md
+    "subagent_finish_gate",  # ws/planning round 9; lead held-out rerun (seeds 100-129): fallbacks and cost down, success gain did not replicate (round11-gate/child-gate-heldout.json)
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
-    "rule_compaction",  # ws/context round 25: proposed on, see docs/proposals/context-round25.md
+    "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
     "stop_when_stuck",
     "tool_search_direct",
 )
