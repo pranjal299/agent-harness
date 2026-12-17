@@ -78,7 +78,7 @@ def evict_episodes(agent: "Agent") -> int:
         common = _common_idents(msgs, int(param(agent.config, "evict_common_min")))
         kept = []
         for m in todo:
-            how = _used_later(msgs, m, failed, common)
+            how = _used_later(msgs, m, failed, common, int(param(agent.config, "evict_max_age")))
             if how:
                 kept.append(m)
                 key = f"evict_by_{how}"  # path / ident / no_ids: shows on a live run how evictions were justified
@@ -121,10 +121,11 @@ def _common_idents(msgs: list, at_least: int) -> set[str]:
     return {t for t, k in seen.items() if k >= at_least}
 
 
-def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) -> str:
+def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset(), max_age: int = 0) -> str:
     """True when a later successful action carries an identifier from this result, or names the file
     it read. Identifiers shared by many results don't count. A result with no identifiers at all
-    falls back to the plain rule (any later action). Returns why ("path", "ident", "no_ids") or ""."""
+    falls back to the plain rule (any later action). With max_age > 0, a result that that many later actions
+    went past without using it counts as spent too. Returns why ("path", "ident", "no_ids", "age") or ""."""
     ids = _idents(m.content)
     if ids and common:
         ids = (ids - common) or {""}  # only boilerplate: needs the path (or nothing matches)
@@ -142,7 +143,9 @@ def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset()) 
     blob = "\n".join(acted)
     if path and path in blob:
         return "path"
-    return "ident" if any(t and t in blob for t in ids) else ""
+    if any(t and t in blob for t in ids):
+        return "ident"
+    return "age" if 0 < max_age <= len(acted) else ""
 
 
 def _worth_it(agent: "Agent", todo: list) -> bool:

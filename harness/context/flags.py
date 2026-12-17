@@ -42,6 +42,7 @@ DEFAULTS = {
     "episode_trigger_tokens": 16_000,
     "clear_at_least": 4_000,
     "evict_requires_use": True,  # episode_eviction: evict a result only once a later action carries one of its identifiers (context-round9.md)
+    "evict_max_age": 0,      # evict_requires_use: evict an unused result anyway after this many later actions (0 = never)
     "evict_common_min": 4,   # evict_requires_use: identifiers in this many results are boilerplate (0 = off)
     "reset_log": True,       # context_reset: include the action log (False = pure discard)
     "reset_log_entries": 40,  # batched_clearing: skip a clearing/eviction that frees less than this  # 8k saves more but cost weak longread -10 [-22,0] (context-round3.md)

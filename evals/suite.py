@@ -69,7 +69,7 @@ def _value(v: str):
 def config_by_name(name: str) -> HarnessConfig:
     """'full', 'minimal', '-flag', '+flag'; several flags or groups: '-@context', '-compaction,notes_memory',
     '+@recovery'. Modifiers after '|' apply in order to the config before them: '+flag' / '-flag' turn a flag
-    on or off, 'field=value' sets a HarnessConfig field, 'area.param=value' sets cfg.extra. Example:
+    on or off ('recommended' is also a base), 'field=value' sets a HarnessConfig field, 'area.param=value' sets cfg.extra. Example:
     'full|+episode_eviction|context.evict_requires_use=false|clear_trigger_tokens=50000'."""
     if "|" in name:
         import dataclasses
@@ -98,6 +98,9 @@ def config_by_name(name: str) -> HarnessConfig:
         return HarnessConfig.full()
     if name == "minimal":
         return HarnessConfig.minimal()
+    if name == "recommended":
+        from harness.config import recommended
+        return recommended()
     if name.startswith("-"):
         return HarnessConfig.full().without(*_flags(name[1:]))
     if name.startswith("+"):

@@ -284,3 +284,17 @@ class EvictCommonIdentsTest(unittest.TestCase):
     def test_without_the_filter_the_header_fakes_a_use(self):
         reads = self._run(common_min=0)
         self.assertTrue(reads[0].content.startswith("[evicted after use"))
+
+
+class EvictMaxAgeTest(unittest.TestCase):
+    def test_unused_read_goes_after_max_age_actions(self):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000,
+                                              "context.evict_requires_use": True, "context.evict_max_age": 2})
+        script = [call("read_file", path="f0.txt"), call("note", text="first"), call("note", text="second"),
+                  call("read_file", path="f1.txt"), call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))
+        self.assertEqual(a.stats.get("evict_by_age"), 1)
