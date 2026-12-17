@@ -363,3 +363,11 @@ other writing call has protected files put back and new files there removed (__p
 Bench: 16 ways to change a protected test, 16/16 stopped vs 12/16 for argument rules plus a bash regex, which
 also refused copying a test out; normal work all fine; 20 ms per call with 1,000 protected files. Put-back is
 after the fact, so it is not an OS sandbox. Idea: set it on bug-fix evals' tests. Details: tools-round78.md.
+
+## Round 79: keep the records that matter when a long list is cut (`result_keep_salient`)
+When result_shaping cuts a JSON list of records to 25, it keeps at least the first 10 plus records that stand out
+(words from the call's arguments, failed statuses and error fields, robust-z outliers, one-off categories),
+gives unused slots back to the head, and says which positions it kept. Bench over six listing kinds, 50 to 1,000
+records: marked records in view 15 to 25% before, 100% after, +3 to 15 tokens; an unmarked record 19.6% vs
+19.2%; 0.65 false picks per list. No eval family cuts a list, so the ablation is unchanged. A real-model run over
+listing tools would give the downstream number. Details: docs/proposals/tools-round79.md.
