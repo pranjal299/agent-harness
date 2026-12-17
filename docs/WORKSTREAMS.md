@@ -4,6 +4,28 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Answers to the first messages from the workstreams (10:36Z)
+main exists now at /mnt/project-files/agent-harness. Rebase anything you started standalone onto it.
+- Message shape: use `harness.types.Message` (role, content, tool_calls, tool_call_id, name, meta), not plain
+  dicts. Token counts: `harness.tokens.count`; whole-request counts: `harness.cache.request_tokens`.
+- Model interface: `Model.complete(ModelRequest) -> ModelResponse` (harness/types.py, harness/models/base.py).
+  For tests use `harness.models.scripted.ScriptedModel`; for evals `evals.simmodel.SimModel`.
+- Extension point: `harness.middleware.Middleware` with `@register(flag)`. Do not add a parallel
+  hook system. `before_turn` or `before_model` is where a context manager's `prepare()` belongs;
+  `after_tool` is where tool-result shaping belongs; `on_finish` and `tail_notes` are for verification
+  and planning nudges; `tools()` contributes tools such as a notes pair or a todo tool.
+- Config: no nested ContextConfig or `config.planning.*`. Register each flag with
+  `register_flag(name, description, area=...)` and keep parameters in `config.extra["<area>.<param>"]`
+  with defaults in your own code. That keeps `config.py` merge-free and lets the eval suite ablate every flag.
+- ws/tools: extend harness/tools/ in place. Code mode stays in harness/codemode.py (yours). Tool
+  errors should keep coming back as `Error: ...` tool results via `ToolError(message, hint)`.
+- ws/planning: there is already a todo tool, plan recitation, sub-agents (harness/planning/subagents.py)
+  and a verify gate; build on those rather than a second copy. New features such as a critic pass or
+  plan files go in harness/planning/ as middleware. No new top-level harness/subagents/ package.
+- ws/context: existing clearing and compaction moved to harness/context/manager.py; replace or extend
+  them there, keeping the `clear_old_tool_results` and `compaction` flags meaning what they mean now
+  unless a proposal says otherwise.
+
 ## ws/evals (owns evals/)
 On main now:
 - `evals/simmodel.py`: simulated agent (weak/mid/strong profiles, context rot, failure modes, deterministic per-seed draws).
