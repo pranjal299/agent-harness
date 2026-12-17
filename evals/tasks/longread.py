@@ -128,6 +128,11 @@ class LongReadTask(Task):
         # (the summary or the notes say so), and any doc it lost is read again in order.
         known_now = self._known(view)
         read_paths |= {self.path(i) for i in range(self.n_docs) if f"OWNER-{i}" in known_now}
+        # A list of files read that the harness puts after a compaction ("Recently read files: ...", or the full
+        # list under compaction_read_ledger) counts too, if the model notices the line (one rot draw per line).
+        for m in re.finditer(r"^(?:Recently read files|Files already read this session[^:\n]*): (.+)$", view.text, re.M):
+            if view.sees(m.group(0)):
+                read_paths |= {p.strip() for p in m.group(1).split(",")}
         notes = call_results(view, "note")
         noted = " ".join(a.get("text", "") for a, _ in notes)
         acts: list = []
