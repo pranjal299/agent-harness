@@ -84,3 +84,60 @@ class LongReadTaskTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class EpisodeEvictionTest(unittest.TestCase):
+    def _agent(self, script):
+        cfg = _cfg(clear_trigger_tokens=100_000).with_("episode_eviction")
+        cfg = dataclasses.replace(cfg, extra={**cfg.extra, "context.episode_trigger_tokens": 1_000})
+        return Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+
+    def test_evicts_reads_once_an_action_used_them(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note", text="f0 has MARKER-0"),
+                         call("read_file", path="f1.txt"), call("finish", summary="done")])
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertTrue(reads[0].content.startswith("[evicted after use"))
+        self.assertIn("MARKER-1", reads[1].content)  # still the open exploration run
+        self.assertIn("Noted", [m for m in a.messages if m.name == "note"][0].content)
+
+    def test_failed_action_does_not_consume(self):
+        a = self._agent([call("read_file", path="f0.txt"), call("note"),  # missing text: error
+                         call("read_file", path="f1.txt"), call("finish", summary="done")])
+        a.run("read")
+        reads = [m for m in a.messages if m.role == "tool" and m.name == "read_file"]
+        self.assertIn("MARKER-0", reads[0].content)
+
+    def test_off_by_default(self):
+        self.assertFalse(HarnessConfig.full().on("episode_eviction"))
+
+
+class ArchiveClearedTest(unittest.TestCase):
+    def _run(self, cfg):
+        cfg = dataclasses.replace(cfg, clear_trigger_tokens=1_500, clear_keep_last=1)
+        script = [call("bash", command="cat f0.txt"), call("read_file", path="f1.txt"),
+                  call("bash", command="cat f2.txt"), call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), _workspace(), cfg, clock=SimClock())
+        res = a.run("run")
+        return a, res
+
+    def test_command_output_is_archived_with_a_pointer(self):
+        a, res = self._run(_cfg().with_("archive_cleared"))
+        first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
+        self.assertTrue(first.content.startswith("[cleared to save context"))
+        self.assertIn(".harness/archive/bash_1.txt", first.content)
+        self.assertIn("MARKER-0", (a.workspace / first.meta["archive"]).read_text())
+        self.assertEqual(res.stats.get("archived"), 1)
+
+    def test_exploration_output_is_not_archived(self):
+        a, _ = self._run(_cfg().with_("archive_cleared"))
+        read = [m for m in a.messages if m.role == "tool" and m.name == "read_file"][0]
+        self.assertIn("Re-run the call", read.content)
+        self.assertNotIn("archive", read.meta)
+
+    def test_off_by_default_and_wording_unchanged(self):
+        self.assertFalse(HarnessConfig.full().on("archive_cleared"))
+        a, res = self._run(_cfg())
+        first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
+        self.assertIn("Re-run the call if you need it again.]", first.content)
+        self.assertNotIn("archived", res.stats)

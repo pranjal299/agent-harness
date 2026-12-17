@@ -41,13 +41,54 @@ def configs() -> dict[str, HarnessConfig]:
     out["clear@100k,-clear_before_compact,-compaction_rehydrate"] = late.without("clear_before_compact", "compaction_rehydrate")
     out["clear@100k,-notes_memory"] = late.without("notes_memory")
     out["context_off"] = full.without(*CONTEXT_FLAGS)
+    # Round 3: typed-episode eviction (clear exploration results once an action has used them).
+    out["+episode_eviction"] = full.with_("episode_eviction")
+    out["+episode_eviction,-clear_old_tool_results"] = full.with_("episode_eviction").without("clear_old_tool_results")
+    out["+episode_eviction,-notes_memory"] = full.with_("episode_eviction").without("notes_memory")
+    # Round 4: archive cleared output of tools that cannot simply be re-run.
+    out["+archive_cleared"] = full.with_("archive_cleared")
+    out["-notes_memory"] = full.without("notes_memory")
+    out["+archive_cleared,-notes_memory"] = full.with_("archive_cleared").without("notes_memory")
+    out["+archive_cleared,+episode_eviction"] = full.with_("archive_cleared", "episode_eviction")
+    out["+episode_eviction@8k"] = replace(full.with_("episode_eviction"),
+                                          extra={**full.extra, "context.episode_trigger_tokens": 8_000})
     return out
+
+
+def task_family(name: str):
+    """longread and bugfix from this branch; needle straight from the ws/evals branch (read-only)."""
+    if name == "longread":
+        return LongReadTask
+    if name == "benchreport":
+        from evals.tasks.benchreport import BenchReportTask
+        return BenchReportTask
+    if name == "bugfix":
+        from evals.tasks.bugfix import BugfixTask
+        return BugfixTask
+    if name == "needle":
+        import importlib.util, subprocess, tempfile
+        src = subprocess.run(["git", "show", "ws/evals:evals/tasks/needle.py"], capture_output=True, text=True,
+                             check=True, cwd=os.path.dirname(os.path.abspath(__file__))).stdout
+        path = os.path.join(tempfile.gettempdir(), f"ws_evals_needle_{os.getpid()}.py")
+        with open(path, "w") as f:
+            f.write(src)
+        spec = importlib.util.spec_from_file_location("ws_evals_needle", path)
+        mod = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(mod)
+        return mod.NeedleTask
+    raise KeyError(name)
+
+
+FAMILY = os.environ.get("CTX_FAMILY", "longread")
 
 
 def _job(args):
     name, cfg, prof, seed = args
-    r = run_episode(LongReadTask, seed, cfg, prof)
+    cls = task_family(FAMILY)
+    r = run_episode(cls, seed, cfg, prof)
+    parts = getattr(cls, "PARTS", {}).get(f"{cls.family}-{seed}", {})
     return name, prof, seed, {k: r[k] for k in ("success", "cost", "steps", "cache_ratio", "error")} | {
+        "parts": parts,
         "peak": r["stats"].get("peak_context", 0), "compactions": r["stats"].get("compactions", 0),
         "clears": r["stats"].get("clears", 0)}
 
@@ -75,12 +116,12 @@ def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=20)
     ap.add_argument("--profiles", nargs="*", default=["weak", "mid", "strong"])
-    ap.add_argument("--configs", nargs="*")
+    ap.add_argument("--configs", help="config names separated by ';' (use --configs=... when a name starts with -)")
     ap.add_argument("--json")
     ap.add_argument("--workers", type=int, default=os.cpu_count() or 2)
     a = ap.parse_args(argv)
     cfgs = configs()
-    names = a.configs or list(cfgs)
+    names = a.configs.split(";") if a.configs else list(cfgs)
     if "full" not in names:
         names = ["full"] + names
     jobs = [(n, cfgs[n], p, s) for n in names for p in a.profiles for s in range(a.seeds)]
@@ -112,9 +153,11 @@ def main(argv=None):
                 "cache": round(sum(cur[s]["cache_ratio"] for s in seeds) / len(seeds), 2),
                 "peak": round(sum(cur[s]["peak"] for s in seeds) / len(seeds)),
                 "compact": round(sum(cur[s]["compactions"] for s in seeds) / len(seeds), 2),
+                "baseline_ok": (round(100 * sum(bool(cur[s]["parts"].get("baseline")) for s in seeds) / len(seeds))
+                                if any(cur[s].get("parts") for s in seeds) else "-"),
                 "errors": sum(1 for s in seeds if cur[s]["error"] and cur[s]["error"].startswith(("context", "HARNESS"))),
             })
-    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "errors"]
+    cols = ["profile", "config", "success", "d_success", "cost", "d_cost%", "steps", "cache", "peak", "compact", "baseline_ok", "errors"]
     w = {c: max(len(c), *(len(str(r[c])) for r in rows)) for c in cols}
     print(" | ".join(c.ljust(w[c]) for c in cols))
     for r in rows:
