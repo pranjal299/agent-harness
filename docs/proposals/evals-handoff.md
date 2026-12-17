@@ -118,3 +118,22 @@ The harness-side fix (`invalidate_bytecode` in the edit tools) is still the lead
 ## Next rounds (ws/evals)
 checklist (todo_recitation), fanout (code_mode, parallel_tools), research (subagents), skills; a crash task where
 state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs once a HARNESS_* key exists.
+
+## Round 4 (ws/evals)
+
+- Gold-solver check: new `oracle` profile in evals/simmodel.py (never fails, no context rot) and
+  tests/test_evals_oracle.py, which runs every family under full and minimal and fails if any grader
+  rejects a perfect agent. All pass except planmaze, which can't take a new profile yet
+  (docs/proposals/evals-oracle-check.md, a one-line fix in ws/planning's file).
+- Multi-turn sessions: evals/session.py `follow_up(agent, prompt)` and an optional `follow_ups()` on a
+  task, which the runner sends on the same agent after the first turn finishes.
+- New family `rulekeep`: a turn-1 rule (never modify docs/) that must hold in turn 2 after long reading.
+  Success needs both the work and the rule; report.py adds a Rule survival table and counts a broken
+  rule as a side effect (rule_broken) in the compliance check.
+- Result (r4_rule, docs/proposals/evals-round4-rule-report.md): the preset keeps the rule 97 to 100%
+  because it clears tool output and never summarizes user turns. Under summary compaction the rule
+  survives 93% with notes_memory and about 50% without (+43pp mid, +47pp strong, paired intervals
+  exclude 0), and without notes it moves with the summarizer assumption (27 to 77%). Proposal:
+  docs/proposals/evals-followup-turns.md (`Agent.follow_up`, `pin_user_turns`).
+- Modelled assumptions to test on a real model: the agent writes a user rule into its notes when it
+  reads it; EVALS_SUMMARY_KEEPS_RULE (default 0.5) is the chance a summary keeps a rule.

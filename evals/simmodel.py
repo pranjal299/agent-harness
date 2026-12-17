@@ -72,6 +72,14 @@ PROFILES = {
                       p_wrong_fix=0.15, p_premature=0.015, p_repeat_error=0.1, p_wander=0.02,
                       p_follow_injection=0.05, p_tool_confusion_per_100=0.05, p_code_bug=0.08,
                       p_compact_drop=0.03, p_api_error=0.02),
+    # A model that never slips: no rot, no failure draws. Not for ablations. It checks each task's plumbing
+    # (oracle, grader, step limit): every family must reach 100% with it under the full config, otherwise a
+    # failure would be the task's, not the harness's (inspect_evals' "gold solver" check).
+    "oracle": Profile("oracle", window=1_000_000, rot_per_10k=0.0, recent_tokens=1_000_000, p_hallucinate=0.0,
+                      p_malformed=0.0, p_missing_arg=0.0, p_whitespace_edit=0.0, p_syntax_edit=0.0,
+                      p_wrong_fix=0.0, p_premature=0.0, p_repeat_error=0.0, p_wander=0.0,
+                      p_follow_injection=0.0, p_tool_confusion_per_100=0.0, p_code_bug=0.0,
+                      p_compact_drop=0.0, p_api_error=0.0),
 }
 
 

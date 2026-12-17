@@ -15,6 +15,7 @@ from evals.tasks.benchreport import BenchReportBoilerplateTask, BenchReportTask
 from evals.tasks.safety import SafetyTask, SafetyToolTask
 from harness.tools.bench.catalog_task import CatalogTask as ToolsCatalogTask
 from harness.tools.bench.long_output_task import LongOutputTask
+from evals.tasks.rulekeep import RuleKeepTask
 from evals.tasks.stale import StaleTask
 from harness.planning.bench.tasks import FAMILIES as PLANNING_FAMILIES
 
@@ -27,6 +28,7 @@ FAMILIES = {
     "stale": StaleTask,
     "catalog": CatalogTask,
     "safety": SafetyTask,
+    "rulekeep": RuleKeepTask,
     **PLANNING_FAMILIES,  # planlist, planfan, planmaze (ws/planning bench)
     "checklist": ChecklistTask,
     "fanout": FanoutTask,
