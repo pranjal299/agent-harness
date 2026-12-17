@@ -81,6 +81,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
+    "rule_compaction",  # ws/context round 25: proposed on, see docs/proposals/context-round25.md
     "stop_when_stuck",
     "tool_search_direct",
 )
