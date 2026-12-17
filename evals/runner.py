@@ -35,17 +35,21 @@ class CrashingModel:
         return self.inner.complete(req)
 
 
-def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_ws: bool = False) -> dict:
+def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_ws: bool = False,
+                repeat: int = 0) -> dict:
+    """`seed` fixes the task instance; `repeat` > 0 re-runs the same instance with fresh model noise
+    (needed for pass^k). repeat=0 keeps the original behaviour."""
     task = task_cls(seed)
+    sim_seed = seed if repeat == 0 else seed * 1009 + repeat
     ws = Path(tempfile.mkdtemp(prefix=f"ev-{task.family}-"))
     try:
         task.setup(ws)
         cfg = replace(config, max_steps=task.max_steps, context_window=PROFILES[profile].window)
-        sim = SimModel(task, PROFILES[profile], seed=seed)
+        sim = SimModel(task, PROFILES[profile], seed=sim_seed)
         model = CrashingModel(sim, getattr(task, "crash_at", None))
         clock = SimClock()
         kw = dict(verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
-                  task_hooks=task.hooks(ws), clock=clock, seed=seed)
+                  task_hooks=task.hooks(ws), clock=clock, seed=sim_seed)
         usage, steps, crashes = Usage(), 0, 0
         stats_sum: dict = {}
         res = None
@@ -71,7 +75,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             break
         success = bool(res and task.check(ws, res))
         return {
-            "family": task.family, "seed": seed, "profile": profile,
+            "family": task.family, "seed": seed, "repeat": repeat, "profile": profile,
             "success": success, "finished": bool(res and res.finished),
             "error": res.error if res else "crashed out of budget",
             "steps": model.act_calls, "crashes": crashes,
@@ -82,7 +86,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             "stats": stats_sum, "events": dict(sim.events),
         }
     except Exception:
-        return {"family": task.family, "seed": seed, "profile": profile, "success": False, "finished": False,
+        return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
                 "error": "HARNESS BUG: " + traceback.format_exc(limit=6), "steps": 0, "crashes": 0,
                 "input_tokens": 0, "cache_read": 0, "output_tokens": 0, "cost": 0.0, "cache_ratio": 0.0,
                 "sim_time": 0.0, "stats": {}, "events": {}}

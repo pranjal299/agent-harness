@@ -1,0 +1,32 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from evals import ablate
+
+
+class AblateTests(unittest.TestCase):
+    def test_config_names_include_registered_flags(self):
+        ablate._import_packages()
+        from harness.config import all_flags
+
+        names = ablate.config_names("loo")
+        self.assertEqual(names[:2], ["full", "minimal"])
+        self.assertEqual(len(names), 2 + len(all_flags()))
+        self.assertIn("+edit_lint", ablate.config_names("solo"))
+        self.assertEqual(ablate.config_names("full,-edit_lint"), ["full", "-edit_lint"])
+
+    def test_run_and_resume(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            ablate.run(["bugfix"], ["strong"], [0], 1, ["full", "minimal"], out, workers=1, quiet=True)
+            rows = [json.loads(x) for x in (out / "episodes.jsonl").read_text().splitlines()]
+            self.assertEqual({r["config"] for r in rows}, {"full", "minimal"})
+            self.assertTrue(all("HARNESS BUG" not in str(r.get("error")) for r in rows))
+            ablate.run(["bugfix"], ["strong"], [0], 1, ["full", "minimal"], out, workers=1, quiet=True)
+            self.assertEqual(len((out / "episodes.jsonl").read_text().splitlines()), 2)  # nothing re-run
+
+
+if __name__ == "__main__":
+    unittest.main()
