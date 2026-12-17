@@ -249,6 +249,25 @@ class MCPClient:
             if not cursor:
                 return tools
 
+    # ------------------------------------------------------------ resources
+    def has_resources(self) -> bool:
+        return "resources" in (self.server_capabilities or {})
+
+    def list_resources(self, cursor: str | None = None) -> tuple[list[dict], list[dict], str | None]:
+        """One page of (resources, resource templates, next cursor). Templates are listed with the
+        first page only, and only by servers that support them."""
+        res = self.request("resources/list", {"cursor": cursor} if cursor else {})
+        templates: list[dict] = []
+        if not cursor:
+            try:
+                templates = self.request("resources/templates/list", {}).get("resourceTemplates", []) or []
+            except MCPError:
+                templates = []
+        return res.get("resources", []) or [], templates, res.get("nextCursor")
+
+    def read_resource(self, uri: str) -> list[dict]:
+        return self.request("resources/read", {"uri": uri}, track_progress=True).get("contents", []) or []
+
     def call_tool(self, name: str, arguments: dict) -> tuple[str, bool, dict]:
         """Returns (text for the model, is_error, structuredContent or {}).
 

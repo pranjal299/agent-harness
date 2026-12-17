@@ -21,12 +21,38 @@ STATS_TOOL = {"name": "stats", "description": "Mean of a list of numbers; mode=b
                       "required": ["mean", "n"]}}
 
 
+ADVERTISE_RESOURCES = False  # the stdio server sets this from env FAKE_RESOURCES
+RESOURCES = [
+    {"uri": "docs://schema", "name": "schema", "mimeType": "text/markdown", "description": "Table schema for the orders database."},
+    {"uri": "docs://logo", "name": "logo", "mimeType": "image/png"},
+] + [{"uri": f"docs://page/{i}", "name": f"page {i}"} for i in range(1, 6)]
+RESOURCE_TEXT = {"docs://schema": "orders(id INTEGER, customer TEXT, total_cents INTEGER, placed_at TEXT)"}
+
+
 def handle(msg: dict) -> dict:
     mid, method, params = msg.get("id"), msg.get("method"), msg.get("params") or {}
     if method == "initialize":
         return {"jsonrpc": "2.0", "id": mid, "result": {
-            "protocolVersion": params.get("protocolVersion"), "capabilities": {"tools": {}},
+            "protocolVersion": params.get("protocolVersion"),
+            "capabilities": {"tools": {}, **({"resources": {}} if ADVERTISE_RESOURCES else {})},
             "serverInfo": {"name": "fake", "version": "0"}, "instructions": "test server"}}
+    if method == "resources/list":
+        start = int(params.get("cursor") or 0)
+        page = RESOURCES[start:start + 4]
+        nxt = {"nextCursor": str(start + 4)} if start + 4 < len(RESOURCES) else {}
+        return {"jsonrpc": "2.0", "id": mid, "result": {"resources": page, **nxt}}
+    if method == "resources/templates/list":
+        return {"jsonrpc": "2.0", "id": mid, "result": {"resourceTemplates": [
+            {"uriTemplate": "docs://page/{n}", "name": "page", "description": "Page n of the manual."}]}}
+    if method == "resources/read":
+        uri = params.get("uri", "")
+        if uri == "docs://logo":
+            return {"jsonrpc": "2.0", "id": mid, "result": {"contents": [{"uri": uri, "mimeType": "image/png", "blob": "iVBORw0KGgo="}]}}
+        if uri.startswith("docs://page/"):
+            return {"jsonrpc": "2.0", "id": mid, "result": {"contents": [{"uri": uri, "text": f"Manual {uri[12:]}."}]}}
+        if uri in RESOURCE_TEXT:
+            return {"jsonrpc": "2.0", "id": mid, "result": {"contents": [{"uri": uri, "mimeType": "text/plain", "text": RESOURCE_TEXT[uri]}]}}
+        return {"jsonrpc": "2.0", "id": mid, "error": {"code": -32002, "message": f"Resource not found: {uri}"}}
     if method == "tools/list":
         page = 0 if not params.get("cursor") else int(params["cursor"])
         res = {"tools": TOOLS[page * 2:(page + 1) * 2]}
