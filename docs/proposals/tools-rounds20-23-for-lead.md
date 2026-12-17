@@ -278,3 +278,11 @@ undo_edit(path, steps); it refuses if the file changed since (unless force). Rep
 the usual inverse edit restores 98% (harness) / 82% (click, many deletions) at ~440 output chars, checkout is
 wrong 67-77% of the time, undo_edit restores 100% at 16 chars. Cost: +0.59% in the ablation (schema in every
 request, scripted models never undo). Possible RECOMMENDED_OFF candidate; details in tools-round68.md.
+
+## Round 69: undo for bash changes (`edit_undo_shell`)
+Around each bash/run_code call the workspace is snapshotted into a private git store (.harness/shadow; the
+workspace's own .git is never touched), and undo_edit() with no path puts back the files the last command
+changed, refusing if one changed since. Bench (64 real-repo scenarios: sed over files, rm, rm -rf, `grep x F >
+F`, `git checkout -- .`, mv, cp -r, retab, each with uncommitted work present): the inverse command restores
+41-50%, git checkout 72-84%, undo 100% at 11 output chars; `git checkout -- .` is recoverable only by undo.
+Cost: about 9 ms per bash call (p95 13 ms), +0.07% in the ablation. Details: docs/proposals/tools-round69.md.
