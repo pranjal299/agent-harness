@@ -137,3 +137,22 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   docs/proposals/evals-followup-turns.md (`Agent.follow_up`, `pin_user_turns`).
 - Modelled assumptions to test on a real model: the agent writes a user rule into its notes when it
   reads it; EVALS_SUMMARY_KEEPS_RULE (default 0.5) is the chance a summary keeps a rule.
+
+## Round 5 (ws/evals)
+
+- Every "done" claim is now graded by the task's own grader at the moment it is made (runner wraps
+  the agent's verify() per episode; nothing the harness decides changes). Episode field `claims`;
+  report section Self-verification: claimed vs solved, detection (false claims rejected), false
+  rejections (right claims rejected), repair (first claim false, still solved). Ideas: self-verification
+  trust diagnostic (arXiv 2609.38812), claimed-done vs verified-done (arXiv 2608.13867).
+- Report section Why runs ended keeps harness bugs, crashes and model errors apart from task failures
+  (infrastructure-noise idea). In minimal, 36 to 47 of 114 runs per profile end on a model error (no
+  retries), so part of minimal's low score is infrastructure, not reasoning.
+- r5_verify (2,052 episodes, 19 families, 6 seeds, recommended baseline; docs/proposals/evals-round5-verify-report.md):
+  recommended catches 96 to 98% of false done claims and 73 to 96% of runs recover after one.
+  Without verify_before_finish detection falls to 0 to 23% and success to 63% (from 94%); cost per solved
+  task is the same ($0.17), so the verifier pays for itself. completion_checklist rejects 16 to 19% of
+  right claims (planlist, planfan, tools_catalog, tools_long_output: its by-design review pass), costs
+  about one step, +1pp success: keep off. critic_review: no measurable effect over the verifier in the
+  sim (the simulated critic finds what the verifier finds); it needs a real-model run to judge.
+  todo_recitation off: -4pp success, detection 85 to 94%, cheaper per solved task ($0.156).

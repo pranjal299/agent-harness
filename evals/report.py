@@ -280,12 +280,79 @@ def rule_survival(eps: list[dict]) -> dict:
     return {k: dict(v) for k, v in out.items()}
 
 
+def exit_reason(r: dict) -> str:
+    """Why an episode ended, kept apart from whether the task was solved: infrastructure and harness
+    faults must not read as model or harness-idea failures (Anthropic, infrastructure noise)."""
+    err = str(r.get("error") or "")
+    if err.startswith("HARNESS BUG"):
+        return "harness bug"
+    if "crashed" in err:
+        return "crashed"
+    if err.startswith("model error"):
+        return "model error"
+    if err.startswith("context overflow"):
+        return "context overflow"
+    if "step budget" in err:
+        return "out of steps"
+    if err:
+        return "other error"
+    return "solved" if r.get("success") else "finished wrong"
+
+
+EXIT_REASONS = ("solved", "finished wrong", "out of steps", "context overflow", "model error", "crashed",
+                "other error", "harness bug")
+
+
+def exit_reasons(eps: list[dict]) -> dict:
+    """config -> profile -> count per exit reason."""
+    out: dict = defaultdict(lambda: defaultdict(lambda: dict.fromkeys(EXIT_REASONS, 0)))
+    for r in eps:
+        out[r["config"]][r["profile"]][exit_reason(r)] += 1
+    return {c: dict(v) for c, v in out.items()}
+
+
+def self_verification(eps: list[dict]) -> dict:
+    """config -> profile -> how the harness's checks treated "done" claims, graded by the task's own grader
+    when each claim was made (arXiv 2609.38812). detection = false claims rejected / false claims;
+    false_rejection = right claims rejected / right claims; repair = episodes whose first claim was false
+    that still ended solved / episodes whose first claim was false; claimed = episodes that ended on an
+    accepted claim; verified = solved episodes."""
+    acc: dict = defaultdict(lambda: defaultdict(lambda: defaultdict(int)))
+    for r in eps:
+        c = r.get("claims") or {}
+        a = acc[r["config"]][r["profile"]]
+        a["episodes"] += 1
+        a["verified"] += int(bool(r.get("success")))
+        a["claimed"] += int(bool(r.get("finished")))
+        if not c.get("n"):
+            continue
+        a["with_claim"] += 1
+        a["false_first"] += int(c.get("first_correct") is False)
+        a["repaired"] += int(bool(c.get("repaired")))
+        a["false"] += c.get("false", 0)
+        a["false_caught"] += c.get("false_caught", 0)
+        a["right"] += c.get("n", 0) - c.get("false", 0)
+        a["right_rejected"] += c.get("right_rejected", 0)
+    out: dict = {}
+    for cfg, pp in acc.items():
+        out[cfg] = {}
+        for prof, a in pp.items():
+            out[cfg][prof] = {
+                **a,
+                "detection": a["false_caught"] / a["false"] if a["false"] else None,
+                "false_rejection": a["right_rejected"] / a["right"] if a["right"] else None,
+                "repair": a["repaired"] / a["false_first"] if a["false_first"] else None,
+            }
+    return out
+
+
 def analyze(eps: list[dict]) -> dict:
     effects = flag_effects(eps)
     verdicts = {f: dict(zip(("verdict", "why"), verdict(pp, f))) for f, pp in effects.items()}
     return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts, "solo": solo_effects(eps), "groups": group_effects(eps),
             "aa": aa_check(eps), "side_effects": side_effects(eps),
-            "compliance": compliance(eps), "rule_survival": rule_survival(eps), "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
+            "compliance": compliance(eps), "rule_survival": rule_survival(eps), "exit_reasons": exit_reasons(eps),
+            "self_verification": self_verification(eps), "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
             "instances": len({_key(r)[0] for r in eps}), "episodes": len(eps)}
 
 
@@ -373,6 +440,29 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
                 cells.append(f"{v['rule_kept'] / v['n']:.0%} / {v['outcome_ok'] / v['n']:.0%} / {v['both'] / v['n']:.0%}"
                              if v and v["n"] else "–")
             L.append(f"| {c.replace('|', chr(92) + '|')} | " + " | ".join(cells) + " |")
+    sv = a.get("self_verification") or {}
+    if any(v.get("with_claim") for pp in sv.values() for v in pp.values()):
+        fmt = lambda x: "–" if x is None else f"{x:.0%}"
+        L += ["", "## Self-verification (each \"done\" claim graded by the task's grader when it was made)", "",
+              "Per cell: claimed done / actually solved, then detection (false claims the harness rejected), "
+              "false rejections (right claims it rejected) and repair (runs whose first claim was false that "
+              "still ended solved).", "", "| config | " + " | ".join(profs) + " |", "|---|" + "---|" * len(profs)]
+        for c, pp in sorted(sv.items()):
+            cells = []
+            for p in profs:
+                v = pp.get(p)
+                cells.append(f"{v['claimed'] / v['episodes']:.0%} / {v['verified'] / v['episodes']:.0%}; det {fmt(v['detection'])}, "
+                             f"false rej {fmt(v['false_rejection'])}, repair {fmt(v['repair'])}" if v else "–")
+            L.append(f"| {c.replace('|', chr(92) + '|')} | " + " | ".join(cells) + " |")
+    ex = a.get("exit_reasons") or {}
+    if ex:
+        L += ["", "## Why runs ended", "", "Harness bugs, crashes and model errors are kept apart from task failures, "
+              "so infrastructure noise does not read as an idea's effect.", "",
+              "| config | profile | " + " | ".join(EXIT_REASONS) + " |", "|---|---|" + "---|" * len(EXIT_REASONS)]
+        for c, pp in sorted(ex.items()):
+            for p in profs:
+                if p in pp:
+                    L.append(f"| {c.replace('|', chr(92) + '|')} | {p} | " + " | ".join(str(pp[p][k]) for k in EXIT_REASONS) + " |")
     fams = a["families"]
     L += ["", "## Where the success effects come from (full minus -flag, all profiles pooled)", "",
           "| flag | " + " | ".join(fams) + " |", "|---|" + "---|" * len(fams)]

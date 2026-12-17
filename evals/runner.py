@@ -7,6 +7,7 @@ import tempfile
 import traceback
 from dataclasses import replace
 from pathlib import Path
+from types import SimpleNamespace
 
 from harness.agent import Agent, SimClock
 from harness.config import HarnessConfig
@@ -58,6 +59,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         kw = dict(verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=clock, seed=sim_seed)
         usage, steps, crashes = Usage(), 0, 0
+        claims: list[tuple[bool | None, bool]] = []
         stats_sum: dict = {}
         res = None
         resume = False
@@ -67,12 +69,15 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
                 break
             # with a checkpoint the agent resumes its own step count; without one it starts over
             agent = Agent(model, ws, cfg if resume else replace(cfg, max_steps=remaining), **kw)
+            _spy_claims(agent, task, ws, claims)
             try:
                 res = agent.run(task.prompt(), resume=resume)
-                # Multi-turn session: later user messages on the same agent and history.
+                # Multi-turn session: later user messages on the same agent and history. Claims are
+                # graded against the whole task, so only the last turn's claims count.
                 for turn in getattr(task, "follow_ups", lambda: [])():
                     if not res.finished:
                         break
+                    claims.clear()
                     res = follow_up(agent, turn)
             except SimulatedCrash:
                 crashes += 1
@@ -97,6 +102,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             "cache_ratio": usage.cache_read_tokens / max(1, usage.total_input),
             "sim_time": clock.now(),
             "stats": stats_sum, "events": dict(sim.events), "task": task_metrics,
+            "claims": claim_metrics(claims, success),
         }
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
@@ -106,6 +112,43 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
     finally:
         if not keep_ws:
             shutil.rmtree(ws, ignore_errors=True)
+
+
+def _spy_claims(agent, task, ws: Path, claims: list) -> None:
+    """Grade every "done" claim with the task's own grader at the moment it is made (self-verification
+    trust diagnostic, arXiv 2609.38812; claimed-done vs verified-done, arXiv 2608.13867). Wraps this
+    agent's verify() on the instance only; what the harness decides is unchanged."""
+    inner = agent.verify
+
+    def verify(summary: str = ""):
+        try:
+            stand_in = SimpleNamespace(summary=summary, finished=True, error=None, messages=agent.messages,
+                                       stats=agent.stats, steps=agent.step)
+            correct = bool(task.check(ws, stand_in))
+        except Exception:  # a grader that needs the final result: unknown, not wrong
+            correct = None
+        ok, report = inner(summary)
+        claims.append((correct, bool(ok)))
+        return ok, report
+
+    agent.verify = verify
+
+
+def claim_metrics(claims: list, success: bool) -> dict:
+    """Per episode: was the first claim right, did the harness accept it, and how many false claims it
+    caught or let through. Detection = false claims rejected; false rejections = right claims rejected."""
+    if not claims:
+        return {"n": 0}
+    first_correct, first_ok = claims[0]
+    return {
+        "n": len(claims),
+        "first_correct": first_correct, "first_accepted": first_ok,
+        "false": sum(1 for c, _ in claims if c is False),
+        "false_caught": sum(1 for c, ok in claims if c is False and not ok),
+        "false_passed": sum(1 for c, ok in claims if c is False and ok),
+        "right_rejected": sum(1 for c, ok in claims if c is True and not ok),
+        "repaired": bool(first_correct is False and success),
+    }
 
 
 def _merge(acc: dict, stats: dict) -> None:
