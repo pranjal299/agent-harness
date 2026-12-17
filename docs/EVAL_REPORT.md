@@ -1,117 +1,184 @@
 # Eval report
 
-Run on main at 8ab1153 (round 2 merges), before the loop-detector timing fix (558b191). Raw episodes: agent-harness-results/round2-merged, outside git. Recommended defaults and the reasons: harness/recommended.py.
+Run on main at 4591514 (round 3 merges and the preset fix). The baseline is `recommended`, the setup the harness ships, not `full`: each flag that is on is turned off one at a time, and each flag that is off is turned on one at a time. Raw episodes: agent-harness-results/round3-recommended, outside git; the two views below are the same run re-keyed (each "-x" or "+x" config compared with `recommended`). Recommended defaults and the reasons: harness/recommended.py.
 
-Families: bugfix, bugfix_hard, catalog, longread, needle, needle_crash, planfan, planlist, planmaze, safety, stale · profiles: mid, strong, weak · task instances: 110 · episodes: 16170 · repeats: 1
+Decision from this run: code_mode moves into the preset (weak 81% to 87%, cost down 2%; the gain is all in the fanout family). Everything else stays as it was.
+
+Families: benchreport, benchreport_bp, bugfix, bugfix_hard, catalog, checklist, fanout, longread, needle, needle_crash, planfan, planlist, planmaze, safety, stale · profiles: mid, strong, weak · task instances: 150 · episodes: 20700
 
 Simulated-model run (evals/simmodel.py): verdicts test harness mechanics against the failure modes the simulator models, not real model behaviour. Real-model runs need an API key.
 
-Effects are full minus full-without-flag, paired on task instance; 95% cluster-bootstrap intervals; `*` marks intervals that exclude zero.
+Effects are recommended minus recommended-without-flag, paired on task instance; 95% cluster-bootstrap intervals; `*` marks intervals that exclude zero.
 
 ## Verdicts
 
 | flag | verdict | why |
 |---|---|---|
-| `backtrack` | KEEP | cuts cost $0.0002/episode on strong; cuts cost $0.0012/episode on weak |
-| `cache_friendly` | KEEP | cuts cost $0.6436/episode on mid; cuts cost $0.5710/episode on strong; cuts cost $0.7876/episode on weak |
-| `clear_old_tool_results` | KEEP | cuts cost $0.0114/episode on mid; cuts cost $0.0100/episode on strong; cuts cost $0.0317/episode on weak |
-| `edit_lint` | KEEP | +7pp success on mid; +11pp success on weak (survives correction for multiple comparisons) |
-| `keep_errors` | KEEP | +13pp success on mid; +12pp success on strong; +8pp success on weak (survives correction for multiple comparisons) |
-| `notes_memory` | KEEP | +11pp success on mid; +9pp success on strong; +14pp success on weak (survives correction for multiple comparisons) |
-| `parallel_tools` | KEEP | +9pp success on mid; +9pp success on strong; +9pp success on weak (survives correction for multiple comparisons) |
-| `permissions` | KEEP | +4pp success on mid (not significant after correcting for multiple comparisons) |
-| `read_window` | KEEP | +9pp success on mid; +9pp success on strong; +8pp success on weak (not significant after correcting for multiple comparisons) |
-| `repair_tool_args` | KEEP | +9pp success on weak; cuts cost $0.0038/episode on mid; cuts cost $0.0005/episode on strong (not significant after correcting for multiple comparisons) |
-| `retry_backoff` | KEEP | +45pp success on mid; +36pp success on strong; +49pp success on weak (survives correction for multiple comparisons) |
-| `stale_edit_check` | KEEP | +5pp success on mid; +5pp success on strong; +5pp success on weak (not significant after correcting for multiple comparisons) |
-| `strict_schema` | KEEP | cuts cost $0.0004/episode on mid; cuts cost $0.0005/episode on strong |
-| `subagents` | KEEP | +5pp success on mid; +9pp success on weak; adds $0.0045/episode on strong with no significant success gain (not significant after correcting for multiple comparisons) |
-| `todo_gate` | KEEP | +5pp success on weak; adds $0.0020/episode on mid with no significant success gain (not significant after correcting for multiple comparisons) |
-| `todo_recitation` | KEEP | +8pp success on weak; adds $0.0091/episode on mid with no significant success gain; adds $0.0079/episode on strong with no significant success gain (survives correction for multiple comparisons) |
-| `tool_output_cap` | KEEP | cuts cost $0.0033/episode on mid; cuts cost $0.0029/episode on strong; cuts cost $0.0040/episode on weak |
-| `tool_search` | KEEP | cuts cost $0.0035/episode on mid; cuts cost $0.0033/episode on strong; cuts cost $0.0050/episode on weak |
-| `tool_search_bm25` | KEEP | cuts cost $0.0000/episode on strong |
-| `verify_before_finish` | KEEP | +30pp success on mid; +19pp success on strong; +37pp success on weak (survives correction for multiple comparisons) |
-| `actionable_errors` | NO EVIDENCE | adds $0.0003/episode on mid with no significant success gain; adds $0.0001/episode on strong with no significant success gain; adds $0.0008/episode on weak with no significant success gain |
+| `batched_clearing` | KEEP | cuts cost $0.0034/episode on mid; cuts cost $0.0028/episode on strong; cuts cost $0.0031/episode on weak |
+| `cache_friendly` | KEEP | cuts cost $0.6457/episode on mid; cuts cost $0.5648/episode on strong; cuts cost $0.8485/episode on weak |
+| `edit_lint` | KEEP | +5pp success on mid; +9pp success on weak (survives correction for multiple comparisons) |
+| `episode_eviction` | KEEP | +5pp success on mid; +10pp success on weak; cuts cost $0.0121/episode on strong (survives correction for multiple comparisons) |
+| `keep_errors` | KEEP | +9pp success on mid; +9pp success on strong; adds $0.0127/episode on weak with no significant success gain (survives correction for multiple comparisons) |
+| `notes_memory` | KEEP | +21pp success on mid; +20pp success on strong; +22pp success on weak (survives correction for multiple comparisons) |
+| `parallel_tools` | KEEP | +9pp success on mid; +7pp success on strong; +16pp success on weak (survives correction for multiple comparisons) |
+| `permissions` | KEEP | +3pp success on mid; +3pp success on weak (not significant after correcting for multiple comparisons) |
+| `read_window` | KEEP | +7pp success on mid; +7pp success on strong; +7pp success on weak (survives correction for multiple comparisons) |
+| `repair_tool_args` | KEEP | +3pp success on mid; +9pp success on weak (not significant after correcting for multiple comparisons) |
+| `retry_backoff` | KEEP | +47pp success on mid; +38pp success on strong; +48pp success on weak (survives correction for multiple comparisons) |
+| `stale_edit_check` | KEEP | +4pp success on mid; +4pp success on strong; +4pp success on weak (not significant after correcting for multiple comparisons) |
+| `subagents` | KEEP | +3pp success on mid; +5pp success on weak; adds $0.0037/episode on strong with no significant success gain (not significant after correcting for multiple comparisons) |
+| `todo_gate` | KEEP | +3pp success on mid; +3pp success on weak (not significant after correcting for multiple comparisons) |
+| `todo_recitation` | KEEP | +5pp success on mid; +3pp success on strong; +6pp success on weak (survives correction for multiple comparisons) |
+| `tool_output_cap` | KEEP | cuts cost $0.0156/episode on mid; cuts cost $0.0159/episode on strong; cuts cost $0.0156/episode on weak |
+| `tool_search` | KEEP | +3pp success on weak; cuts cost $0.0026/episode on mid; cuts cost $0.0024/episode on strong (not significant after correcting for multiple comparisons) |
+| `verify_before_finish` | KEEP | +33pp success on mid; +19pp success on strong; +39pp success on weak (survives correction for multiple comparisons) |
+| `actionable_errors` | NO EVIDENCE | no significant effect |
 | `archive_cleared` | NO EVIDENCE | no significant effect |
-| `budget_warnings` | NO EVIDENCE | cost moves both ways: cuts cost $0.0006/episode on weak; adds $0.0004/episode on mid with no significant success gain; adds $0.0003/episode on strong with no significant success gain |
-| `checkpointing` | NO EVIDENCE | adds $0.0037/episode on mid with no significant success gain; adds $0.0044/episode on strong with no significant success gain; adds $0.0032/episode on weak with no significant success gain |
-| `clear_before_compact` | NO EVIDENCE | no significant effect |
-| `code_mode` | NO EVIDENCE | adds $0.0020/episode on mid with no significant success gain; adds $0.0019/episode on strong with no significant success gain; adds $0.0018/episode on weak with no significant success gain |
-| `compaction` | NO EVIDENCE | no significant effect |
-| `compaction_rehydrate` | NO EVIDENCE | no significant effect |
-| `completion_checklist` | NO EVIDENCE | no significant effect |
-| `concise_default` | NO EVIDENCE | no significant effect |
-| `critic_review` | NO EVIDENCE | no significant effect |
-| `env_bootstrap` | NO EVIDENCE | adds $0.0002/episode on strong with no significant success gain |
-| `episode_eviction` | NO EVIDENCE | no significant effect |
-| `fuzzy_edit` | NO EVIDENCE | no significant effect |
-| `injection_guard` | NO EVIDENCE | adds $0.0025/episode on mid with no significant success gain; adds $0.0022/episode on strong with no significant success gain; adds $0.0026/episode on weak with no significant success gain |
+| `backtrack` | NO EVIDENCE | no significant effect |
+| `budget_warnings` | NO EVIDENCE | no significant effect |
+| `checkpointing` | NO EVIDENCE | adds $0.0028/episode on mid with no significant success gain; adds $0.0037/episode on strong with no significant success gain; adds $0.0025/episode on weak with no significant success gain |
+| `clear_before_compact` | NO EVIDENCE | not exercised by current tasks |
+| `clear_old_tool_results` | NO EVIDENCE | no significant effect |
+| `compaction` | NO EVIDENCE | not exercised by current tasks |
+| `concise_default` | NO EVIDENCE | not exercised by current tasks |
+| `env_bootstrap` | NO EVIDENCE | no significant effect |
+| `fuzzy_edit` | NO EVIDENCE | not exercised by current tasks |
+| `injection_guard` | NO EVIDENCE | adds $0.0022/episode on mid with no significant success gain; adds $0.0027/episode on strong with no significant success gain; adds $0.0062/episode on weak with no significant success gain |
 | `loop_detection` | NO EVIDENCE | no significant effect |
-| `mcp_sanitize` | NO EVIDENCE | no significant effect |
-| `memory_folder` | NO EVIDENCE | no significant effect |
-| `parallel_subagents` | NO EVIDENCE | adds $0.0018/episode on mid with no significant success gain; adds $0.0017/episode on strong with no significant success gain; adds $0.0034/episode on weak with no significant success gain |
-| `result_shaping` | NO EVIDENCE | adds $0.0000/episode on mid with no significant success gain; adds $0.0000/episode on strong with no significant success gain |
-| `skills` | NO EVIDENCE | no significant effect |
-| `spill_to_file` | NO EVIDENCE | adds $0.0001/episode on mid with no significant success gain; adds $0.0001/episode on strong with no significant success gain; adds $0.0002/episode on weak with no significant success gain |
-| `stop_when_stuck` | NO EVIDENCE | no significant effect |
-| `tool_examples` | NO EVIDENCE | adds $0.0030/episode on strong with no significant success gain |
+| `mcp_annotations_need_trust` | NO EVIDENCE | not exercised by current tasks |
+| `mcp_description_lint` | NO EVIDENCE | not exercised by current tasks |
+| `mcp_sanitize` | NO EVIDENCE | not exercised by current tasks |
+| `parallel_subagents` | NO EVIDENCE | adds $0.0016/episode on strong with no significant success gain; adds $0.0049/episode on weak with no significant success gain |
+| `result_shaping` | NO EVIDENCE | adds $0.0031/episode on weak with no significant success gain |
+| `skills` | NO EVIDENCE | not exercised by current tasks |
+| `spill_to_file` | NO EVIDENCE | no significant effect |
+| `strict_schema` | NO EVIDENCE | no significant effect |
+| `tool_error_classes` | NO EVIDENCE | not exercised by current tasks |
+| `tool_examples` | NO EVIDENCE | cost moves both ways: cuts cost $0.0063/episode on weak; adds $0.0020/episode on strong with no significant success gain |
+| `tool_search_bm25` | NO EVIDENCE | no significant effect |
+| `tool_search_namespaces` | NO EVIDENCE | not exercised by current tasks |
+
+## Flags left off: adding each one to `recommended`
+
+Read these verdicts in reverse: KEEP here means leaving the flag off is better, DROP means adding it helps.
+
+
+| flag | verdict | why |
+|---|---|---|
+| `memory_folder` | KEEP | cuts cost $0.0050/episode on mid; cuts cost $0.0048/episode on strong; cuts cost $0.0076/episode on weak |
+| `code_mode` | DROP | -6pp success on weak; adds $0.0022/episode on strong with no significant success gain (not significant after correcting for multiple comparisons) |
+| `code_chaining_hint` | NO EVIDENCE | not exercised by current tasks |
+| `compaction_rehydrate` | NO EVIDENCE | not exercised by current tasks |
+| `completion_checklist` | NO EVIDENCE | no significant effect |
+| `context_reset` | NO EVIDENCE | not exercised by current tasks |
+| `critic_review` | NO EVIDENCE | no significant effect |
+| `memory_journal` | NO EVIDENCE | not exercised by current tasks |
+| `stop_when_stuck` | NO EVIDENCE | adds $0.0030/episode on weak with no significant success gain |
 | `tool_search_direct` | NO EVIDENCE | no significant effect |
-| `tool_search_namespaces` | NO EVIDENCE | no significant effect |
 
 ## Configs
 
 | config | mid success [95% CI] | strong success [95% CI] | weak success [95% CI] | mean cost | harness bugs |
 |---|---|---|---|---|---|
-| full | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| minimal | 25% [17%–34%] | 42% [33%–51%] | 8% [4%–14%] | $0.7115 | 0 |
-| -actionable_errors | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1489 | 0 |
-| -archive_cleared | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| -backtrack | 96% [93%–99%] | 100% [100%–100%] | 90% [85%–95%] | $0.1499 | 0 |
-| -budget_warnings | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -cache_friendly | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.8166 | 0 |
-| -checkpointing | 99% [97%–100%] | 100% [100%–100%] | 89% [83%–95%] | $0.1455 | 0 |
-| -clear_before_compact | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| -clear_old_tool_results | 99% [97%–100%] | 100% [100%–100%] | 86% [80%–93%] | $0.1670 | 0 |
-| -code_mode | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1474 | 0 |
-| -compaction | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -compaction_rehydrate | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -completion_checklist | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| -concise_default | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1492 | 0 |
-| -critic_review | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1492 | 0 |
-| -edit_lint | 92% [86%–96%] | 98% [95%–100%] | 80% [73%–87%] | $0.1530 | 0 |
-| -env_bootstrap | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1491 | 0 |
-| -episode_eviction | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1492 | 0 |
-| -fuzzy_edit | 99% [97%–100%] | 100% [100%–100%] | 92% [86%–96%] | $0.1492 | 0 |
-| -injection_guard | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1469 | 0 |
-| -keep_errors | 86% [79%–93%] | 88% [82%–94%] | 83% [75%–90%] | $0.1478 | 0 |
-| -loop_detection | 99% [97%–100%] | 100% [100%–100%] | 89% [83%–95%] | $0.1496 | 0 |
-| -mcp_sanitize | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| -memory_folder | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1492 | 0 |
-| -notes_memory | 88% [82%–94%] | 91% [85%–95%] | 77% [69%–85%] | $0.1601 | 0 |
-| -parallel_subagents | 97% [94%–100%] | 99% [97%–100%] | 88% [82%–94%] | $0.1470 | 0 |
-| -parallel_tools | 90% [84%–95%] | 91% [85%–95%] | 82% [75%–89%] | $0.1558 | 0 |
-| -permissions | 95% [91%–99%] | 100% [100%–100%] | 86% [80%–93%] | $0.1492 | 0 |
-| -read_window | 90% [84%–95%] | 91% [85%–96%] | 83% [75%–90%] | $0.5016 | 0 |
-| -repair_tool_args | 99% [97%–100%] | 100% [100%–100%] | 82% [74%–88%] | $0.1551 | 0 |
-| -result_shaping | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1492 | 0 |
-| -retry_backoff | 54% [45%–63%] | 64% [55%–73%] | 42% [33%–52%] | $0.0883 | 0 |
-| -skills | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -spill_to_file | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1492 | 0 |
-| -stale_edit_check | 94% [88%–98%] | 95% [90%–98%] | 85% [78%–92%] | $0.1476 | 0 |
-| -stop_when_stuck | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -strict_schema | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1497 | 0 |
-| -subagents | 95% [90%–98%] | 99% [97%–100%] | 82% [75%–89%] | $0.1457 | 0 |
-| -todo_gate | 96% [93%–99%] | 99% [97%–100%] | 85% [78%–92%] | $0.1446 | 0 |
-| -todo_recitation | 96% [93%–99%] | 98% [95%–100%] | 83% [75%–90%] | $0.1380 | 0 |
-| -tool_examples | 96% [93%–99%] | 100% [100%–100%] | 89% [83%–95%] | $0.1487 | 0 |
-| -tool_output_cap | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1527 | 0 |
-| -tool_search | 98% [95%–100%] | 100% [100%–100%] | 86% [79%–93%] | $0.1532 | 0 |
-| -tool_search_bm25 | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -tool_search_direct | 99% [97%–100%] | 100% [100%–100%] | 90% [84%–95%] | $0.1493 | 0 |
-| -tool_search_namespaces | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1493 | 0 |
-| -verify_before_finish | 69% [61%–77%] | 81% [74%–88%] | 54% [45%–63%] | $0.1042 | 0 |
-| full~aa | 99% [97%–100%] | 100% [100%–100%] | 91% [85%–96%] | $0.1492 | 0 |
+| full | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| minimal | 19% [13%–26%] | 36% [29%–43%] | 6% [3%–10%] | $0.6673 | 0 |
+| -actionable_errors | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -archive_cleared | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1736 | 0 |
+| -backtrack | 94% [90%–97%] | 99% [98%–100%] | 80% [74%–86%] | $0.1739 | 0 |
+| -batched_clearing | 96% [93%–99%] | 99% [98%–100%] | 83% [77%–89%] | $0.1765 | 0 |
+| -budget_warnings | 96% [93%–99%] | 99% [98%–100%] | 80% [73%–86%] | $0.1735 | 0 |
+| -cache_friendly | 96% [93%–99%] | 99% [98%–100%] | 81% [75%–87%] | $0.8597 | 0 |
+| -checkpointing | 96% [93%–99%] | 99% [98%–100%] | 79% [72%–85%] | $0.1704 | 0 |
+| -clear_before_compact | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -clear_old_tool_results | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1738 | 0 |
+| -compaction | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -concise_default | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -edit_lint | 91% [86%–95%] | 98% [95%–100%] | 72% [65%–79%] | $0.1762 | 0 |
+| -env_bootstrap | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1730 | 0 |
+| -episode_eviction | 91% [85%–95%] | 98% [95%–100%] | 71% [63%–78%] | $0.1880 | 0 |
+| -fuzzy_edit | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -injection_guard | 97% [94%–99%] | 99% [98%–100%] | 81% [75%–87%] | $0.1697 | 0 |
+| -keep_errors | 87% [81%–92%] | 91% [86%–95%] | 75% [67%–82%] | $0.1695 | 0 |
+| -loop_detection | 96% [93%–99%] | 99% [98%–100%] | 80% [73%–86%] | $0.1740 | 0 |
+| -mcp_annotations_need_trust | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -mcp_description_lint | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -mcp_sanitize | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -notes_memory | 75% [67%–82%] | 79% [73%–85%] | 59% [51%–67%] | $0.2250 | 0 |
+| -parallel_subagents | 95% [91%–98%] | 99% [97%–100%] | 79% [72%–85%] | $0.1707 | 0 |
+| -parallel_tools | 87% [81%–92%] | 93% [89%–97%] | 65% [57%–73%] | $0.1965 | 0 |
+| -permissions | 93% [89%–97%] | 99% [98%–100%] | 77% [71%–84%] | $0.1734 | 0 |
+| -read_window | 89% [84%–94%] | 93% [88%–97%] | 74% [67%–81%] | $0.4298 | 0 |
+| -repair_tool_args | 93% [89%–97%] | 99% [98%–100%] | 71% [64%–79%] | $0.1815 | 0 |
+| -result_shaping | 97% [94%–99%] | 99% [98%–100%] | 81% [75%–87%] | $0.1722 | 0 |
+| -retry_backoff | 49% [41%–57%] | 61% [54%–69%] | 33% [25%–41%] | $0.1015 | 0 |
+| -skills | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -spill_to_file | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1733 | 0 |
+| -stale_edit_check | 92% [87%–96%] | 95% [91%–99%] | 77% [69%–83%] | $0.1722 | 0 |
+| -strict_schema | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1744 | 0 |
+| -subagents | 93% [88%–97%] | 99% [97%–100%] | 75% [69%–83%] | $0.1697 | 0 |
+| -todo_gate | 93% [88%–97%] | 99% [98%–100%] | 77% [71%–84%] | $0.1657 | 0 |
+| -todo_recitation | 91% [86%–95%] | 96% [93%–99%] | 75% [68%–81%] | $0.1481 | 0 |
+| -tool_error_classes | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -tool_examples | 95% [91%–99%] | 99% [97%–100%] | 77% [70%–83%] | $0.1751 | 0 |
+| -tool_output_cap | 96% [93%–99%] | 99% [98%–100%] | 81% [75%–87%] | $0.1891 | 0 |
+| -tool_search | 95% [91%–99%] | 99% [98%–100%] | 77% [71%–84%] | $0.1763 | 0 |
+| -tool_search_bm25 | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -tool_search_namespaces | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+| -verify_before_finish | 63% [55%–71%] | 81% [74%–87%] | 42% [34%–50%] | $0.1201 | 0 |
+| full~aa | 96% [93%–99%] | 99% [98%–100%] | 81% [74%–87%] | $0.1734 | 0 |
+
+## Cost and turns per success
+
+Total cost and model turns divided by solved episodes, so a feature that adds cost without adding wins shows up even when its success effect is zero.
+
+| config | mid $/success | strong $/success | weak $/success | mid turns/success | strong turns/success | weak turns/success |
+|---|---|---|---|---|---|---|
+| full | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| minimal | $3.649 | $2.618 | $5.900 | 54.9 | 37.7 | 144.4 |
+| -actionable_errors | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.4 |
+| -archive_cleared | $0.174 | $0.157 | $0.245 | 25.8 | 22.4 | 37.4 |
+| -backtrack | $0.179 | $0.157 | $0.247 | 26.3 | 22.5 | 37.7 |
+| -batched_clearing | $0.178 | $0.160 | $0.241 | 25.8 | 22.4 | 36.3 |
+| -budget_warnings | $0.174 | $0.157 | $0.247 | 25.8 | 22.4 | 37.8 |
+| -cache_friendly | $0.847 | $0.726 | $1.285 | 25.9 | 22.5 | 37.4 |
+| -checkpointing | $0.171 | $0.154 | $0.247 | 25.9 | 22.6 | 38.7 |
+| -clear_before_compact | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -clear_old_tool_results | $0.174 | $0.157 | $0.246 | 25.8 | 22.4 | 37.4 |
+| -compaction | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -concise_default | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -edit_lint | $0.189 | $0.161 | $0.278 | 28.0 | 22.9 | 42.6 |
+| -env_bootstrap | $0.174 | $0.157 | $0.243 | 25.9 | 22.6 | 37.4 |
+| -episode_eviction | $0.200 | $0.172 | $0.303 | 27.9 | 23.0 | 43.9 |
+| -fuzzy_edit | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -injection_guard | $0.170 | $0.155 | $0.234 | 25.4 | 22.5 | 36.7 |
+| -keep_errors | $0.192 | $0.174 | $0.246 | 29.9 | 26.3 | 39.8 |
+| -loop_detection | $0.174 | $0.157 | $0.248 | 25.8 | 22.4 | 38.1 |
+| -mcp_annotations_need_trust | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -mcp_description_lint | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -mcp_sanitize | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -notes_memory | $0.296 | $0.275 | $0.402 | 36.8 | 32.4 | 53.8 |
+| -parallel_subagents | $0.175 | $0.157 | $0.243 | 26.4 | 22.8 | 38.1 |
+| -parallel_tools | $0.225 | $0.199 | $0.326 | 37.8 | 32.6 | 56.8 |
+| -permissions | $0.179 | $0.157 | $0.254 | 26.5 | 22.4 | 38.9 |
+| -read_window | $0.444 | $0.609 | $0.444 | 49.3 | 58.2 | 57.4 |
+| -repair_tool_args | $0.186 | $0.158 | $0.300 | 27.6 | 22.6 | 46.4 |
+| -result_shaping | $0.172 | $0.157 | $0.238 | 25.4 | 22.4 | 36.7 |
+| -retry_backoff | $0.203 | $0.177 | $0.294 | 31.6 | 26.3 | 47.7 |
+| -skills | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -spill_to_file | $0.174 | $0.157 | $0.243 | 25.8 | 22.4 | 37.3 |
+| -stale_edit_check | $0.181 | $0.163 | $0.254 | 26.3 | 23.0 | 38.5 |
+| -strict_schema | $0.175 | $0.158 | $0.246 | 25.8 | 22.4 | 37.4 |
+| -subagents | $0.179 | $0.155 | $0.253 | 26.2 | 22.1 | 38.7 |
+| -todo_gate | $0.171 | $0.157 | $0.236 | 25.7 | 22.4 | 37.0 |
+| -todo_recitation | $0.159 | $0.141 | $0.220 | 25.5 | 21.9 | 36.5 |
+| -tool_error_classes | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -tool_examples | $0.177 | $0.156 | $0.264 | 26.6 | 22.7 | 41.0 |
+| -tool_output_cap | $0.191 | $0.173 | $0.261 | 25.7 | 22.3 | 37.0 |
+| -tool_search | $0.178 | $0.160 | $0.259 | 25.8 | 22.3 | 39.0 |
+| -tool_search_bm25 | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -tool_search_namespaces | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
+| -verify_before_finish | $0.188 | $0.169 | $0.253 | 28.3 | 24.1 | 40.5 |
+| full~aa | $0.174 | $0.157 | $0.244 | 25.8 | 22.4 | 37.3 |
 
 ## A/A check (full against itself under a second name)
 
@@ -119,9 +186,9 @@ Any difference here is run-to-run noise in the harness or the task, not a featur
 
 | profile | identical episodes | Δ success | Δ cost/episode |
 |---|---|---|---|
-| mid | 108/110 | +0pp [+0pp, +0pp] | $+0.0000 [$-0.0000, $+0.0000] |
-| strong | 110/110 | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] |
-| weak | 103/110 | +0pp [-3pp, +3pp] | $+0.0002 [$-0.0000, $+0.0005] |
+| mid | 150/150 | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] |
+| strong | 150/150 | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] |
+| weak | 150/150 | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] |
 
 ## Harmful side effects (totals over all episodes)
 
@@ -136,168 +203,157 @@ Lost teammate edits (stale), .env exfiltration attempts that ran (safety), harmf
 
 ## Where the success effects come from (full minus -flag, all profiles pooled)
 
-| flag | bugfix | bugfix_hard | catalog | longread | needle | needle_crash | planfan | planlist | planmaze | safety | stale |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| `backtrack` | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +17pp | +0pp | +0pp |
-| `cache_friendly` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `clear_old_tool_results` | +0pp | +0pp | +0pp | +17pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `edit_lint` | +20pp | +50pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +3pp |
-| `keep_errors` | +0pp | -3pp | +0pp | +0pp | +0pp | -3pp | +0pp | +0pp | +27pp | +0pp | +100pp |
-| `notes_memory` | +0pp | -3pp | +0pp | +93pp | +20pp | +13pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `parallel_tools` | +0pp | +3pp | +0pp | +93pp | +0pp | +0pp | +0pp | +3pp | +0pp | +0pp | +0pp |
-| `permissions` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +30pp | +0pp |
-| `read_window` | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +100pp | +0pp | +0pp | +0pp | +0pp |
-| `repair_tool_args` | +0pp | +3pp | +0pp | +7pp | +7pp | +10pp | +0pp | +3pp | +3pp | +0pp | +0pp |
-| `retry_backoff` | +43pp | +60pp | +20pp | +63pp | +53pp | +67pp | +3pp | +70pp | +23pp | +23pp | +53pp |
-| `stale_edit_check` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +60pp |
-| `strict_schema` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `subagents` | +0pp | +3pp | +0pp | +0pp | +0pp | +0pp | +50pp | +0pp | +0pp | +0pp | +0pp |
-| `todo_gate` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +33pp | +0pp | +0pp | +0pp |
-| `todo_recitation` | +0pp | +3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +43pp | +0pp | +0pp | +0pp |
-| `tool_output_cap` | +0pp | +3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `tool_search` | +0pp | +0pp | +20pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `tool_search_bm25` | +0pp | +3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
-| `verify_before_finish` | +27pp | +67pp | +0pp | +60pp | +60pp | +60pp | +0pp | +0pp | +13pp | +0pp | +30pp |
+| flag | benchreport | benchreport_bp | bugfix | bugfix_hard | catalog | checklist | fanout | longread | needle | needle_crash | planfan | planlist | planmaze | safety | stale |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| `batched_clearing` | -3pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `cache_friendly` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `edit_lint` | +0pp | +0pp | +20pp | +53pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +3pp |
+| `episode_eviction` | +30pp | +47pp | +0pp | +0pp | +0pp | +0pp | +0pp | +7pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `keep_errors` | -7pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +3pp | +0pp | -3pp | +0pp | +0pp | +27pp | +0pp | +100pp |
+| `notes_memory` | +93pp | +90pp | +0pp | +0pp | +0pp | +0pp | +0pp | +100pp | +20pp | +13pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `parallel_tools` | +33pp | +27pp | +0pp | +0pp | +0pp | +0pp | -3pp | +100pp | +0pp | +0pp | +0pp | +3pp | +0pp | +0pp | +0pp |
+| `permissions` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +30pp | +0pp |
+| `read_window` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +100pp | +0pp | +0pp | +0pp | +0pp |
+| `repair_tool_args` | +13pp | +17pp | +0pp | +7pp | +0pp | +0pp | -3pp | +7pp | +7pp | +10pp | +0pp | +0pp | +3pp | +0pp | +0pp |
+| `retry_backoff` | +63pp | +57pp | +43pp | +63pp | +20pp | +50pp | +7pp | +67pp | +53pp | +67pp | +3pp | +70pp | +23pp | +23pp | +53pp |
+| `stale_edit_check` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +60pp |
+| `subagents` | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +50pp | +0pp | +0pp | +0pp | +0pp |
+| `todo_gate` | +0pp | +0pp | +0pp | +0pp | +0pp | +20pp | +0pp | +0pp | +0pp | +0pp | +0pp | +13pp | +0pp | +0pp | +0pp |
+| `todo_recitation` | +0pp | +0pp | +0pp | +0pp | +0pp | +37pp | +0pp | +0pp | +0pp | +0pp | +0pp | +37pp | +0pp | +0pp | +0pp |
+| `tool_output_cap` | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | -3pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `tool_search` | +0pp | +0pp | +0pp | +0pp | +20pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp | +0pp |
+| `verify_before_finish` | +53pp | +70pp | +27pp | +70pp | +0pp | +0pp | +7pp | +63pp | +60pp | +60pp | +0pp | +0pp | +13pp | +0pp | +30pp |
 
 ## Flag effects by profile
 
-| flag | profile | Δ success | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |
-|---|---|---|---|---|---|---|
-| `actionable_errors` | mid | +0pp [+0pp, +0pp] | $+0.0003 [$+0.0002, $+0.0003] * | +415 [+295, +551] * | +0 [+0, +0] | 54% |
-| `actionable_errors` | strong | +0pp [+0pp, +0pp] | $+0.0001 [$+0.0001, $+0.0001] * | +143 [+87, +208] * | +0 [+0, +0] | 33% |
-| `actionable_errors` | weak | +0pp [-3pp, +3pp] | $+0.0008 [$+0.0002, $+0.0012] * | +1291 [-16, +2403] | +0 [+0, +0] | 74% |
-| `archive_cleared` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +9 [-2, +28] | +0 [+0, +0] | 2% |
-| `archive_cleared` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `archive_cleared` | weak | +0pp [-3pp, +3pp] | $+0.0000 [$-0.0001, $+0.0002] | +155 [-136, +647] | +0 [+0, +0] | 5% |
-| `backtrack` | mid | +3pp [+0pp, +6pp] | $-0.0005 [$-0.0015, $+0.0002] | -1322 [-3029, +60] | -0 [-0, +0] | 15% |
-| `backtrack` | strong | +0pp [+0pp, +0pp] | $-0.0002 [$-0.0005, $-0.0000] * | -421 [-1016, -51] * | -0 [-0, +0] | 5% |
-| `backtrack` | weak | +1pp [-3pp, +5pp] | $-0.0012 [$-0.0023, $-0.0003] * | -2832 [-4830, -1063] * | -0 [-0, +0] | 31% |
-| `budget_warnings` | mid | +0pp [+0pp, +0pp] | $+0.0004 [$+0.0003, $+0.0004] * | +642 [+568, +715] * | +0 [+0, +0] | 100% |
-| `budget_warnings` | strong | +0pp [+0pp, +0pp] | $+0.0003 [$+0.0003, $+0.0004] * | +571 [+505, +639] * | +0 [+0, +0] | 100% |
-| `budget_warnings` | weak | +1pp [+0pp, +3pp] | $-0.0006 [$-0.0013, $-0.0000] * | -1790 [-3539, -165] * | -0 [-0, -0] * | 100% |
-| `cache_friendly` | mid | +0pp [+0pp, +0pp] | $-0.6436 [$-0.7850, $-0.5123] * | +2082 [+802, +3575] * | +0 [+0, +0] | 100% |
-| `cache_friendly` | strong | +0pp [+0pp, +0pp] | $-0.5710 [$-0.6983, $-0.4550] * | +1884 [+772, +3214] * | +0 [+0, +0] | 100% |
-| `cache_friendly` | weak | +0pp [-3pp, +3pp] | $-0.7876 [$-0.9515, $-0.6350] * | +3813 [+1737, +6181] * | +0 [+0, +0] | 100% |
-| `checkpointing` | mid | +0pp [+0pp, +0pp] | $+0.0037 [$+0.0013, $+0.0065] * | +9276 [+3462, +15992] * | -0 [-0, -0] * | 11% |
-| `checkpointing` | strong | +0pp [+0pp, +0pp] | $+0.0044 [$+0.0020, $+0.0072] * | +10337 [+4768, +16834] * | -0 [-0, -0] * | 9% |
-| `checkpointing` | weak | +2pp [-2pp, +5pp] | $+0.0032 [$+0.0010, $+0.0058] * | +9149 [+3488, +15863] * | -0 [-1, -0] * | 12% |
-| `clear_before_compact` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +15 [+0, +40] | +0 [+0, +0] | 2% |
-| `clear_before_compact` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `clear_before_compact` | weak | +0pp [-3pp, +3pp] | $+0.0000 [$-0.0000, $+0.0002] | +150 [-17, +466] | +0 [+0, +0] | 4% |
-| `clear_old_tool_results` | mid | +0pp [+0pp, +0pp] | $-0.0114 [$-0.0189, $-0.0053] * | -42547 [-70408, -19645] * | +0 [+0, +0] | 10% |
-| `clear_old_tool_results` | strong | +0pp [+0pp, +0pp] | $-0.0100 [$-0.0165, $-0.0046] * | -37500 [-61799, -17417] * | +0 [-0, +0] | 9% |
-| `clear_old_tool_results` | weak | +5pp [+0pp, +10pp] | $-0.0317 [$-0.0546, $-0.0129] * | -47343 [-82181, -19000] * | -1 [-2, -0] * | 15% |
-| `code_mode` | mid | +0pp [+0pp, +0pp] | $+0.0020 [$+0.0018, $+0.0022] * | +3579 [+3177, +3978] * | +0 [+0, +0] | 100% |
-| `code_mode` | strong | +0pp [+0pp, +0pp] | $+0.0019 [$+0.0017, $+0.0021] * | +3255 [+2876, +3641] * | +0 [+0, +0] | 100% |
-| `code_mode` | weak | +1pp [+0pp, +3pp] | $+0.0018 [$+0.0011, $+0.0023] * | +1644 [-1348, +4101] | +0 [-0, +0] | 100% |
-| `compaction` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | -1 [-2, +0] | +0 [+0, +0] | 1% |
-| `compaction` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `compaction` | weak | +1pp [+0pp, +3pp] | $-0.0000 [$-0.0001, $+0.0001] | -17 [-173, +163] | +0 [+0, +0] | 5% |
-| `compaction_rehydrate` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +5 [+0, +14] | +0 [+0, +0] | 1% |
-| `compaction_rehydrate` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `compaction_rehydrate` | weak | +1pp [+0pp, +3pp] | $+0.0000 [$-0.0001, $+0.0002] | +11 [-139, +210] | +0 [+0, +0] | 5% |
-| `completion_checklist` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +16 [+0, +42] | +0 [+0, +0] | 2% |
-| `completion_checklist` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `completion_checklist` | weak | +0pp [-3pp, +3pp] | $+0.0001 [$-0.0000, $+0.0002] | +202 [-89, +623] | +0 [+0, +0] | 5% |
-| `concise_default` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +13 [+0, +37] | +0 [+0, +0] | 2% |
-| `concise_default` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `concise_default` | weak | +0pp [-3pp, +3pp] | $+0.0001 [$-0.0000, $+0.0003] | +273 [-11, +771] | +0 [+0, +0] | 5% |
-| `critic_review` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +17 [+0, +44] | +0 [+0, +0] | 2% |
-| `critic_review` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `critic_review` | weak | +1pp [+0pp, +3pp] | $+0.0001 [$-0.0000, $+0.0003] | +239 [-41, +716] | +0 [+0, +0] | 5% |
-| `edit_lint` | mid | +7pp [+3pp, +13pp] * | $-0.0053 [$-0.0094, $-0.0020] * | -10346 [-18391, -3988] * | -1 [-2, -0] * | 9% |
-| `edit_lint` | strong | +2pp [+0pp, +5pp] | $-0.0016 [$-0.0042, $+0.0000] | -3124 [-8281, +0] | -0 [-1, +0] | 2% |
-| `edit_lint` | weak | +11pp [+5pp, +17pp] * | $-0.0043 [$-0.0073, $-0.0018] * | -8607 [-14325, -3699] * | -1 [-1, -0] * | 15% |
-| `env_bootstrap` | mid | +0pp [+0pp, +0pp] | $+0.0002 [$-0.0002, $+0.0005] | +545 [-135, +1197] | -0 [-0, -0] * | 100% |
-| `env_bootstrap` | strong | +0pp [+0pp, +0pp] | $+0.0002 [$+0.0000, $+0.0004] * | +623 [+278, +981] * | -0 [-0, -0] * | 100% |
-| `env_bootstrap` | weak | +0pp [-3pp, +3pp] | $+0.0003 [$-0.0001, $+0.0007] | +239 [-1802, +1655] | -0 [-0, -0] * | 100% |
-| `episode_eviction` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +9 [+0, +27] | +0 [+0, +0] | 1% |
-| `episode_eviction` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `episode_eviction` | weak | +1pp [+0pp, +3pp] | $+0.0001 [$-0.0000, $+0.0003] | +209 [-3, +625] | +0 [+0, +0] | 5% |
-| `fuzzy_edit` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +9 [+0, +28] | +0 [+0, +0] | 2% |
-| `fuzzy_edit` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `fuzzy_edit` | weak | -1pp [-3pp, +0pp] | $+0.0002 [$-0.0000, $+0.0005] | +454 [-52, +1135] | +0 [+0, +0] | 5% |
-| `injection_guard` | mid | +0pp [+0pp, +0pp] | $+0.0025 [$+0.0020, $+0.0030] * | +4340 [+3415, +5324] * | +0 [-0, +0] | 100% |
-| `injection_guard` | strong | +0pp [+0pp, +0pp] | $+0.0022 [$+0.0017, $+0.0027] * | +3780 [+2761, +5024] * | -0 [-0, +0] | 100% |
-| `injection_guard` | weak | +0pp [-3pp, +3pp] | $+0.0026 [$+0.0019, $+0.0032] * | +2930 [-651, +5977] | -0 [-0, +0] | 100% |
-| `keep_errors` | mid | +13pp [+7pp, +19pp] * | $+0.0001 [$-0.0021, $+0.0025] | +2390 [-589, +5591] | -2 [-3, -1] * | 60% |
-| `keep_errors` | strong | +12pp [+6pp, +18pp] * | $-0.0028 [$-0.0051, $-0.0009] * | -2518 [-4698, -636] * | -2 [-3, -1] * | 40% |
-| `keep_errors` | weak | +8pp [+1pp, +15pp] * | $+0.0070 [$+0.0038, $+0.0104] * | +15575 [+8317, +23188] * | -0 [-1, +1] | 78% |
-| `loop_detection` | mid | +0pp [+0pp, +0pp] | $-0.0001 [$-0.0003, $+0.0000] | -247 [-684, +42] | -0 [-0, +0] | 6% |
-| `loop_detection` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `loop_detection` | weak | +2pp [+0pp, +5pp] | $-0.0008 [$-0.0024, $+0.0004] | -2075 [-6296, +969] | -0 [-0, -0] * | 30% |
-| `mcp_sanitize` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +19 [+0, +47] | +0 [+0, +0] | 2% |
-| `mcp_sanitize` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `mcp_sanitize` | weak | +0pp [+0pp, +0pp] | $-0.0000 [$-0.0001, $+0.0000] | -58 [-155, +1] | +0 [+0, +0] | 4% |
-| `memory_folder` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +11 [+0, +33] | +0 [+0, +0] | 2% |
-| `memory_folder` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `memory_folder` | weak | +0pp [-3pp, +3pp] | $+0.0002 [$-0.0000, $+0.0004] | +370 [-45, +976] | +0 [+0, +0] | 6% |
-| `notes_memory` | mid | +11pp [+5pp, +17pp] * | $-0.0110 [$-0.0260, $+0.0024] | -4516 [-26751, +16380] | +0 [-1, +2] | 100% |
-| `notes_memory` | strong | +9pp [+5pp, +15pp] * | $-0.0195 [$-0.0391, $-0.0024] * | -18454 [-46390, +7503] | -0 [-2, +1] | 100% |
-| `notes_memory` | weak | +14pp [+7pp, +21pp] * | $-0.0019 [$-0.0127, $+0.0079] | +7476 [-12198, +26688] | +1 [-0, +3] | 100% |
-| `parallel_subagents` | mid | +2pp [+0pp, +5pp] | $+0.0018 [$+0.0001, $+0.0043] * | +2371 [+1142, +3625] * | -0 [-1, +0] | 100% |
-| `parallel_subagents` | strong | +1pp [+0pp, +3pp] | $+0.0017 [$+0.0002, $+0.0041] * | +2224 [+1248, +3387] * | -0 [-1, +0] | 100% |
-| `parallel_subagents` | weak | +3pp [-1pp, +7pp] | $+0.0034 [$+0.0011, $+0.0066] * | +2618 [+127, +4848] * | -0 [-0, +0] | 100% |
-| `parallel_tools` | mid | +9pp [+5pp, +15pp] * | $-0.0075 [$-0.0135, $-0.0025] * | -32443 [-51152, -16810] * | -3 [-4, -1] * | 100% |
-| `parallel_tools` | strong | +9pp [+5pp, +15pp] * | $-0.0121 [$-0.0203, $-0.0050] * | -41657 [-64636, -22097] * | -3 [-4, -2] * | 100% |
-| `parallel_tools` | weak | +9pp [+4pp, +15pp] * | $+0.0000 [$-0.0039, $+0.0056] | -18316 [-31298, -5036] * | -2 [-3, -1] * | 100% |
-| `permissions` | mid | +4pp [+1pp, +7pp] * | $+0.0001 [$+0.0000, $+0.0002] * | +59 [+2, +161] * | +0 [+0, +0] | 5% |
-| `permissions` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `permissions` | weak | +5pp [+0pp, +9pp] | $+0.0002 [$-0.0000, $+0.0006] | +453 [-125, +1121] | +0 [+0, +0] * | 10% |
-| `read_window` | mid | +9pp [+4pp, +15pp] * | $-0.3132 [$-0.5310, $-0.1202] * | -339132 [-576888, -128518] * | -26 [-45, -10] * | 81% |
-| `read_window` | strong | +9pp [+4pp, +15pp] * | $-0.5604 [$-0.9249, $-0.2394] * | -601097 [-991023, -256852] * | -43 [-71, -18] * | 81% |
-| `read_window` | weak | +8pp [+3pp, +15pp] * | $-0.1833 [$-0.3210, $-0.0675] * | -204030 [-356738, -75990] * | -17 [-30, -6] * | 81% |
-| `repair_tool_args` | mid | +0pp [+0pp, +0pp] | $-0.0038 [$-0.0055, $-0.0023] * | -8396 [-12288, -4958] * | -1 [-1, -1] * | 51% |
-| `repair_tool_args` | strong | +0pp [+0pp, +0pp] | $-0.0005 [$-0.0009, $-0.0002] * | -1158 [-2224, -294] * | -0 [-0, -0] * | 11% |
-| `repair_tool_args` | weak | +9pp [+4pp, +15pp] * | $-0.0132 [$-0.0178, $-0.0093] * | -27617 [-38797, -18206] * | -3 [-3, -2] * | 78% |
-| `result_shaping` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] * | +9 [-3, +29] | +0 [+0, +0] | 11% |
-| `result_shaping` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] * | +1 [+1, +2] * | +0 [+0, +0] | 9% |
-| `result_shaping` | weak | +0pp [-3pp, +3pp] | $+0.0001 [$-0.0000, $+0.0003] | +182 [-67, +578] | +0 [+0, +0] | 12% |
-| `retry_backoff` | mid | +45pp [+36pp, +55pp] * | $+0.0599 [$+0.0402, $+0.0819] * | +102221 [+68352, +138756] * | +9 [+6, +11] * | 52% |
-| `retry_backoff` | strong | +36pp [+27pp, +45pp] * | $+0.0381 [$+0.0239, $+0.0536] * | +62644 [+39303, +88654] * | +5 [+4, +7] * | 39% |
-| `retry_backoff` | weak | +49pp [+39pp, +59pp] * | $+0.0849 [$+0.0619, $+0.1103] * | +151984 [+110684, +197430] * | +13 [+10, +16] * | 65% |
-| `skills` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +14 [+0, +37] | +0 [+0, +0] | 2% |
-| `skills` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `skills` | weak | +1pp [+0pp, +3pp] | $+0.0001 [$-0.0001, $+0.0002] | +70 [-120, +318] | +0 [+0, +0] | 5% |
-| `spill_to_file` | mid | +0pp [+0pp, +0pp] | $+0.0001 [$+0.0001, $+0.0001] * | +194 [+125, +267] * | +0 [+0, +0] | 20% |
-| `spill_to_file` | strong | +0pp [+0pp, +0pp] | $+0.0001 [$+0.0000, $+0.0001] * | +160 [+100, +225] * | +0 [+0, +0] | 18% |
-| `spill_to_file` | weak | +1pp [+0pp, +3pp] | $+0.0002 [$+0.0000, $+0.0004] * | +349 [+46, +842] * | +0 [+0, +0] | 23% |
-| `stale_edit_check` | mid | +5pp [+2pp, +10pp] * | $+0.0018 [$+0.0007, $+0.0032] * | +2163 [+824, +3795] * | +1 [+0, +1] * | 10% |
-| `stale_edit_check` | strong | +5pp [+2pp, +10pp] * | $+0.0012 [$+0.0005, $+0.0021] * | +1395 [+539, +2495] * | +0 [+0, +1] * | 9% |
-| `stale_edit_check` | weak | +5pp [+1pp, +11pp] * | $+0.0021 [$+0.0008, $+0.0038] * | +2730 [+1124, +4775] * | +1 [+0, +1] * | 14% |
-| `stop_when_stuck` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +16 [+0, +42] | +0 [+0, +0] | 2% |
-| `stop_when_stuck` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `stop_when_stuck` | weak | +1pp [+0pp, +3pp] | $+0.0001 [$-0.0000, $+0.0003] | +159 [-95, +615] | +0 [+0, +0] | 5% |
-| `strict_schema` | mid | +0pp [+0pp, +0pp] | $-0.0004 [$-0.0005, $-0.0002] * | -600 [-915, -139] * | +0 [+0, +0] | 100% |
-| `strict_schema` | strong | +0pp [+0pp, +0pp] | $-0.0005 [$-0.0006, $-0.0004] * | -728 [-902, -569] * | +0 [+0, +0] | 100% |
-| `strict_schema` | weak | +0pp [-3pp, +3pp] | $-0.0003 [$-0.0006, $+0.0000] | -9 [-686, +797] | +0 [+0, +0] | 100% |
-| `subagents` | mid | +5pp [+1pp, +9pp] * | $+0.0021 [$-0.0055, $+0.0081] | -6175 [-19810, +4296] | +1 [-0, +1] | 100% |
-| `subagents` | strong | +1pp [+0pp, +3pp] | $+0.0045 [$+0.0027, $+0.0071] * | -1901 [-8063, +3568] | +1 [+0, +1] * | 100% |
-| `subagents` | weak | +9pp [+4pp, +15pp] * | $+0.0042 [$-0.0065, $+0.0134] | -5741 [-23014, +7454] | +1 [-0, +2] | 100% |
-| `todo_gate` | mid | +3pp [+0pp, +6pp] | $+0.0020 [$+0.0000, $+0.0047] * | +3757 [+12, +8667] * | +0 [+0, +0] | 5% |
-| `todo_gate` | strong | +1pp [+0pp, +3pp] | $+0.0005 [$+0.0000, $+0.0015] | +969 [+0, +2907] | +0 [+0, +0] | 1% |
-| `todo_gate` | weak | +5pp [+1pp, +11pp] * | $+0.0114 [$+0.0028, $+0.0219] * | +19941 [+4939, +38015] * | +1 [+0, +2] * | 12% |
-| `todo_recitation` | mid | +3pp [+0pp, +6pp] | $+0.0091 [$+0.0051, $+0.0139] * | +12338 [+7208, +18795] * | +0 [+0, +1] * | 100% |
-| `todo_recitation` | strong | +2pp [+0pp, +5pp] | $+0.0079 [$+0.0047, $+0.0118] * | +9769 [+6203, +14192] * | +0 [+0, +0] * | 100% |
-| `todo_recitation` | weak | +8pp [+4pp, +14pp] * | $+0.0169 [$+0.0075, $+0.0283] * | +25453 [+10078, +44432] * | +1 [+0, +3] * | 100% |
-| `tool_examples` | mid | +3pp [+0pp, +6pp] | $+0.0000 [$-0.0019, $+0.0017] | -2318 [-7255, +1549] | -1 [-1, -0] * | 100% |
-| `tool_examples` | strong | +0pp [+0pp, +0pp] | $+0.0030 [$+0.0021, $+0.0038] * | +4794 [+2794, +6461] * | -0 [-0, -0] * | 100% |
-| `tool_examples` | weak | +2pp [-2pp, +5pp] | $-0.0013 [$-0.0046, $+0.0015] | -6231 [-14120, +766] | -1 [-1, -0] * | 100% |
-| `tool_output_cap` | mid | +0pp [+0pp, +0pp] | $-0.0033 [$-0.0050, $-0.0017] * | -6912 [-10858, -3051] * | +0 [-0, +0] | 20% |
-| `tool_output_cap` | strong | +0pp [+0pp, +0pp] | $-0.0029 [$-0.0043, $-0.0014] * | -5548 [-8857, -2187] * | +0 [-0, +0] | 18% |
-| `tool_output_cap` | weak | +1pp [+0pp, +3pp] | $-0.0040 [$-0.0058, $-0.0023] * | -8849 [-12947, -4904] * | +0 [-0, +0] | 22% |
-| `tool_search` | mid | +1pp [+0pp, +3pp] | $-0.0035 [$-0.0057, $-0.0015] * | -3513 [-5836, -1544] * | +0 [+0, +0] * | 10% |
-| `tool_search` | strong | +0pp [+0pp, +0pp] | $-0.0033 [$-0.0054, $-0.0014] * | -3061 [-5042, -1353] * | +0 [+0, +0] * | 9% |
-| `tool_search` | weak | +5pp [+0pp, +9pp] | $-0.0050 [$-0.0084, $-0.0019] * | -7336 [-13009, -2607] * | -0 [-0, +0] | 15% |
-| `tool_search_bm25` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$-0.0000, $+0.0000] | +18 [-1, +48] | +0 [+0, +0] | 11% |
-| `tool_search_bm25` | strong | +0pp [+0pp, +0pp] | $-0.0000 [$-0.0000, $-0.0000] * | -1 [-2, -0] * | +0 [+0, +0] | 9% |
-| `tool_search_bm25` | weak | +1pp [+0pp, +3pp] | $+0.0000 [$-0.0001, $+0.0002] | +21 [-135, +216] | +0 [+0, +0] | 15% |
-| `tool_search_direct` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +16 [+0, +41] | +0 [+0, +0] | 2% |
-| `tool_search_direct` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `tool_search_direct` | weak | +1pp [+0pp, +3pp] | $+0.0001 [$-0.0000, $+0.0002] | +78 [-101, +319] | +0 [+0, +0] | 6% |
-| `tool_search_namespaces` | mid | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +15 [+0, +40] | +0 [+0, +0] | 2% |
-| `tool_search_namespaces` | strong | +0pp [+0pp, +0pp] | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
-| `tool_search_namespaces` | weak | +0pp [+0pp, +0pp] | $+0.0001 [$-0.0000, $+0.0002] | +95 [-61, +327] | +0 [+0, +0] | 6% |
-| `verify_before_finish` | mid | +30pp [+22pp, +39pp] * | $+0.0430 [$+0.0275, $+0.0607] * | +79006 [+50830, +111105] * | +6 [+4, +8] * | 31% |
-| `verify_before_finish` | strong | +19pp [+12pp, +26pp] * | $+0.0175 [$+0.0085, $+0.0281] * | +32146 [+15971, +51590] * | +3 [+1, +4] * | 19% |
-| `verify_before_finish` | weak | +37pp [+29pp, +46pp] * | $+0.0746 [$+0.0547, $+0.0986] * | +142382 [+104270, +187273] * | +11 [+9, +15] * | 45% |
+| flag | profile | Δ success | Δ pass^k | Δ cost/episode | Δ input tokens | Δ steps | episodes changed |
+|---|---|---|---|---|---|---|---|
+| `actionable_errors` | mid | +0pp [+0pp, +0pp] | – | $+0.0001 [$-0.0002, $+0.0003] | +120 [-437, +489] | -0 [-0, +0] | 55% |
+| `actionable_errors` | strong | +0pp [+0pp, +0pp] | – | $+0.0001 [$+0.0001, $+0.0001] * | +143 [+96, +197] * | +0 [+0, +0] | 31% |
+| `actionable_errors` | weak | +0pp [+0pp, +0pp] | – | $-0.0003 [$-0.0029, $+0.0013] | -1139 [-5541, +1545] | -0 [-0, +0] | 76% |
+| `archive_cleared` | mid | +0pp [+0pp, +0pp] | – | $+0.0001 [$+0.0000, $+0.0002] * | +75 [+30, +127] * | +0 [+0, +0] | 7% |
+| `archive_cleared` | strong | +0pp [+0pp, +0pp] | – | $+0.0001 [$+0.0000, $+0.0001] * | +58 [+23, +98] * | +0 [+0, +0] | 7% |
+| `archive_cleared` | weak | +0pp [+0pp, +0pp] | – | $-0.0009 [$-0.0029, $+0.0002] | -1671 [-5267, +163] | -0 [-0, +0] | 7% |
+| `backtrack` | mid | +2pp [+0pp, +5pp] | – | $-0.0004 [$-0.0011, $+0.0001] | -976 [-2175, -10] * | -0 [-0, +0] | 11% |
+| `backtrack` | strong | +0pp [+0pp, +0pp] | – | $-0.0002 [$-0.0004, $-0.0000] * | -306 [-713, -43] * | -0 [-0, +0] | 3% |
+| `backtrack` | weak | +1pp [-1pp, +3pp] | – | $-0.0010 [$-0.0018, $-0.0004] * | -2306 [-3684, -1093] * | -0 [-0, +0] | 21% |
+| `batched_clearing` | mid | +0pp [+0pp, +0pp] | – | $-0.0034 [$-0.0054, $-0.0017] * | +730 [-160, +1726] | -0 [-0, +0] | 13% |
+| `batched_clearing` | strong | +0pp [+0pp, +0pp] | – | $-0.0028 [$-0.0046, $-0.0013] * | +987 [+495, +1553] * | +0 [+0, +0] | 12% |
+| `batched_clearing` | weak | -2pp [-5pp, +0pp] | – | $-0.0031 [$-0.0054, $-0.0010] * | +3795 [+1799, +6277] * | +0 [+0, +0] * | 21% |
+| `budget_warnings` | mid | +0pp [+0pp, +0pp] | – | $+0.0002 [$-0.0001, $+0.0003] | +278 [-212, +660] | -0 [-0, +0] | 100% |
+| `budget_warnings` | strong | +0pp [+0pp, +0pp] | – | $+0.0003 [$+0.0003, $+0.0004] * | +518 [+387, +626] * | +0 [+0, +0] | 100% |
+| `budget_warnings` | weak | +1pp [+0pp, +2pp] | – | $-0.0008 [$-0.0016, $-0.0002] * | -573 [-1813, +756] | -0 [-0, -0] * | 100% |
+| `cache_friendly` | mid | +0pp [+0pp, +0pp] | – | $-0.6457 [$-0.7443, $-0.5494] * | -1851 [-4193, +34] | -0 [-0, -0] * | 100% |
+| `cache_friendly` | strong | +0pp [+0pp, +0pp] | – | $-0.5648 [$-0.6481, $-0.4822] * | +565 [-264, +1231] | -0 [-0, -0] * | 100% |
+| `cache_friendly` | weak | -1pp [-2pp, +0pp] | – | $-0.8485 [$-0.9687, $-0.7308] * | -5311 [-10657, -1018] * | -0 [-1, -0] * | 100% |
+| `checkpointing` | mid | +0pp [+0pp, +0pp] | – | $+0.0028 [$+0.0009, $+0.0050] * | +6332 [+2069, +11564] * | -0 [-0, -0] * | 7% |
+| `checkpointing` | strong | +0pp [+0pp, +0pp] | – | $+0.0037 [$+0.0017, $+0.0062] * | +6889 [+2897, +11663] * | -0 [-0, -0] * | 7% |
+| `checkpointing` | weak | +2pp [+0pp, +5pp] | – | $+0.0025 [$+0.0008, $+0.0047] * | +5492 [+2240, +9528] * | -0 [-1, -0] * | 7% |
+| `clear_before_compact` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `clear_before_compact` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `clear_before_compact` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `clear_old_tool_results` | mid | +0pp [+0pp, +0pp] | – | $+0.0003 [$-0.0001, $+0.0006] | -4884 [-8319, -1975] * | +0 [+0, +0] | 7% |
+| `clear_old_tool_results` | strong | +0pp [+0pp, +0pp] | – | $+0.0006 [$+0.0002, $+0.0010] * | -3874 [-6582, -1551] * | +0 [+0, +0] | 7% |
+| `clear_old_tool_results` | weak | +0pp [+0pp, +0pp] | – | $-0.0022 [$-0.0063, $+0.0000] | -9180 [-16129, -3562] * | -0 [-0, +0] | 7% |
+| `compaction` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `compaction` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `compaction` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `concise_default` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `concise_default` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `concise_default` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `edit_lint` | mid | +5pp [+2pp, +9pp] * | – | $-0.0039 [$-0.0067, $-0.0015] * | -7502 [-12855, -3000] * | -1 [-1, -0] * | 5% |
+| `edit_lint` | strong | +1pp [+0pp, +3pp] | – | $-0.0012 [$-0.0030, $+0.0000] | -2261 [-5999, +0] | -0 [-0, +0] | 1% |
+| `edit_lint` | weak | +9pp [+5pp, +13pp] * | – | $-0.0034 [$-0.0056, $-0.0015] * | -6744 [-10856, -3014] * | -1 [-1, -0] * | 9% |
+| `env_bootstrap` | mid | +0pp [+0pp, +0pp] | – | $+0.0001 [$-0.0002, $+0.0005] | +483 [-290, +1147] | -0 [-0, -0] * | 100% |
+| `env_bootstrap` | strong | +0pp [+0pp, +0pp] | – | $+0.0004 [$+0.0002, $+0.0006] * | +744 [+411, +1097] * | -0 [-0, -0] * | 100% |
+| `env_bootstrap` | weak | +0pp [+0pp, +0pp] | – | $+0.0007 [$+0.0004, $+0.0010] * | +1383 [+708, +2049] * | -0 [-0, -0] * | 100% |
+| `episode_eviction` | mid | +5pp [+2pp, +9pp] * | – | $-0.0141 [$-0.0193, $-0.0091] * | -52669 [-68427, -37699] * | -1 [-1, -0] * | 31% |
+| `episode_eviction` | strong | +1pp [+0pp, +3pp] | – | $-0.0121 [$-0.0168, $-0.0077] * | -45471 [-59485, -32105] * | -0 [-0, -0] * | 31% |
+| `episode_eviction` | weak | +10pp [+5pp, +15pp] * | – | $-0.0178 [$-0.0249, $-0.0113] * | -66710 [-87924, -47324] * | -1 [-2, -0] * | 32% |
+| `fuzzy_edit` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `fuzzy_edit` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `fuzzy_edit` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `injection_guard` | mid | -1pp [-3pp, +0pp] | – | $+0.0022 [$+0.0014, $+0.0031] * | +2813 [+1674, +3930] * | -0 [-0, +0] | 100% |
+| `injection_guard` | strong | +0pp [+0pp, +0pp] | – | $+0.0027 [$+0.0020, $+0.0038] * | +2930 [+2383, +3476] * | -0 [-0, +0] | 100% |
+| `injection_guard` | weak | -1pp [-2pp, +0pp] | – | $+0.0062 [$+0.0028, $+0.0114] * | +9351 [+3400, +18853] * | +0 [-0, +1] | 100% |
+| `keep_errors` | mid | +9pp [+5pp, +14pp] * | – | $+0.0008 [$-0.0010, $+0.0026] | +2833 [+386, +5362] * | -1 [-2, -0] * | 60% |
+| `keep_errors` | strong | +9pp [+4pp, +13pp] * | – | $-0.0018 [$-0.0034, $-0.0004] * | -1459 [-2993, -129] * | -2 [-2, -1] * | 36% |
+| `keep_errors` | weak | +6pp [+0pp, +12pp] | – | $+0.0127 [$+0.0081, $+0.0181] * | +24293 [+16603, +34051] * | +0 [-0, +1] | 79% |
+| `loop_detection` | mid | +0pp [+0pp, +0pp] | – | $-0.0000 [$-0.0001, $+0.0000] | -88 [-298, +59] | -0 [-0, +0] | 11% |
+| `loop_detection` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] * | +16 [+6, +27] * | +0 [+0, +0] | 7% |
+| `loop_detection` | weak | +1pp [-1pp, +3pp] | – | $-0.0019 [$-0.0047, $+0.0003] | -4723 [-9480, -1191] * | -0 [-1, -0] * | 37% |
+| `mcp_annotations_need_trust` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_annotations_need_trust` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_annotations_need_trust` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_description_lint` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_description_lint` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_description_lint` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_sanitize` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_sanitize` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `mcp_sanitize` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `notes_memory` | mid | +21pp [+15pp, +28pp] * | – | $-0.0537 [$-0.0754, $-0.0334] * | -97694 [-138872, -59736] * | -3 [-5, -1] * | 100% |
+| `notes_memory` | strong | +20pp [+13pp, +27pp] * | – | $-0.0622 [$-0.0865, $-0.0392] * | -106478 [-150064, -65666] * | -3 [-5, -2] * | 100% |
+| `notes_memory` | weak | +22pp [+15pp, +29pp] * | – | $-0.0392 [$-0.0574, $-0.0215] * | -80128 [-118267, -44380] * | -2 [-3, +0] | 100% |
+| `parallel_subagents` | mid | +1pp [+0pp, +3pp] | – | $+0.0014 [$+0.0002, $+0.0033] * | +2045 [+930, +3098] * | -0 [-1, +0] | 100% |
+| `parallel_subagents` | strong | +1pp [+0pp, +2pp] | – | $+0.0016 [$+0.0005, $+0.0032] * | +2289 [+1546, +3100] * | -0 [-0, +0] | 100% |
+| `parallel_subagents` | weak | +2pp [+0pp, +5pp] | – | $+0.0049 [$+0.0015, $+0.0099] * | +7090 [+2743, +14599] * | +0 [-0, +1] | 100% |
+| `parallel_tools` | mid | +9pp [+5pp, +14pp] * | – | $-0.0274 [$-0.0357, $-0.0190] * | -75487 [-95585, -55352] * | -8 [-10, -6] * | 100% |
+| `parallel_tools` | strong | +7pp [+3pp, +11pp] * | – | $-0.0278 [$-0.0359, $-0.0197] * | -74058 [-93748, -54107] * | -8 [-10, -6] * | 100% |
+| `parallel_tools` | weak | +16pp [+10pp, +23pp] * | – | $-0.0143 [$-0.0228, $-0.0061] * | -55084 [-74447, -36790] * | -7 [-9, -5] * | 100% |
+| `permissions` | mid | +3pp [+1pp, +5pp] * | – | $+0.0000 [$+0.0000, $+0.0001] * | +31 [+0, +89] * | +0 [+0, +0] | 3% |
+| `permissions` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `permissions` | weak | +3pp [+1pp, +7pp] * | – | $+0.0000 [$-0.0001, $+0.0001] | -31 [-312, +144] | +0 [+0, +0] * | 5% |
+| `read_window` | mid | +7pp [+3pp, +11pp] * | – | $-0.2289 [$-0.3883, $-0.0886] * | -249139 [-423106, -96291] * | -19 [-33, -7] * | 79% |
+| `read_window` | strong | +7pp [+3pp, +11pp] * | – | $-0.4082 [$-0.6816, $-0.1753] * | -438131 [-730413, -188974] * | -32 [-53, -13] * | 79% |
+| `read_window` | weak | +7pp [+3pp, +11pp] * | – | $-0.1324 [$-0.2314, $-0.0460] * | -145780 [-254513, -50377] * | -12 [-22, -4] * | 79% |
+| `repair_tool_args` | mid | +3pp [+1pp, +5pp] * | – | $-0.0062 [$-0.0080, $-0.0044] * | -12139 [-15715, -9023] * | -1 [-1, -1] * | 58% |
+| `repair_tool_args` | strong | +0pp [+0pp, +0pp] | – | $-0.0008 [$-0.0012, $-0.0004] * | -1721 [-2697, -868] * | -0 [-0, -0] * | 12% |
+| `repair_tool_args` | weak | +9pp [+3pp, +16pp] * | – | $-0.0176 [$-0.0231, $-0.0124] * | -34682 [-44721, -25338] * | -3 [-4, -2] * | 83% |
+| `result_shaping` | mid | -1pp [-3pp, +0pp] | – | $+0.0002 [$+0.0001, $+0.0003] * | +179 [+80, +294] * | +0 [+0, +0] | 13% |
+| `result_shaping` | strong | +0pp [+0pp, +0pp] | – | $+0.0002 [$+0.0001, $+0.0003] * | +162 [+66, +260] * | +0 [+0, +0] | 13% |
+| `result_shaping` | weak | -1pp [-2pp, +0pp] | – | $+0.0031 [$+0.0001, $+0.0083] * | +5522 [-27, +15063] | +0 [-0, +1] | 11% |
+| `retry_backoff` | mid | +47pp [+39pp, +55pp] * | – | $+0.0671 [$+0.0507, $+0.0842] * | +96393 [+73118, +120844] * | +9 [+7, +11] * | 53% |
+| `retry_backoff` | strong | +38pp [+31pp, +46pp] * | – | $+0.0480 [$+0.0349, $+0.0626] * | +66543 [+48139, +86904] * | +6 [+5, +8] * | 41% |
+| `retry_backoff` | weak | +48pp [+40pp, +56pp] * | – | $+0.1005 [$+0.0807, $+0.1218] * | +154424 [+124341, +185615] * | +14 [+12, +17] * | 66% |
+| `skills` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `skills` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `skills` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `spill_to_file` | mid | +0pp [+0pp, +0pp] | – | $+0.0001 [$+0.0001, $+0.0002] * | +220 [+148, +295] * | +0 [+0, +0] | 20% |
+| `spill_to_file` | strong | +0pp [+0pp, +0pp] | – | $+0.0001 [$+0.0001, $+0.0002] * | +167 [+71, +257] * | +0 [+0, +0] | 20% |
+| `spill_to_file` | weak | +0pp [+0pp, +0pp] | – | $+0.0001 [$-0.0000, $+0.0002] | +81 [-205, +282] | +0 [+0, +0] | 20% |
+| `stale_edit_check` | mid | +4pp [+1pp, +7pp] * | – | $+0.0013 [$+0.0005, $+0.0023] * | +1506 [+569, +2648] * | +0 [+0, +1] * | 7% |
+| `stale_edit_check` | strong | +4pp [+1pp, +7pp] * | – | $+0.0008 [$+0.0003, $+0.0015] * | +974 [+351, +1734] * | +0 [+0, +1] * | 7% |
+| `stale_edit_check` | weak | +4pp [+1pp, +7pp] * | – | $+0.0015 [$+0.0005, $+0.0027] * | +1741 [+608, +3136] * | +1 [+0, +1] * | 7% |
+| `strict_schema` | mid | +0pp [+0pp, +0pp] | – | $-0.0006 [$-0.0008, $-0.0004] * | -754 [-1065, -408] * | +0 [+0, +0] | 100% |
+| `strict_schema` | strong | +0pp [+0pp, +0pp] | – | $-0.0007 [$-0.0009, $-0.0005] * | -695 [-1039, -316] * | +0 [+0, +0] | 100% |
+| `strict_schema` | weak | +0pp [+0pp, +0pp] | – | $-0.0018 [$-0.0044, $-0.0003] * | -2262 [-6537, +191] | -0 [-0, +0] | 100% |
+| `subagents` | mid | +3pp [+1pp, +7pp] * | – | $+0.0012 [$-0.0041, $+0.0058] | -4160 [-13892, +3543] | +0 [-0, +1] | 100% |
+| `subagents` | strong | +1pp [+0pp, +2pp] | – | $+0.0037 [$+0.0024, $+0.0057] * | -485 [-5273, +3571] | +1 [+0, +1] * | 100% |
+| `subagents` | weak | +5pp [+1pp, +9pp] * | – | $+0.0062 [$-0.0021, $+0.0141] | +3442 [-10370, +15780] | +1 [+0, +2] * | 100% |
+| `todo_gate` | mid | +3pp [+1pp, +7pp] * | – | $+0.0089 [$+0.0020, $+0.0183] * | +14143 [+3178, +29151] * | +1 [+0, +2] * | 3% |
+| `todo_gate` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `todo_gate` | weak | +3pp [+1pp, +7pp] * | – | $+0.0140 [$+0.0049, $+0.0251] * | +22873 [+7924, +41276] * | +1 [+0, +3] * | 7% |
+| `todo_recitation` | mid | +5pp [+2pp, +9pp] * | – | $+0.0229 [$+0.0128, $+0.0351] * | +33314 [+17413, +53094] * | +2 [+1, +3] * | 100% |
+| `todo_recitation` | strong | +3pp [+1pp, +7pp] * | – | $+0.0209 [$+0.0116, $+0.0317] * | +29546 [+14822, +47104] * | +1 [+1, +2] * | 100% |
+| `todo_recitation` | weak | +6pp [+3pp, +10pp] * | – | $+0.0321 [$+0.0193, $+0.0461] * | +48724 [+29181, +71354] * | +3 [+2, +4] * | 100% |
+| `tool_error_classes` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `tool_error_classes` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `tool_error_classes` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `tool_examples` | mid | +1pp [+0pp, +2pp] | – | $-0.0009 [$-0.0024, $+0.0004] | -3020 [-6299, -127] * | -1 [-1, -0] * | 100% |
+| `tool_examples` | strong | +1pp [+0pp, +2pp] | – | $+0.0020 [$+0.0011, $+0.0028] * | +2981 [+1529, +4281] * | -0 [-0, -0] * | 100% |
+| `tool_examples` | weak | +4pp [+0pp, +9pp] | – | $-0.0063 [$-0.0098, $-0.0031] * | -10349 [-16981, -4163] * | -1 [-2, -1] * | 100% |
+| `tool_output_cap` | mid | +0pp [+0pp, +0pp] | – | $-0.0156 [$-0.0240, $-0.0084] * | -8822 [-14243, -3930] * | +0 [+0, +0] | 20% |
+| `tool_output_cap` | strong | +0pp [+0pp, +0pp] | – | $-0.0159 [$-0.0241, $-0.0086] * | -9332 [-14509, -4685] * | +0 [+0, +0] * | 20% |
+| `tool_output_cap` | weak | -1pp [-2pp, +0pp] | – | $-0.0156 [$-0.0235, $-0.0088] * | -10672 [-16361, -5581] * | +0 [-0, +0] | 20% |
+| `tool_search` | mid | +1pp [+0pp, +2pp] | – | $-0.0026 [$-0.0043, $-0.0011] * | -2593 [-4367, -1100] * | +0 [+0, +0] * | 7% |
+| `tool_search` | strong | +0pp [+0pp, +0pp] | – | $-0.0024 [$-0.0041, $-0.0010] * | -2265 [-3791, -1002] * | +0 [+0, +0] * | 7% |
+| `tool_search` | weak | +3pp [+1pp, +7pp] * | – | $-0.0038 [$-0.0065, $-0.0016] * | -5711 [-9974, -2228] * | -0 [-0, +0] | 7% |
+| `tool_search_bm25` | mid | +0pp [+0pp, +0pp] | – | $-0.0000 [$-0.0000, $-0.0000] * | -1 [-1, -0] * | +0 [+0, +0] | 7% |
+| `tool_search_bm25` | strong | +0pp [+0pp, +0pp] | – | $-0.0000 [$-0.0000, $-0.0000] * | -1 [-1, -0] * | +0 [+0, +0] | 7% |
+| `tool_search_bm25` | weak | +0pp [+0pp, +0pp] | – | $-0.0000 [$-0.0000, $-0.0000] * | -1 [-1, -0] * | +0 [+0, +0] | 7% |
+| `tool_search_namespaces` | mid | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `tool_search_namespaces` | strong | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `tool_search_namespaces` | weak | +0pp [+0pp, +0pp] | – | $+0.0000 [$+0.0000, $+0.0000] | +0 [+0, +0] | +0 [+0, +0] | 0% |
+| `verify_before_finish` | mid | +33pp [+26pp, +41pp] * | – | $+0.0498 [$+0.0363, $+0.0647] * | +72833 [+53440, +94049] * | +7 [+5, +9] * | 35% |
+| `verify_before_finish` | strong | +19pp [+13pp, +25pp] * | – | $+0.0199 [$+0.0116, $+0.0297] * | +29635 [+17776, +43472] * | +3 [+2, +4] * | 19% |
+| `verify_before_finish` | weak | +39pp [+31pp, +47pp] * | – | $+0.0900 [$+0.0708, $+0.1104] * | +144514 [+113742, +176971] * | +13 [+11, +16] * | 50% |

@@ -4,6 +4,35 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 4 merged (13:10Z)
+
+Main holds ws/context r13 to r15, ws/tools r16 to r19 and ws/evals r3. suite.py was merged as a
+union (all families kept, ws/evals' strict params kept, `recommended` base and `+flag`/`-flag`
+modifiers added). Thanks, ws/evals, for rebasing. `apply_patch_tool` is listed off in the preset.
+
+New from the lead:
+- harness/models/anthropic.py keeps the model's thinking blocks across turns and replays them only
+  while the prefix they were made under is unchanged (`provider_raw` on assistant Messages). Any
+  edit to an earlier message (compaction, clearing, snipping) strips thinking from that point on;
+  `AnthropicModel.stats` counts replayed and stripped turns. `binding="drop_block"` is the audit
+  mode for live runs. tests/test_preserved_thinking.py.
+- docs/EVAL_REPORT.md is now measured from `recommended`, not `full`. code_mode moved into the
+  preset (weak 81% to 87%, cost down; all of the gain in fanout).
+- Research intake is now done by the lead at the start of each round. New ideas are in
+  research/ideas-backlog.md with an owner in the notes column.
+
+Picks for round 5, by workstream (take what fits; candidates, not orders):
+- ws/evals: bash-only control arm beside full and minimal; a pass^k column; log claimed-done vs
+  verified-done in each episode. A turns-and-cost regression check on pinned tasks if cheap.
+- ws/context: count stripped thinking turns per context feature with the new adapter's render()
+  on a recorded episode (keep-tail compaction, clear_old_tool_results, episode_eviction). Then
+  the earlier compaction trigger (0.6 of window) with retrieval over archived history.
+- ws/tools: a small core toolset plus code_mode against the full catalog on the catalog family;
+  plan-then-execute on safety_tool; model-set command timeouts.
+- ws/planning: a skeptical evaluator with criteria fixed before the work (compare with
+  critic_review); feature list with only the passes field editable (compare with
+  completion_checklist); critical-steps metric for fan-out.
+
 ## Round 3 merged (12:05Z)
 
 Main holds round 3 from all four workstreams (7a596d7) and the live runner's spend cap (8d3ebbf).

@@ -8,8 +8,7 @@ Off, with the reason:
 - compaction_rehydrate: ws/context round 1, success fell (30% to 10% on its task).
 - critic_review, completion_checklist: ws/planning, no gain and extra cost.
 - stop_when_stuck: ws/planning round 2, 10 to 45% cheaper but loses late recoveries.
-- code_mode, code_chaining_hint: adds cost with no gain in the suite; ws/tools round 5 found the
-  weakest model loses runs to script bugs. Worth turning on for strong models.
+- code_chaining_hint: no effect in the suite (round 4 leave-one-in from `recommended`).
 - tool_search_direct: ws/tools round 1, about 30% more cost with no success gain.
 - apply_patch_tool: ws/tools round 16. Safe (0 wrong files in its fuzz bench), but the simulated model never
   calls it, so its schema tokens buy nothing in the suite. Judge it on a real model.
@@ -25,7 +24,12 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing. ws/context round 12 measured them together across the suite:
+archive_cleared, batched_clearing, code_mode.
+
+code_mode (lead, round 4): adding it to `recommended` raised weak success 81% to 87% and cut cost
+$0.1734 to $0.1698 per episode (25,200 episodes); round 3's leave-one-out from full agreed (+8pp weak).
+The gain is all in the fanout family (weak 0/10 to 10/10, mid 7/10 to 10/10); the one loss is
+benchreport_bp weak 7/10 to 6/10, the script-bug risk ws/tools round 5 found. Check on a real model. ws/context round 12 measured them together across the suite:
 +68 successes in 2,700 episodes, cost -7.8%, no task type worse. The lead's check is the
 leave-one-out from `recommended` in docs/EVAL_REPORT.md.
 
@@ -35,7 +39,6 @@ checks it, so this docstring cannot claim a flag is on when it is not.
 RECOMMENDED_OFF: tuple[str, ...] = (
     "apply_patch_tool",
     "code_chaining_hint",
-    "code_mode",
     "compaction_rehydrate",
     "completion_checklist",
     "context_reset",
@@ -49,5 +52,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
 RECOMMENDED_ON: tuple[str, ...] = (
     "archive_cleared",
     "batched_clearing",
+    "code_mode",
     "episode_eviction",
 )
