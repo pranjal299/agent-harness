@@ -278,3 +278,55 @@ undo_edit(path, steps); it refuses if the file changed since (unless force). Rep
 the usual inverse edit restores 98% (harness) / 82% (click, many deletions) at ~440 output chars, checkout is
 wrong 67-77% of the time, undo_edit restores 100% at 16 chars. Cost: +0.59% in the ablation (schema in every
 request, scripted models never undo). Possible RECOMMENDED_OFF candidate; details in tools-round68.md.
+
+## Round 69: undo for bash changes (`edit_undo_shell`)
+Around each bash/run_code call the workspace is snapshotted into a private git store (.harness/shadow; the
+workspace's own .git is never touched), and undo_edit() with no path puts back the files the last command
+changed, refusing if one changed since. Bench (64 real-repo scenarios: sed over files, rm, rm -rf, `grep x F >
+F`, `git checkout -- .`, mv, cp -r, retab, each with uncommitted work present): the inverse command restores
+41-50%, git checkout 72-84%, undo 100% at 11 output chars; `git checkout -- .` is recoverable only by undo.
+Cost: about 9 ms per bash call (p95 13 ms), +0.07% in the ablation. Details: docs/proposals/tools-round69.md.
+
+## Round 70: write checks for slow-to-update services (`settle_s`), checks in server config
+A verify check that does not show a failed write now waits and looks again (settle_s) before calling it absent,
+so a write that landed on an eventually consistent service is not sent twice; MCP server entries can carry
+their own verify pairs. Bench (200 tasks, real MCP server, log hiding new lines for 1-2 reads): duplicate posts
+16-17 to 0 and tasks done back to no-lag levels (175 / 200 / 185); with lag past the last look, 26-33 to 4.
+Inert without config; ablation unchanged. Details: docs/proposals/tools-round70.md.
+
+## Round 71: fence the words MCP servers put in their errors (`mcp_error_fence`)
+Successful MCP results were fenced as untrusted data, but the text a server writes into an error (isError
+result, JSON-RPC error message, task failure or status message) came back as plain harness text, also inside
+run_code tracebacks. The MCP client now fences only the server's words in those errors and neutralizes fake
+closing tags. Bench (5 error paths x 5 payloads through the real client): instructions outside every fence
+25/25 to 0/25; error classes and retry behavior unchanged 12/12; about 84 characters per MCP error. Ablation
+unchanged (no MCP in the eval families). No core change needed: the http broker returns error bodies as
+fenced results. Details: docs/proposals/tools-round71.md.
+
+## Round 72: next steps on MCP sign-in and access errors (`mcp_error_next_step`)
+When an MCP tool fails because its sign-in expired or access is missing, the note names the same server's
+sign-in or access tool ("Call shop__login first, then call shop__orders again"), or says there is none and to
+report it; when the server's error asks for a command, page or setting, it says not to run or open it. Per
+arXiv 2609.35381 these are the errors where wording moves recovery (credentials with a command 45% vs 84%
+naming the login tool; missing permission 0% vs 53%). Bench: 74 tuning messages all right; 23 held-out 18/23
+right with 0 false notes; tool names 18/18 picked, 0/22 look-alikes. Ablation unchanged (no MCP in the eval
+families). Details: docs/proposals/tools-round72.md.
+
+## Round 73: a circuit breaker per MCP server (`mcp_circuit_breaker`)
+After three model calls in a row to one MCP server fail temporarily (after retry), the harness holds every call
+to that server for 30 s (doubling to 300 s while probes fail) and tells the model to do other work first. Bench
+(20-item task, outages of 30/120/600 simulated seconds, two fixed model policies): requests to the down server
+fall 50% at 120 s and 86 to 89% at 600 s, finish time is the same or shorter except one 30 s case (+12 s); the
+trade-off is that held calls are instant, so a model with a fixed try count can give items up sooner (600 s
+hammer: 13 vs 10 items done; 120 s: 19 vs 20). Ablation unchanged (no MCP in the eval families). No core change.
+Details: docs/proposals/tools-round73.md.
+
+## Round 74: apply_patch takes the Codex V4A format and uses @@ anchors (`apply_patch_v4a`)
+apply_patch now reads V4A patches ("*** Begin Patch / *** Update File / @@ def f(): / *** End Patch", Add File,
+End of File) and uses @@ anchors (V4A's, and git's section headings) to place a hunk whose lines occur more than
+once, which it used to refuse; a patch for several files is refused with the list instead of being applied to
+the last file. Bench on the Python standard library (600 edits x 6 formats x 3 seeds, the third held out):
+repeated hunks placed 0% before, 63 to 89% after depending on the anchor (97 to 99% of what an anchor can
+place with the class and def chain), 0 placed wrong in 10,800 runs; unique hunks unchanged. apply_patch is off
+in full, so the ablation is unchanged; with it on, +0.3% cost from one description sentence. No core change.
+Details: docs/proposals/tools-round74.md.

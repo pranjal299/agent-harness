@@ -30,6 +30,19 @@ contains `expect` (filled from the call's arguments) the call took effect and th
 and not sent again. If not, and `resend` is true, the harness sends it once more and checks again on failure. If
 the check itself fails, the round 65 note stands. Tools without a check are unchanged.
 
+Round 70: eventually consistent services. A write that landed may not show in the check's read for a moment;
+taking that read as "absent" resends a write that is already there. `settle_s` on a check (or the default
+`tool_verify_retry.settle_s`), a number or a list of up to 5 waits, makes the harness wait and check again
+before it calls the write absent (stats verify_rechecks, verify_settled). An MCP server's config entry can
+carry its own pairs, with the server's own tool names:
+
+    "shop": {"command": ..., "verify": [{"tool": "post", "check": "log", "expect": "{line}",
+                                         "resend": true, "settle_s": [1, 2]}]}
+
+mcp_config attaches each pair to its tool (`tool.verify_check`), which wins over the config list. A pair whose
+check tool is missing or not read-only is dropped with a load warning; an untrusted server's read-only hints do
+not count, so its pairs are dropped too.
+
 Timeouts are not retried by default (a slow query tends to time out again at the same cost); set
 `tool_transient_retry.timeouts` to include them. Messages that already say a call "may or may not have taken
 effect" (round 62) are left alone. The broker's http tools return 429/5xx as ordinary results; their status
@@ -112,6 +125,7 @@ class TransientRetry(Middleware):
         self.unsafe_too = bool(ex.get("tool_transient_retry.unsafe_too", False))  # bench arm only: resend writes too
         self.verify_on = agent.config.on(VERIFY)
         self.checks = list(ex.get("tool_verify_retry.checks", ()))
+        self.settle = ex.get("tool_verify_retry.settle_s", ())
         self.notes: dict[str, str] = {}
         self.lock = threading.Lock()
 
@@ -157,7 +171,7 @@ class TransientRetry(Middleware):
             except ToolError as e:
                 err, out = e, None
                 text = e.message
-            check = self._check_for(tool.name) if not safe else None
+            check = self._check_for(tool) if not safe else None
             ambiguous = check is not None and text is not None and bool(AMBIGUOUS.search(text))
             if text is None or not (is_transient(text, self.timeouts) or ambiguous):
                 if tries:
@@ -174,6 +188,16 @@ class TransientRetry(Middleware):
             call = _call_text(tool.name, args)
             if check is not None:
                 landed = self._verify(check, ctx, args, agent)
+                if landed is False:  # eventually consistent services: look again before calling it absent
+                    for w in self._settle(check):
+                        agent.clock.sleep(w)
+                        waited += w
+                        self._bump("verify_rechecks")
+                        landed = self._verify(check, ctx, args, agent)
+                        if landed is not False:
+                            if landed:
+                                self._bump("verify_settled")
+                            break
                 if landed is True:
                     self._bump("verify_landed")
                     return (f"{MARK} {tool.name} reported a failure ({text.splitlines()[0][:120]}), but a check with "
@@ -214,9 +238,21 @@ class TransientRetry(Middleware):
             tries += 1
             self._bump("transient_retries")
 
-    def _check_for(self, name: str) -> dict | None:
+    def _settle(self, check: dict) -> list[float]:
+        raw = check.get("settle_s", self.settle)
+        raw = [raw] if isinstance(raw, (int, float)) else (raw or [])
+        try:
+            return [max(0.0, float(w)) for w in raw][:5]
+        except (TypeError, ValueError):
+            return []
+
+    def _check_for(self, tool) -> dict | None:
         if not self.verify_on:
             return None
+        own = getattr(tool, "verify_check", None)  # from the MCP server's config entry (round 70)
+        if isinstance(own, dict) and own.get("check"):
+            return own
+        name = tool.name
         for c in self.checks:
             if isinstance(c, dict) and c.get("check") and fnmatch.fnmatchcase(name, str(c.get("tool", ""))):
                 return c
