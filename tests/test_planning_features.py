@@ -295,3 +295,29 @@ class RequestRequirementParseTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CriticRequirementsModeTest(unittest.TestCase):
+    def test_uncited_revise_is_ignored_and_cited_one_refuses(self):
+        from harness.planning.critic import REVISE_N
+        self.assertEqual(REVISE_N.match("REVISE 2: missing b").group(1), "2")
+        self.assertIsNone(REVISE_N.match("REVISE: not sure"))
+        self.assertEqual(REVISE_N.match("revise #3 nope").group(1), "3")
+
+    def test_mechanical_refusal_needs_no_model_call(self):
+        from harness.planning.critic import CriticReview
+        with tempfile.TemporaryDirectory() as d:
+            from pathlib import Path
+            (Path(d) / "a.txt").write_text("x")
+            class Ctx: edit_counts = {"a.txt": 1}
+            class A:
+                pass
+            a = A(); a.config = HarnessConfig.full().with_("critic_review"); a.config.extra["critic_review.mode"] = "requirements"
+            a.verifier = None; a.task_prompt = "Do:\n- write a.txt\n- write b.txt"; a.workspace = Path(d).resolve()
+            a.ctx = Ctx(); a.messages = []; a.stats = {}
+            class NoModel:
+                def complete(self, req): raise AssertionError("no model call expected")
+            a.model = NoModel()
+            out = CriticReview(a).on_finish(a, "done")
+            self.assertFalse(out[0]); self.assertIn("write b.txt", out[1]); self.assertNotIn("write a.txt", out[1].split("evidence yet:")[1])
+            self.assertEqual(a.stats["critic_mech_rejections"], 1)

@@ -126,25 +126,25 @@
   "repaired": 0
  },
  "checklist | +critic_review | weak": {
-  "success": 0.95,
+  "success": 1.0,
   "ci": [
-   0.8629926537490016,
-   0.9828508088208587
+   0.9398260695220669,
+   0.9999999999999999
   ],
-  "wins": 0,
-  "losses": 2,
-  "p": 0.5,
-  "steps": 27.183333333333334,
-  "cost": 0.23772944,
-  "time": 93.81006619025372,
-  "d_cost": 0.004146902499999994,
-  "d_time": 4.327576110114364,
+  "wins": 1,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 27.416666666666668,
+  "cost": 0.23831863,
+  "time": 92.5978234134727,
+  "d_cost": 0.004736092500000011,
+  "d_time": 3.1153333333333393,
   "bugs": 0,
-  "per_solved": 0.2502415157894737,
-  "approved": 51,
-  "false_pass": 1,
-  "rejected": 15,
-  "repaired": 14
+  "per_solved": 0.23831863,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 30,
+  "repaired": 30
  },
  "checklist | todo_gate.max_refusals=2 | weak": {
   "success": 0.8833333333333333,
@@ -210,25 +210,25 @@
   "repaired": 0
  },
  "checklist | -todo_recitation +critic_review | weak": {
-  "success": 0.15,
+  "success": 0.9333333333333333,
   "ci": [
-   0.08097349242295689,
-   0.26114825891159615
+   0.8407442010623228,
+   0.973771725856802
   ],
   "wins": 0,
-  "losses": 50,
-  "p": 1.7763568394002505e-15,
-  "steps": 15.333333333333334,
-  "cost": 0.09438141,
-  "time": 43.55720193038818,
-  "d_cost": -0.1392011275,
-  "d_time": -45.925288149751175,
+  "losses": 3,
+  "p": 0.25,
+  "steps": 28.266666666666666,
+  "cost": 0.181065435,
+  "time": 78.35531124237359,
+  "d_cost": -0.052517102499999996,
+  "d_time": -11.127178837765769,
   "bugs": 0,
-  "per_solved": 0.6292094,
-  "approved": 35,
-  "false_pass": 32,
-  "rejected": 24,
-  "repaired": 6
+  "per_solved": 0.19399868035714288,
+  "approved": 59,
+  "false_pass": 4,
+  "rejected": 55,
+  "repaired": 51
  },
  "checklist | minimal | weak": {
   "success": 0.016666666666666666,
@@ -386,17 +386,17 @@
   "wins": 0,
   "losses": 0,
   "p": 1.0,
-  "steps": 24.65,
-  "cost": 0.2231663875,
-  "time": 86.59192252333047,
-  "d_cost": 0.004273969999999988,
-  "d_time": 3.588000000000008,
+  "steps": 24.616666666666667,
+  "cost": 0.22221357249999998,
+  "time": 85.53858918999714,
+  "d_cost": 0.0033211549999999646,
+  "d_time": 2.5346666666666806,
   "bugs": 0,
-  "per_solved": 0.2231663875,
-  "approved": 56,
+  "per_solved": 0.22221357249999998,
+  "approved": 58,
   "false_pass": 0,
-  "rejected": 3,
-  "repaired": 3
+  "rejected": 17,
+  "repaired": 17
  },
  "checklist | todo_gate.max_refusals=2 | mid": {
   "success": 1.0,
@@ -462,25 +462,25 @@
   "repaired": 0
  },
  "checklist | -todo_recitation +critic_review | mid": {
-  "success": 0.5333333333333333,
+  "success": 1.0,
   "ci": [
-   0.40893208671135106,
-   0.65372298459012
+   0.9398260695220669,
+   0.9999999999999999
   ],
   "wins": 0,
-  "losses": 28,
-  "p": 7.450580596923828e-09,
-  "steps": 19.75,
-  "cost": 0.129398865,
-  "time": 55.74789409286663,
-  "d_cost": -0.08949355250000002,
-  "d_time": -27.25602843046383,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 24.75,
+  "cost": 0.16509148,
+  "time": 69.29437622772497,
+  "d_cost": -0.05380093750000001,
+  "d_time": -13.709546295605492,
   "bugs": 0,
-  "per_solved": 0.242622871875,
-  "approved": 29,
-  "false_pass": 9,
-  "rejected": 27,
-  "repaired": 12
+  "per_solved": 0.16509148,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 39,
+  "repaired": 39
  },
  "checklist | minimal | mid": {
   "success": 0.2,
@@ -630,25 +630,25 @@
   "repaired": 0
  },
  "checklist | +critic_review | strong": {
-  "success": 0.9833333333333333,
+  "success": 1.0,
   "ci": [
-   0.9114466177322051,
-   0.9970519161391262
+   0.9398260695220669,
+   0.9999999999999999
   ],
   "wins": 0,
-  "losses": 1,
+  "losses": 0,
   "p": 1.0,
-  "steps": 22.783333333333335,
-  "cost": 0.21081896500000002,
-  "time": 80.77017538798961,
-  "d_cost": 0.0005245375000000052,
-  "d_time": 1.8217806654308646,
+  "steps": 23.05,
+  "cost": 0.21369493750000002,
+  "time": 81.52389472255875,
+  "d_cost": 0.0034005099999999955,
+  "d_time": 2.5755000000000052,
   "bugs": 0,
-  "per_solved": 0.2143921677966102,
-  "approved": 58,
+  "per_solved": 0.21369493750000002,
+  "approved": 59,
   "false_pass": 0,
-  "rejected": 0,
-  "repaired": 0
+  "rejected": 5,
+  "repaired": 5
  },
  "checklist | todo_gate.max_refusals=2 | strong": {
   "success": 1.0,
@@ -714,25 +714,25 @@
   "repaired": 0
  },
  "checklist | -todo_recitation +critic_review | strong": {
-  "success": 0.8166666666666667,
+  "success": 1.0,
   "ci": [
-   0.7008000677353371,
-   0.8944231096286387
+   0.9398260695220669,
+   0.9999999999999999
   ],
   "wins": 0,
-  "losses": 11,
-  "p": 0.0009765625,
-  "steps": 20.666666666666668,
-  "cost": 0.14123084,
-  "time": 58.60018692964541,
-  "d_cost": -0.06906358750000002,
-  "d_time": -20.348207792913335,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 22.4,
+  "cost": 0.1542912025,
+  "time": 63.363845174794704,
+  "d_cost": -0.05600322500000002,
+  "d_time": -15.584549547764041,
   "bugs": 0,
-  "per_solved": 0.1729357224489796,
-  "approved": 46,
-  "false_pass": 5,
-  "rejected": 11,
-  "repaired": 8
+  "per_solved": 0.1542912025,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 19,
+  "repaired": 19
  },
  "checklist | minimal | strong": {
   "success": 0.4,
@@ -4283,6 +4283,27 @@
   "rejected": 15,
   "repaired": 14
  },
+ "verify arms: checklist | +critic_review requirements | weak": {
+  "success": 1.0,
+  "ci": [
+   0.9398260695220669,
+   0.9999999999999999
+  ],
+  "wins": 1,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 27.416666666666668,
+  "cost": 0.20622553000000002,
+  "time": 92.5978234134727,
+  "d_cost": 0.0044164850000000255,
+  "d_time": 3.1153333333333393,
+  "bugs": 0,
+  "per_solved": 0.20622553000000002,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 30,
+  "repaired": 30
+ },
  "verify arms: checklist | recommended | mid": {
   "success": 1.0,
   "ci": [
@@ -4408,6 +4429,27 @@
   "false_pass": 0,
   "rejected": 3,
   "repaired": 3
+ },
+ "verify arms: checklist | +critic_review requirements | mid": {
+  "success": 1.0,
+  "ci": [
+   0.9398260695220669,
+   0.9999999999999999
+  ],
+  "wins": 0,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 24.616666666666667,
+  "cost": 0.1936587725,
+  "time": 85.53858918999714,
+  "d_cost": 0.0032213050000000076,
+  "d_time": 2.5346666666666806,
+  "bugs": 0,
+  "per_solved": 0.1936587725,
+  "approved": 58,
+  "false_pass": 0,
+  "rejected": 17,
+  "repaired": 17
  },
  "verify arms: checklist | recommended | strong": {
   "success": 1.0,
@@ -4535,6 +4577,27 @@
   "rejected": 0,
   "repaired": 0
  },
+ "verify arms: checklist | +critic_review requirements | strong": {
+  "success": 1.0,
+  "ci": [
+   0.9398260695220669,
+   0.9999999999999999
+  ],
+  "wins": 0,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 23.05,
+  "cost": 0.186719615,
+  "time": 81.52389472255875,
+  "d_cost": 0.003293442500000021,
+  "d_time": 2.5755000000000052,
+  "bugs": 0,
+  "per_solved": 0.186719615,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 5,
+  "repaired": 5
+ },
  "verify arms: checklist, no todo list | recommended -todo_gate -todo_recitation | weak": {
   "success": 0.21666666666666667,
   "ci": [
@@ -4660,6 +4723,27 @@
   "false_pass": 26,
   "rejected": 22,
   "repaired": 7
+ },
+ "verify arms: checklist, no todo list | +critic_review requirements -todo_gate -todo_recitation | weak": {
+  "success": 0.9333333333333333,
+  "ci": [
+   0.8407442010623228,
+   0.973771725856802
+  ],
+  "wins": 43,
+  "losses": 0,
+  "p": 2.2737367544323206e-13,
+  "steps": 27.816666666666666,
+  "cost": 0.1458978225,
+  "time": 77.11647790904026,
+  "d_cost": 0.0762509125,
+  "d_time": 41.918217605356126,
+  "bugs": 0,
+  "per_solved": 0.1563190955357143,
+  "approved": 59,
+  "false_pass": 4,
+  "rejected": 47,
+  "repaired": 43
  },
  "verify arms: checklist, no todo list | recommended -todo_gate -todo_recitation | mid": {
   "success": 0.38333333333333336,
@@ -4787,6 +4871,27 @@
   "rejected": 27,
   "repaired": 15
  },
+ "verify arms: checklist, no todo list | +critic_review requirements -todo_gate -todo_recitation | mid": {
+  "success": 1.0,
+  "ci": [
+   0.9398260695220669,
+   0.9999999999999999
+  ],
+  "wins": 37,
+  "losses": 0,
+  "p": 1.4551915228366852e-11,
+  "steps": 24.533333333333335,
+  "cost": 0.13404125,
+  "time": 68.69854289439164,
+  "d_cost": 0.0453355025,
+  "d_time": 24.438577454139327,
+  "bugs": 0,
+  "per_solved": 0.13404125,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 37,
+  "repaired": 37
+ },
  "verify arms: checklist, no todo list | recommended -todo_gate -todo_recitation | strong": {
   "success": 0.7333333333333333,
   "ci": [
@@ -4913,6 +5018,27 @@
   "rejected": 9,
   "repaired": 8
  },
+ "verify arms: checklist, no todo list | +critic_review requirements -todo_gate -todo_recitation | strong": {
+  "success": 1.0,
+  "ci": [
+   0.9398260695220669,
+   0.9999999999999999
+  ],
+  "wins": 16,
+  "losses": 0,
+  "p": 3.0517578125e-05,
+  "steps": 22.35,
+  "cost": 0.1267826075,
+  "time": 63.2263451747947,
+  "d_cost": 0.01879204000000001,
+  "d_time": 10.430158245149293,
+  "bugs": 0,
+  "per_solved": 0.1267826075,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 16,
+  "repaired": 16
+ },
  "verify arms: fanout | recommended | weak": {
   "success": 0.8833333333333333,
   "ci": [
@@ -5034,6 +5160,27 @@
   "d_time": 2.4579999999999984,
   "bugs": 0,
   "per_solved": 0.18902209285714286,
+  "approved": 56,
+  "false_pass": 7,
+  "rejected": 0,
+  "repaired": 0
+ },
+ "verify arms: fanout | +critic_review requirements | weak": {
+  "success": 0.8166666666666667,
+  "ci": [
+   0.7008000677353371,
+   0.8944231096286387
+  ],
+  "wins": 0,
+  "losses": 4,
+  "p": 0.125,
+  "steps": 23.483333333333334,
+  "cost": 0.1539242425,
+  "time": 29.227040675355884,
+  "d_cost": 0.0016366499999999895,
+  "d_time": 2.5081666666666678,
+  "bugs": 0,
+  "per_solved": 0.18847866428571428,
   "approved": 56,
   "false_pass": 7,
   "rejected": 0,
@@ -5165,6 +5312,27 @@
   "rejected": 0,
   "repaired": 0
  },
+ "verify arms: fanout | +critic_review requirements | mid": {
+  "success": 0.9,
+  "ci": [
+   0.7985030550748896,
+   0.9533578005427642
+  ],
+  "wins": 0,
+  "losses": 5,
+  "p": 0.0625,
+  "steps": 21.65,
+  "cost": 0.15119164999999998,
+  "time": 24.649407576432825,
+  "d_cost": 0.0015917499999999751,
+  "d_time": 2.465833333333336,
+  "bugs": 0,
+  "per_solved": 0.16799072222222222,
+  "approved": 55,
+  "false_pass": 1,
+  "rejected": 0,
+  "repaired": 0
+ },
  "verify arms: fanout | recommended | strong": {
   "success": 1.0,
   "ci": [
@@ -5291,6 +5459,27 @@
   "rejected": 0,
   "repaired": 0
  },
+ "verify arms: fanout | +critic_review requirements | strong": {
+  "success": 0.9833333333333333,
+  "ci": [
+   0.9114466177322051,
+   0.9970519161391262
+  ],
+  "wins": 0,
+  "losses": 1,
+  "p": 1.0,
+  "steps": 20.416666666666668,
+  "cost": 0.14638780999999998,
+  "time": 21.757879076253282,
+  "d_cost": 0.0017046999999999757,
+  "d_time": 2.6541666666666686,
+  "bugs": 0,
+  "per_solved": 0.1488689593220339,
+  "approved": 59,
+  "false_pass": 0,
+  "rejected": 0,
+  "repaired": 0
+ },
  "verify arms: maze anchor=0.10 | recommended | weak": {
   "success": 0.6833333333333333,
   "ci": [
@@ -5397,6 +5586,27 @@
   "repaired": 0
  },
  "verify arms: maze anchor=0.10 | +critic_review trajectory | weak": {
+  "success": 0.6833333333333333,
+  "ci": [
+   0.5576599505698345,
+   0.7869429415882567
+  ],
+  "wins": 0,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 12.883333333333333,
+  "cost": 0.0384886825,
+  "time": 33.90061217410987,
+  "d_cost": 0.0,
+  "d_time": 0.0,
+  "bugs": 0,
+  "per_solved": 0.0563249012195122,
+  "approved": 0,
+  "false_pass": 0,
+  "rejected": 0,
+  "repaired": 0
+ },
+ "verify arms: maze anchor=0.10 | +critic_review requirements | weak": {
   "success": 0.6833333333333333,
   "ci": [
    0.5576599505698345,
@@ -5543,6 +5753,27 @@
   "rejected": 0,
   "repaired": 0
  },
+ "verify arms: maze anchor=0.10 | +critic_review requirements | mid": {
+  "success": 0.7833333333333333,
+  "ci": [
+   0.6637973165265748,
+   0.8687707895359299
+  ],
+  "wins": 0,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 11.366666666666667,
+  "cost": 0.0357633525,
+  "time": 30.235013482611148,
+  "d_cost": 0.0,
+  "d_time": 0.0,
+  "bugs": 0,
+  "per_solved": 0.045655343617021275,
+  "approved": 0,
+  "false_pass": 0,
+  "rejected": 0,
+  "repaired": 0
+ },
  "verify arms: maze anchor=0.10 | recommended | strong": {
   "success": 0.9666666666666667,
   "ci": [
@@ -5649,6 +5880,27 @@
   "repaired": 0
  },
  "verify arms: maze anchor=0.10 | +critic_review trajectory | strong": {
+  "success": 0.9666666666666667,
+  "ci": [
+   0.8863601247107462,
+   0.9908108735098498
+  ],
+  "wins": 0,
+  "losses": 0,
+  "p": 1.0,
+  "steps": 9.366666666666667,
+  "cost": 0.0303028725,
+  "time": 25.053055567311308,
+  "d_cost": 0.0,
+  "d_time": 0.0,
+  "bugs": 0,
+  "per_solved": 0.03134779913793104,
+  "approved": 0,
+  "false_pass": 0,
+  "rejected": 0,
+  "repaired": 0
+ },
+ "verify arms: maze anchor=0.10 | +critic_review requirements | strong": {
   "success": 0.9666666666666667,
   "ci": [
    0.8863601247107462,

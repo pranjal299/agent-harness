@@ -53,6 +53,41 @@ def assignments(c: str) -> list[tuple[str, str]]:
     return [(k, v.rstrip(".")) for k, v in ASSIGN_RE.findall(REF_RE.sub(" ", c))]
 
 
+def current_text(touched, workspace) -> tuple[str, set[str]]:
+    """Current contents of the files the agent wrote, and their lines with spacing removed."""
+    text, lines = [], set()
+    for p in sorted(touched):
+        try:
+            f = (workspace / p).resolve()
+            if workspace not in f.parents or not f.is_file():
+                continue
+            t = f.read_text(errors="replace")[:READ_CAP]
+        except OSError:
+            continue
+        text.append(t)
+        lines.update(re.sub(r"\s+", "", ln) for ln in t.splitlines())
+    return "\n".join(text), lines
+
+
+def assess(criteria, touched, workspace) -> tuple[list[str], list[str]]:
+    """Split criteria into unmet (checkable, and the evidence on disk says no) and unverifiable."""
+    text, lines = current_text(touched, workspace)
+    unmet, unverifiable = [], []
+    for c in criteria:
+        paths, idents = requirement(c)
+        if not paths and not idents:
+            unverifiable.append(c)
+        elif any(p not in touched for p in paths) or any(i not in text for i in idents):
+            unmet.append(c)
+        else:
+            bad = [k for k, v in assignments(c)
+                   if not any(ln.startswith(f"{k}={v}") or ln.startswith(f"{k}:{v}") for ln in lines)]
+            if bad:  # show what is there now, so a mangled or overwritten line is easy to fix
+                seen = [ln.strip() for ln in text.splitlines() if bad[0] in ln][:2]
+                unmet.append(c + (f" [now: {' | '.join(seen)}]" if seen else ""))
+    return unmet, unverifiable
+
+
 def criteria_from(prompt: str) -> list[str]:
     return [m.group(1).strip() for line in prompt.splitlines() for m in [ITEM_RE.match(line)] if m]
 
@@ -83,38 +118,10 @@ class RequestChecklist(Middleware):
 
         return None
 
-    def _current_text(self, agent) -> tuple[str, set[str]]:
-        text, lines = [], set()
-        for p in sorted(self.touched):
-            try:
-                f = (agent.workspace / p).resolve()
-                if agent.workspace not in f.parents or not f.is_file():
-                    continue
-                t = f.read_text(errors="replace")[:READ_CAP]
-            except OSError:
-                continue
-            text.append(t)
-            lines.update(re.sub(r"\s+", "", ln) for ln in t.splitlines())
-        return "\n".join(text), lines
-
     def on_finish(self, agent, summary):
         if not self.criteria:
             return None
-        touched = self.touched
-        text, lines = self._current_text(agent)
-        unmet, unverifiable = [], []
-        for c in self.criteria:
-            paths, idents = requirement(c)
-            if not paths and not idents:
-                unverifiable.append(c)
-            elif any(p not in touched for p in paths) or any(i not in text for i in idents):
-                unmet.append(c)
-            else:
-                bad = [k for k, v in assignments(c)
-                       if not any(ln.startswith(f"{k}={v}") or ln.startswith(f"{k}:{v}") for ln in lines)]
-                if bad:  # show what is there now, so a mangled or overwritten line is easy to fix
-                    seen = [ln.strip() for ln in text.splitlines() if bad[0] in ln][:2]
-                    unmet.append(c + (f" [now: {' | '.join(seen)}]" if seen else ""))
+        unmet, unverifiable = assess(self.criteria, self.touched, agent.workspace)
         progress = agent.stats["tool_calls"] - agent.stats["tool_errors"]
         if progress != self.progress_mark:
             self.refusals = 0

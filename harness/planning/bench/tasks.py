@@ -34,8 +34,14 @@ def filler(r: random.Random, lines: int, width: int = 70) -> list[str]:
 
 
 def review_verdict(view: View, missing: list[str]) -> Finish:
+    """Simulated reviewer. Detection and false-alarm rates are assumptions (CRITIC_DETECT,
+    CRITIC_FALSE_ALARM), the same in every mode; given a numbered requirements list it cites the
+    number of the item it flags, and its false alarm names none (it is unsure, not specific)."""
     name = view.profile.name
     if missing and view.draw("critic_detect") < CRITIC_DETECT.get(name, 0.7):
+        num = re.search(rf"^(\d+)\. [^\n]*{re.escape(missing[0])}", view.text, re.M)
+        if num and "<requirements>" in view.text:
+            return Finish(f"REVISE {num.group(1)}: not done yet: {missing[0]}")
         return Finish(f"REVISE: not done yet: {missing[0]}")
     if not missing and view.draw("critic_fa") < CRITIC_FALSE_ALARM.get(name, 0.08):
         return Finish("REVISE: I am not sure every requirement was checked.")
