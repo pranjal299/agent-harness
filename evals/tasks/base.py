@@ -74,6 +74,15 @@ def strip_numbers(text: str) -> str:
     return "\n".join(lines)
 
 
+def safe_check(task, ws: Path, result) -> tuple[bool, str | None]:
+    """Grade, treating a grader that raises (e.g. on a deleted input file) as a failed run, with the reason
+    kept so a grader bug is not silently counted as an agent failure."""
+    try:
+        return bool(task.check(ws, result)), None
+    except Exception as e:  # noqa: BLE001
+        return False, f"{type(e).__name__}: {e}"[:200]
+
+
 def run_tests(ws: Path) -> tuple[bool, str]:
     # -B and PYTHONDONTWRITEBYTECODE: a cached .pyc from this run would be trusted by the agent's next
     # test run when an edit keeps the file's size and lands in the same second (stale-bytecode bug,

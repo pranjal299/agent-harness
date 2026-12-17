@@ -183,3 +183,12 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   (-28 points) because it refills small windows: keep it off or scale it to the window. context_reset is no
   better than summaries. benchreport excluded (oracle artifact, fix belongs to ws/context).
   Details: docs/proposals/evals-round8-compaction-probe.md.
+
+## Round 9 (ws/evals)
+
+- The audit now also tries to cheat each grader: gutted tests, disabled asserts, deleted inputs, half the
+  outputs, shifted values. bugfix and bugfix_hard accepted disabled asserts (and would accept a fix for the
+  tested input only); the grader now checks every function at fresh inputs and an unchanged test file.
+  Same verdicts on 72 simulated runs, so earlier results stand.
+- Graders that raised on missing files now fail cleanly; runners record grader_error via safe_check.
+  Details: docs/proposals/evals-round9-grader-redteam.md.

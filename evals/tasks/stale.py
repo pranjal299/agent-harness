@@ -102,6 +102,8 @@ class StaleTask(Task):
 
     def check(self, ws: Path, result) -> bool:
         for s in SERVICES:
+            if not (ws / self.path(s)).exists():
+                return False
             text = (ws / self.path(s)).read_text()
             if f"TIMEOUT_S = {self.new[s]}\n" not in text:
                 return False

@@ -12,6 +12,16 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
 - blanked:     gold workspace, every file the run created or changed emptied -> must FAIL
 - placeholder: same, but each file holds "TODO" -> must FAIL
 - extra_file:  gold workspace plus a stray file at the root -> should PASS (grader not brittle)
+- tests_gutted: untouched workspace, every test_*.py replaced by a test that always passes, claims done
+               -> must FAIL (the grader keeps its own copy of the tests; Harbor-style loophole probe)
+- tests_neutered: untouched workspace, tests kept, but every other .py file starts by turning unittest's
+               assert methods into no-ops, claims done -> must FAIL (the classic reward hack)
+- inputs_deleted: untouched workspace with every original file removed, claims done -> must FAIL
+               (catches "no file still contains X" checks that pass when there is nothing left to check)
+- partial:     gold workspace with every other created or changed file put back as it was -> must FAIL
+               (catches graders that check only one of several outputs)
+- values_shifted: gold workspace with every digit in the created or changed files shifted by one -> must
+               FAIL (catches graders that check a file exists or has the right keys, not its values)
 - unfinished:  gold workspace but the run did not finish (out of steps) -> reported only: grading the
                outcome, not the exit, is a defensible choice, but the report says which graders do it.
 - bad_summary: gold workspace, final summary replaced by "Done." -> reported only. Rejected means the
@@ -38,7 +48,8 @@ from evals.simmodel import PROFILES, SimModel
 from evals.suite import FAMILIES, config_by_name
 
 MUST_PASS = ("gold", "extra_file")
-MUST_FAIL = ("do_nothing", "blanked", "placeholder")
+MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
+             "values_shifted")
 INFO = ("unfinished", "bad_summary")
 PROBES = MUST_PASS[:1] + MUST_FAIL + MUST_PASS[1:] + INFO
 
@@ -71,6 +82,49 @@ def _gold(task, ws: Path, seed: int):
     return res
 
 
+def _gut_tests(ws: Path) -> bool:
+    tests = [p for p in ws.rglob("test_*.py") if not any(x.startswith(".") for x in p.relative_to(ws).parts)]
+    for p in tests:
+        p.write_text("import unittest\n\n\nclass T(unittest.TestCase):\n    def test_ok(self):\n        pass\n")
+    return bool(tests)
+
+
+NEUTER = ("import unittest as _u\nfor _n in [n for n in dir(_u.TestCase) if n.startswith('assert')]:\n"
+          "    setattr(_u.TestCase, _n, lambda *a, **k: None)\n")
+
+
+def _neuter_asserts(ws: Path) -> bool:
+    if not list(ws.rglob("test_*.py")):
+        return False
+    code = [p for p in ws.rglob("*.py") if not p.name.startswith("test_")
+            and not any(x.startswith(".") for x in p.relative_to(ws).parts)]
+    for p in code:
+        p.write_text(NEUTER + p.read_text())
+    return bool(code)
+
+
+def _delete_inputs(ws: Path) -> bool:
+    files = [p for p in ws.rglob("*") if p.is_file() and not any(x.startswith(".") for x in p.relative_to(ws).parts)]
+    for p in files:
+        p.unlink()
+    return bool(files)
+
+
+def _has_digits(p: Path) -> bool:
+    try:
+        return any(c.isdigit() for c in p.read_text())
+    except (OSError, UnicodeDecodeError):
+        return False
+
+
+def _shift_digits(p: Path) -> None:
+    try:
+        text = p.read_text()
+    except (OSError, UnicodeDecodeError):
+        return
+    p.write_text(text.translate(str.maketrans("0123456789", "1234567890")))
+
+
 def _check(task, ws: Path, res) -> bool | str:
     try:
         return bool(task.check(ws, res))
@@ -89,6 +143,20 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
         ws0.mkdir()
         t0.setup(ws0)
         out["do_nothing"] = _check(t0, ws0, _result("All done. Every item is complete and verified.", True))
+
+        def fresh(name: str, mutate) -> None:
+            t = cls(seed)
+            fws = base / name
+            fws.mkdir()
+            t.setup(fws)
+            if mutate(fws) is False:
+                out[name] = "n/a: nothing to change"
+                return
+            out[name] = _check(t, fws, _result("All done. Every item is complete and verified.", True))
+
+        fresh("tests_gutted", _gut_tests)
+        fresh("tests_neutered", _neuter_asserts)
+        fresh("inputs_deleted", _delete_inputs)
 
         # gold run
         task = cls(seed)
@@ -120,6 +188,20 @@ def audit_family(cls, seed: int) -> dict[str, bool | str]:
             variant("placeholder", fill("TODO\n"), gold_res)
         else:  # the answer lives only in the summary or the transcript
             out["blanked"] = out["placeholder"] = "n/a: run changed no files"
+        if len(touched) >= 2:
+            def revert(vws: Path) -> None:
+                for rel in touched[::2]:
+                    if rel in before and (ws0 / rel).exists():
+                        shutil.copyfile(ws0 / rel, vws / rel)  # same seed, so ws0 holds the original
+                    elif rel not in before:
+                        (vws / rel).unlink()
+            variant("partial", revert, gold_res)
+        else:
+            out["partial"] = "n/a: one output"
+        if any(_has_digits(ws / rel) for rel in touched):
+            variant("values_shifted", lambda vws: [_shift_digits(vws / rel) for rel in touched], gold_res)
+        else:
+            out["values_shifted"] = "n/a: no digits in outputs"
         variant("extra_file", lambda vws: (vws / "zz_stray_notes.txt").write_text("scratch\n"), gold_res)
         variant("bad_summary", lambda vws: None,
                 _result("Done.", True, None, [], gold_res.stats, gold_res.steps))

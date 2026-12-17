@@ -14,6 +14,7 @@ from harness.config import HarnessConfig
 from harness.types import Usage
 from evals.session import follow_up
 from evals.simmodel import PROFILES, SimModel
+from evals.tasks.base import safe_check
 
 
 # Repeatable runs: no bytecode caches anywhere in an episode (see run_tests in evals/tasks/base.py).
@@ -90,11 +91,11 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             usage.add(res.usage)
             _merge(stats_sum, {k: v for k, v in res.stats.items() if isinstance(v, (int, float))})
             break
-        success = bool(res and task.check(ws, res))
+        success, grader_error = safe_check(task, ws, res) if res else (False, None)
         task_metrics = task.metrics(ws) if hasattr(task, "metrics") else {}
         return {
             "family": task.family, "seed": seed, "repeat": repeat, "profile": profile,
-            "success": success, "finished": bool(res and res.finished),
+            "success": success, "grader_error": grader_error, "finished": bool(res and res.finished),
             "error": res.error if res else "crashed out of budget",
             "steps": model.act_calls, "crashes": crashes,
             "input_tokens": usage.total_input, "cache_read": usage.cache_read_tokens,
