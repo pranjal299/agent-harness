@@ -15,8 +15,24 @@ import re
 from pathlib import Path
 from typing import Any
 
+from ..config import register_flag
 from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
+
+BLANK_EDGE = register_flag(
+    "edit_anchor_blank_edge",
+    "An old_string that starts with a blank line only matches where that blank line is a real line, not the "
+    "end of the line before it (a plain substring match let such edits land beside the line they meant to "
+    "replace)",
+    area="tools",
+)
+
+RELATIVE_INDENT = register_flag(
+    "fuzzy_edit_relative_indent",
+    "Fuzzy edits keep each line's indentation relative to old_string (tabs counted as 4 columns) and refuse "
+    "a match whose relative indentation differs; the older re-indent shifted only lines indented like the first",
+    area="tools",
+)
 
 SKIP_DIRS = {".git", "__pycache__", ".harness", "node_modules", ".venv"}
 
@@ -134,6 +150,53 @@ def _fuzzy_replace(text: str, old: str, new: str) -> str | None:
     return "".join(t_lines[:i] + reindented + t_lines[i + n :])
 
 
+def _cols(ws: str) -> int:
+    return len(ws.expandtabs(4))
+
+
+def _indent(ln: str) -> str:
+    return ln[: len(ln) - len(ln.lstrip(" \t"))]
+
+
+def _fuzzy_replace_relative(text: str, old: str, new: str, keep_blank_edges: bool = False) -> str | None:
+    """Like _fuzzy_replace, but indentation is handled line by line, in columns.
+
+    A match must have the same indentation, relative to its least indented line, as old_string
+    (otherwise the edit could land with Python blocks shifted, so it is refused). new_string's lines
+    are then moved by the difference between the file's base indentation and old_string's."""
+    t_lines = text.splitlines(keepends=True)
+    o_raw = (old if keep_blank_edges else old.strip("\n")).split("\n")
+    o_lines = [ln.strip() for ln in o_raw]
+    if not any(o_lines):
+        return None
+    n = len(o_lines)
+    hits = [i for i in range(len(t_lines) - n + 1) if [ln.strip() for ln in t_lines[i : i + n]] == o_lines]
+    if len(hits) != 1:
+        return None
+    i = hits[0]
+    span = [ln.rstrip("\r\n") for ln in t_lines[i : i + n]]
+
+    def rel(lines: list[str]) -> list[int | None]:
+        cols = [_cols(_indent(ln)) if ln.strip() else None for ln in lines]
+        base = min(c for c in cols if c is not None)
+        return [None if c is None else c - base for c in cols]
+
+    if rel(o_raw) != rel(span):
+        return None
+    o_base = min(_cols(_indent(ln)) for ln in o_raw if ln.strip())
+    t_base = min(_cols(_indent(ln)) for ln in span if ln.strip())
+    unit = "\t" if any(_indent(ln).startswith("\t") for ln in span) else " "
+    shift = t_base - o_base
+    out = []
+    for ln in (new if keep_blank_edges else new.strip("\n")).split("\n"):
+        if ln.strip():
+            col = max(0, _cols(_indent(ln)) + shift)
+            lead = "\t" * (col // 4) + " " * (col % 4) if unit == "\t" else " " * col
+            ln = lead + ln.lstrip(" \t")
+        out.append(ln + "\n")
+    return "".join(t_lines[:i] + out + t_lines[i + n :])
+
+
 def _closest(text: str, old: str) -> str:
     lines = text.splitlines()
     first = old.strip().splitlines()[0].strip() if old.strip() else ""
@@ -145,6 +208,28 @@ def _closest(text: str, old: str) -> str:
     return f"Closest match near line {idx + 1}:\n{window}"
 
 
+def _find_all(text: str, old: str, anchor_blank_edge: bool) -> list[int]:
+    """Non-overlapping match positions, as str.count/replace see them. With anchor_blank_edge, an
+    old_string that starts with a newline must start at a line boundary, so its leading blank line
+    is a real blank line."""
+    out, i = [], text.find(old)
+    while i != -1:
+        if not (anchor_blank_edge and old.startswith("\n") and i > 0 and text[i - 1] != "\n"):
+            out.append(i)
+            i = text.find(old, i + len(old))
+        else:
+            i = text.find(old, i + 1)
+    return out
+
+
+def _replace_at(text: str, hits: list[int], n: int, new: str) -> str:
+    parts, last = [], 0
+    for i in hits:
+        parts += [text[last:i], new]
+        last = i + n
+    return "".join(parts) + text[last:]
+
+
 def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     p = ctx.resolve(args["path"], for_write=True)
     if not p.exists():
@@ -152,16 +237,22 @@ def edit_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     _check_stale(ctx, p)
     text = p.read_text()
     old, new = args["old_string"], args["new_string"]
-    count = text.count(old) if old else 0
+    hits = _find_all(text, old, ctx.config.on(BLANK_EDGE)) if old else []
+    count = len(hits)
     if count == 1 or (count > 1 and args.get("replace_all")):
-        new_text = text.replace(old, new) if args.get("replace_all") else text.replace(old, new, 1)
+        new_text = _replace_at(text, hits if args.get("replace_all") else hits[:1], len(old), new)
     elif count > 1:
         raise ToolError(
             f"old_string matches {count} places in {ctx.rel(p)}.",
             "Include more surrounding lines so it matches exactly once, or set replace_all=true.",
         )
     else:
-        fuzzy = _fuzzy_replace(text, old, new) if ctx.config.fuzzy_edit else None
+        fuzzy = None
+        if ctx.config.fuzzy_edit:
+            if ctx.config.on(RELATIVE_INDENT):
+                fuzzy = _fuzzy_replace_relative(text, old, new, keep_blank_edges=ctx.config.on(BLANK_EDGE))
+            else:
+                fuzzy = _fuzzy_replace(text, old, new)
         if fuzzy is None:
             hint = _closest(text, old) if ctx.config.actionable_errors else ""
             raise ToolError(

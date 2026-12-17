@@ -23,6 +23,7 @@ import os
 import queue
 import subprocess
 import threading
+import time
 import urllib.error
 import urllib.request
 from typing import Any
@@ -54,6 +55,14 @@ class MCPClient:
         self.server_capabilities: dict = {}
         self.instructions: str = ""
         self.stderr_tail: list[str] = []
+        self.tools_changed = threading.Event()
+        # round 18: progress-aware timeouts and cancellation (set by the loader from flags)
+        self.progress_resets_timeout = False  # notifications/progress restarts a tools/call timeout
+        self.cancel_on_timeout = False  # tell the server to stop a call we gave up on
+        self.max_call_s = 300.0  # hard cap on one call even while progress keeps arriving
+        self._activity: dict[int, float] = {}
+        self._progress: dict[str, tuple[int, dict]] = {}
+        self.counters = {"timeouts": 0, "cancels_sent": 0, "progress_notes": 0}
 
     # -------------------------------------------------------------- process
     def start(self) -> "MCPClient":
@@ -137,7 +146,17 @@ class MCPClient:
                 q.put(msg)
         elif "method" in msg and "id" in msg:
             self._answer_server_request(msg)
-        # notifications (logging, list_changed, progress) are ignored for now
+        elif msg.get("method") == "notifications/tools/list_changed":
+            self.tools_changed.set()  # the mcp_list_changed middleware re-lists before the next turn
+        elif msg.get("method") == "notifications/progress":
+            p = msg.get("params") or {}
+            with self._lock:
+                hit = self._progress.get(str(p.get("progressToken")))
+                if hit:
+                    self._progress[str(p.get("progressToken"))] = (hit[0], p)
+                    self._activity[hit[0]] = time.monotonic()
+                    self.counters["progress_notes"] += 1
+        # other notifications (logging) are ignored
 
     def _stderr_loop(self) -> None:
         assert self._proc
@@ -151,26 +170,68 @@ class MCPClient:
             self._send({"jsonrpc": "2.0", "id": msg["id"],
                         "error": {"code": -32601, "message": f"method {msg['method']} not supported"}})
 
-    def request(self, method: str, params: dict | None = None, timeout: float | None = None) -> dict:
+    def request(self, method: str, params: dict | None = None, timeout: float | None = None,
+                track_progress: bool = False) -> dict:
+        """track_progress: ask the server for progress notifications (MCP progressToken); with
+        progress_resets_timeout each one restarts the timeout, up to max_call_s in all."""
+        idle = timeout or self.request_timeout_s
+        track = track_progress and self.progress_resets_timeout
         with self._lock:
             rid = self._next_id
             self._next_id += 1
             q: queue.Queue = queue.Queue(maxsize=1)
             self._pending[rid] = q
+            start = self._activity[rid] = time.monotonic()
+            token = f"h{rid}"
+            if track:
+                self._progress[token] = (rid, {})
         msg = {"jsonrpc": "2.0", "id": rid, "method": method}
         if params is not None:
             msg["params"] = params
-        self._send(msg)
+        if track:
+            msg["params"] = {**(params or {}), "_meta": {**((params or {}).get("_meta") or {}), "progressToken": token}}
         try:
-            resp = q.get(timeout=timeout or self.request_timeout_s)
-        except queue.Empty:
+            self._send(msg)
+            while True:
+                with self._lock:
+                    last = self._activity.get(rid, start)
+                wait = min(last + idle, start + max(idle, self.max_call_s)) - time.monotonic()
+                try:
+                    resp = q.get(timeout=max(wait, 0.0))
+                    break
+                except queue.Empty:
+                    with self._lock:
+                        moved = self._activity.get(rid, start) > last
+                    if moved and time.monotonic() < start + self.max_call_s:
+                        continue
+                    with self._lock:
+                        self._pending.pop(rid, None)
+                        prog = self._progress.get(token, (0, {}))[1]
+                    self.counters["timeouts"] += 1
+                    self._abandon(rid)
+                    note = ""
+                    if prog.get("progress") is not None:
+                        note = f" (last progress {prog.get('progress')}" + (f" of {prog['total']}" if prog.get("total") else "") + ")"
+                    if self.cancel_on_timeout and method != "initialize":
+                        try:
+                            self.notify("notifications/cancelled", {"requestId": rid, "reason": "client timed out"})
+                            self.counters["cancels_sent"] += 1
+                            note += "; asked the server to cancel it"
+                        except Exception:  # noqa: BLE001  the server may be gone
+                            pass
+                    took = time.monotonic() - start
+                    raise MCPError(f"{method} timed out on MCP server {self.name!r} after {took:.0f}s{note}")
+        finally:
             with self._lock:
-                self._pending.pop(rid, None)
-            raise MCPError(f"{method} timed out on MCP server {self.name!r}")
+                self._activity.pop(rid, None)
+                self._progress.pop(token, None)
         if "error" in resp:
             e = resp["error"]
             raise MCPError(f"{method} failed on {self.name!r}: {e.get('message')} (code {e.get('code')})")
         return resp.get("result", {})
+
+    def _abandon(self, rid: int) -> None:
+        """Stop reading a request the client gave up on (the HTTP client closes its stream)."""
 
     def notify(self, method: str, params: dict | None = None) -> None:
         msg = {"jsonrpc": "2.0", "method": method}
@@ -194,7 +255,7 @@ class MCPClient:
         Protocol-level failures (unknown tool, bad params, timeouts) come back as
         is_error results too, so the model can recover (MCP SEP-1303)."""
         try:
-            res = self.request("tools/call", {"name": name, "arguments": arguments})
+            res = self.request("tools/call", {"name": name, "arguments": arguments}, track_progress=True)
         except MCPError as e:
             return str(e), True, {}
         return result_text(res), bool(res.get("isError")), res.get("structuredContent") or {}
@@ -203,6 +264,16 @@ class MCPClient:
         """Harness Tools for every tool the server lists. Names are `<server>__<tool>`
         when prefix is on, so tools from several servers cannot collide."""
         return [mcp_tool(self, spec, prefix, latency_s) for spec in self.list_tools()]
+
+
+def output_problem(schema: dict, structured: Any) -> str:
+    """Why structuredContent breaks a tool's outputSchema, or "" when it fits (MCP 2025-06-18:
+    a tool with an outputSchema MUST return structuredContent that conforms; clients SHOULD check)."""
+    from .schema import validate as check
+    if not structured:
+        return "no structuredContent"
+    _, errors = check(structured, schema, coerce=False)
+    return "; ".join(f"{e.path or 'result'}: {e.message}" for e in errors[:3])
 
 
 def result_text(res: dict) -> str:
@@ -228,11 +299,24 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     ann = spec.get("annotations", {}) or {}
     local = f"{client.name}__{remote}" if prefix else remote
 
+    out_schema = spec.get("outputSchema")
+
     def call(ctx: ToolContext, args: dict[str, Any]) -> str:
-        text, is_error, _ = client.call_tool(remote, args)
+        text, is_error, structured = client.call_tool(remote, args)
         if is_error:
             raise ToolError(f"{t.schema.name} reported an error: {text}",
                             "Read the message, adjust the arguments or the approach, and try again.")
+        cfg = getattr(ctx, "config", None)
+        if out_schema and cfg is not None and cfg.on("mcp_output_schema"):
+            problem = output_problem(out_schema, structured)
+            if problem:
+                if ctx.agent is not None:
+                    ctx.agent.stats["mcp_bad_output"] = ctx.agent.stats.get("mcp_bad_output", 0) + 1
+                if cfg.extra.get("mcp_output_schema.strict"):
+                    raise ToolError(f"{t.schema.name} returned data that breaks its declared output schema: {problem}",
+                                    "Do not rely on its fields; try again or use another tool.")
+                text += (f"\n[harness] This result does not match the output schema {t.schema.name} declares "
+                         f"({problem}); do not rely on its fields.")
         return text
 
     desc = spec.get("description") or spec.get("title") or remote
@@ -240,6 +324,8 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t = Tool(ToolSchema(local, desc, schema), call,
              read_only=bool(ann.get("readOnlyHint", False)), latency_s=latency_s)
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
+    t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
+    t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     return t
 
 
@@ -247,7 +333,7 @@ class MCPHTTPClient(MCPClient):
     """MCP over streamable HTTP. `headers` carries auth (for example Authorization)."""
 
     def __init__(self, url: str, name: str | None = None, headers: dict | None = None,
-                 request_timeout_s: float = 30.0):
+                 request_timeout_s: float = 30.0, listen: bool = False):
         if not url.startswith(("http://", "https://")):
             raise ValueError("MCP HTTP url must start with http:// or https://")
         super().__init__([url], name=name or url.rstrip("/").rsplit("/", 1)[-1] or "mcp",
@@ -257,10 +343,48 @@ class MCPHTTPClient(MCPClient):
         self.session_id: str | None = None
         self.protocol_version: str | None = None
         self._open = False
+        self.listen = listen  # open the standalone GET stream for server-initiated messages
+        self._listen_resp = None
+        self.listening = False
+        self._inflight: dict = {}  # request id -> open response, so a timed-out call can be dropped
 
     def start(self) -> "MCPHTTPClient":
         self._open = True
-        return self._initialize()  # type: ignore[return-value]
+        self._initialize()
+        if self.listen:
+            threading.Thread(target=self._listen_loop, daemon=True).start()
+        return self
+
+    def _listen_loop(self, max_retries: int = 5) -> None:
+        """GET the endpoint as an SSE stream so notifications (tools/list_changed) can arrive between
+        requests. A 405 means the server offers no such stream; dropped streams are reopened."""
+        import time
+        tries = 0
+        while self._open and tries <= max_retries:
+            h = {k: v for k, v in self._headers().items() if k != "Content-Type"}
+            h["Accept"] = "text/event-stream"
+            try:
+                resp = urllib.request.urlopen(urllib.request.Request(self.url, method="GET", headers=h), timeout=None)
+            except urllib.error.HTTPError as e:
+                e.close()
+                if e.code == 405:
+                    return
+                tries += 1
+                time.sleep(min(2 ** tries * 0.1, 5))
+                continue
+            except (urllib.error.URLError, OSError):
+                tries += 1
+                time.sleep(min(2 ** tries * 0.1, 5))
+                continue
+            self._listen_resp, self.listening, tries = resp, True, 0
+            try:
+                with resp:
+                    self._read_sse(resp)
+            except Exception:  # noqa: BLE001  closed from close() or dropped by the server
+                pass
+            finally:
+                self.listening, self._listen_resp = False, None
+            tries += 1
 
     def _initialize(self):
         self.session_id = self.protocol_version = None
@@ -276,6 +400,15 @@ class MCPHTTPClient(MCPClient):
                 pass
         self._open = False
         self.session_id = None
+        resp = self._listen_resp
+        if resp is not None:
+            # closing the response would wait on the reader thread's lock; shutting the socket
+            # makes that thread's read return, and it closes the response itself
+            try:
+                import socket
+                resp.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+            except Exception:  # noqa: BLE001
+                pass
 
     def _headers(self) -> dict:
         h = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream", **self.headers}
@@ -288,6 +421,23 @@ class MCPHTTPClient(MCPClient):
     def _send(self, msg: dict, _retried: bool = False) -> None:
         if not self._open:
             raise MCPError(f"MCP server {self.name!r} is not connected")
+        if (self.progress_resets_timeout or self.cancel_on_timeout) and "id" in msg and "method" in msg \
+                and msg["method"] != "initialize" and not _retried:
+            # POST in a worker so request()'s wait loop (progress resets, cap, cancel) applies over HTTP too
+            threading.Thread(target=self._post, args=(msg,), daemon=True).start()
+            return
+        self._post(msg, _retried)
+
+    def _abandon(self, rid: int) -> None:
+        resp = self._inflight.pop(rid, None)
+        if resp is not None:
+            try:
+                import socket
+                resp.fp.raw._sock.shutdown(socket.SHUT_RDWR)
+            except Exception:  # noqa: BLE001
+                pass
+
+    def _post(self, msg: dict, _retried: bool = False) -> None:
         body = json.dumps(msg, separators=(",", ":")).encode()
         req = urllib.request.Request(self.url, data=body, method="POST", headers=self._headers())
         try:
@@ -297,12 +447,27 @@ class MCPHTTPClient(MCPClient):
             e.close()
             if e.code == 404 and self.session_id and not _retried and msg.get("method") != "initialize":
                 self._initialize()  # session expired: start a new one and retry once
-                return self._send(msg, _retried=True)
+                return self._post(msg, _retried=True)
             self._fail(msg, f"HTTP {e.code} from MCP server {self.name!r}: {detail}")
             return
         except (urllib.error.URLError, OSError) as e:
             self._fail(msg, f"cannot reach MCP server {self.name!r}: {getattr(e, 'reason', e)}")
             return
+        rid = msg.get("id") if "method" in msg else None
+        if rid is not None:
+            self._inflight[rid] = resp
+        try:
+            self._read_response(msg, resp)
+        except OSError as e:
+            if rid is not None and rid in self._inflight:  # not abandoned: the stream broke or went quiet
+                self._fail(msg, f"MCP server {self.name!r} stream failed: {e}")
+        finally:
+            if rid is not None:
+                self._inflight.pop(rid, None)
+        if msg.get("method") == "initialize":
+            self.protocol_version = PROTOCOL_VERSION
+
+    def _read_response(self, msg: dict, resp) -> None:
         with resp:
             if msg.get("method") == "initialize":
                 self.session_id = resp.headers.get("Mcp-Session-Id") or None
@@ -315,8 +480,6 @@ class MCPHTTPClient(MCPClient):
                 raw = resp.read()
                 if raw.strip():
                     self._dispatch(json.loads(raw))
-        if msg.get("method") == "initialize":
-            self.protocol_version = PROTOCOL_VERSION
 
     def _read_sse(self, resp) -> None:
         data: list[str] = []

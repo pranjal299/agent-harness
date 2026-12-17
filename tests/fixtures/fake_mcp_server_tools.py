@@ -14,6 +14,11 @@ TOOLS = [
      "annotations": {"readOnlyHint": True}},
 ]
 
+STATS_TOOL = {"name": "stats", "description": "Mean of a list of numbers; mode=bad breaks the declared output shape.",
+     "inputSchema": {"type": "object", "properties": {"xs": {"type": "array", "items": {"type": "number"}},
+                                                     "mode": {"type": "string"}}, "required": ["xs"]},
+     "outputSchema": {"type": "object", "properties": {"mean": {"type": "number"}, "n": {"type": "integer"}},
+                      "required": ["mean", "n"]}}
 
 
 def handle(msg: dict) -> dict:
@@ -34,6 +39,11 @@ def handle(msg: dict) -> dict:
             return {"jsonrpc": "2.0", "id": mid, "result": {
                 "content": [{"type": "text", "text": str(a["a"] + a["b"])}],
                 "structuredContent": {"sum": a["a"] + a["b"]}}}
+        if name == "stats":
+            xs = a["xs"]
+            sc = {"mean": sum(xs) / len(xs), "n": len(xs)} if a.get("mode") != "bad" else {"mean": "n/a"}
+            return {"jsonrpc": "2.0", "id": mid, "result": {
+                "content": [{"type": "text", "text": json.dumps(sc)}], "structuredContent": sc}}
         if name == "fail":
             return {"jsonrpc": "2.0", "id": mid, "result": {
                 "content": [{"type": "text", "text": "disk is full"}], "isError": True}}
