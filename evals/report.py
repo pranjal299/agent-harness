@@ -26,7 +26,7 @@ from statistics import mean
 
 from evals.stats import cluster_bootstrap, pass_hat_k, paired_delta, wilson
 
-METRICS = ("success", "cost", "input_tokens", "steps")
+METRICS = ("success", "cost", "input_tokens", "steps", "sim_time")
 
 
 def load(path: Path) -> list[dict]:
@@ -83,6 +83,8 @@ def config_table(eps: list[dict]) -> dict:
                 "cost_per_success": sum(_val(r, "cost") for r in rows) / k if k else None,
                 "cache_share": mean(_val(r, "cache_ratio") for r in rows),
                 "steps_per_success": sum(_val(r, "steps") for r in rows) / k if k else None,
+                "mean_time": mean(_val(r, "sim_time") for r in rows),
+                "time_per_success": sum(_val(r, "sim_time") for r in rows) / k if k else None,
             }
     return out
 
@@ -346,13 +348,56 @@ def self_verification(eps: list[dict]) -> dict:
     return out
 
 
+def variance_breakdown(eps: list[dict], exclude=lambda c: False) -> dict | None:
+    """Share of the variance in success explained by model (profile), harness (config), their interaction
+    and the task instance, on the balanced set of instances that every (config, profile) cell ran. A
+    two-way sum-of-squares split on cell means; "residual" holds instance-by-arm interactions and model
+    noise. ShellBench (53,100 real runs) found model 95.7%, harness 0.36%: a harness gain that is large here
+    but small next to the model share is the part least likely to carry over to real models."""
+    rows = [r for r in eps if not exclude(r["config"])]
+    cfgs = sorted({r["config"] for r in rows})
+    profs = sorted({r["profile"] for r in rows})
+    if len(cfgs) < 2 or len(profs) < 2:
+        return None
+    cell: dict = defaultdict(dict)
+    for r in rows:
+        cell[(r["config"], r["profile"])][_key(r)] = _val(r, "success")
+    keys = set.intersection(*(set(cell[(c, p)]) for c in cfgs for p in profs)) if all(
+        (c, p) in cell for c in cfgs for p in profs) else set()
+    if not keys:
+        return None
+    keys = sorted(keys)
+    y = {(c, p, k): cell[(c, p)][k] for c in cfgs for p in profs for k in keys}
+    nc, np_, nk = len(cfgs), len(profs), len(keys)
+    m = sum(y.values()) / len(y)
+    mc = {c: mean(y[(c, p, k)] for p in profs for k in keys) for c in cfgs}
+    mp = {p: mean(y[(c, p, k)] for c in cfgs for k in keys) for p in profs}
+    mk = {k: mean(y[(c, p, k)] for c in cfgs for p in profs) for k in keys}
+    mcp = {(c, p): mean(y[(c, p, k)] for k in keys) for c in cfgs for p in profs}
+    total = sum((v - m) ** 2 for v in y.values())
+    if total == 0:
+        return None
+    ss_c = np_ * nk * sum((v - m) ** 2 for v in mc.values())
+    ss_p = nc * nk * sum((v - m) ** 2 for v in mp.values())
+    ss_k = nc * np_ * sum((v - m) ** 2 for v in mk.values())
+    ss_cp = nk * sum((mcp[(c, p)] - mc[c] - mp[p] + m) ** 2 for c in cfgs for p in profs)
+    resid = max(0.0, total - ss_c - ss_p - ss_k - ss_cp)
+    return {"configs": cfgs, "profiles": profs, "instances": nk,
+            "model": ss_p / total, "harness": ss_c / total, "interaction": ss_cp / total,
+            "task": ss_k / total, "residual": resid / total,
+            "harness_range": [min(mc.values()), max(mc.values())], "model_range": [min(mp.values()), max(mp.values())]}
+
+
 def analyze(eps: list[dict]) -> dict:
     effects = flag_effects(eps)
     verdicts = {f: dict(zip(("verdict", "why"), verdict(pp, f))) for f, pp in effects.items()}
     return {"configs": config_table(eps), "effects": effects, "verdicts": verdicts, "solo": solo_effects(eps), "groups": group_effects(eps),
             "aa": aa_check(eps), "side_effects": side_effects(eps),
             "compliance": compliance(eps), "rule_survival": rule_survival(eps), "exit_reasons": exit_reasons(eps),
-            "self_verification": self_verification(eps), "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
+            "self_verification": self_verification(eps),
+            "variance": variance_breakdown(eps),
+            "variance_no_bare": variance_breakdown(eps, exclude=lambda c: c.startswith("minimal") or c.startswith("+")),
+            "families": sorted({r["family"] for r in eps}), "profiles": sorted({r["profile"] for r in eps}),
             "instances": len({_key(r)[0] for r in eps}), "episodes": len(eps)}
 
 
@@ -365,6 +410,45 @@ def _d(e: dict, pct: bool = False, money: bool = False) -> str:
     return f"{fmt(e['delta'])} [{fmt(e['lo'])}, {fmt(e['hi'])}]{' *' if e['significant'] else ''}"
 
 
+def _rel(eff: dict | None, metric: str) -> str:
+    """Pooled paired effect of a flag on a metric, relative to the arm without the flag."""
+    if not eff:
+        return "–"
+    ds, bases = [], []
+    for e in eff.values():
+        d = e.get(metric)
+        if d:
+            ds.append(d["delta"])
+            if metric == "cost" and e.get("base_cost"):
+                bases.append(e["base_cost"] - d["delta"])
+    if not ds:
+        return "–"
+    d = mean(ds)
+    if metric == "cost" and bases and mean(bases) > 0:
+        return f"{100 * d / mean(bases):+.0f}%"
+    return f"{d:+.0f}s" if metric == "sim_time" else f"{d:+.4f}"
+
+
+def _variance_lines(a: dict) -> list[str]:
+    out = []
+    for key, label in (("variance", "all arms"), ("variance_no_bare", "without the bare harness")):
+        v = a.get(key)
+        if not v:
+            continue
+        if not out:
+            out += ["## How much is model, how much is harness", "",
+                    "Share of the variance in success, on task instances every arm ran. Model = profile, harness = "
+                    "config. ShellBench (53,100 real runs, 5 harnesses, 12 models) found model 95.7% and harness "
+                    "0.36%; a harness share far above that here comes from the simulator's failure modes and is "
+                    "the part least sure to carry over to real models.", "",
+                    "| arms | model | harness | interaction | task | rest | harness success range |",
+                    "|---|---|---|---|---|---|---|"]
+        out.append(f"| {label} ({len(v['configs'])} configs, {v['instances']} instances) | {_pct(v['model'])} | "
+                   f"{_pct(v['harness'])} | {_pct(v['interaction'])} | {_pct(v['task'])} | {_pct(v['residual'])} | "
+                   f"{_pct(v['harness_range'][0])} to {_pct(v['harness_range'][1])} |")
+    return out + [""] if out else []
+
+
 def markdown(a: dict, run_meta: dict | None = None) -> str:
     profs = a["profiles"]
     L = ["# Eval report", "",
@@ -373,13 +457,16 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
          "Simulated-model run (evals/simmodel.py): verdicts test harness mechanics against the failure modes "
          "the simulator models, not real model behaviour. Real-model runs need an API key.", "",
          "Effects are full minus full-without-flag, paired on task instance; 95% cluster-bootstrap intervals; "
-         "`*` marks intervals that exclude zero.", "", "## Verdicts", "",
-         "| flag | verdict | why |", "|---|---|---|"]
+         "`*` marks intervals that exclude zero.", ""]
+    L += _variance_lines(a)
+    L += ["## Verdicts", "", "Cost and time are the flag's paired effect on mean cost and simulated wall time per "
+          "episode, all profiles pooled, as a share of the arm without it.", "",
+          "| flag | verdict | cost | time | why |", "|---|---|---|---|---|"]
     order = {"KEEP": 0, "MIXED": 1, "DROP": 2, "NO EVIDENCE": 3}
     for f, v in sorted(a["verdicts"].items(), key=lambda kv: (order[kv[1]["verdict"]], kv[0])):
-        L.append(f"| `{f}` | {v['verdict']} | {v['why']} |")
-    L += ["", "## Configs", "", "| config | " + " | ".join(f"{p} success [95% CI]" for p in profs)
-          + " | mean cost | harness bugs |", "|---|" + "---|" * (len(profs) + 2)]
+        L.append(f"| `{f}` | {v['verdict']} | {_rel(a['effects'].get(f), 'cost')} | {_rel(a['effects'].get(f), 'sim_time')} | {v['why']} |")
+    L += ["", "## Configs", "", "Each cell: success [95% CI], then mean cost and simulated wall time per episode.", "",
+          "| config | " + " | ".join(f"{p}" for p in profs) + " | harness bugs |", "|---|" + "---|" * (len(profs) + 1)]
     cfgs = a["configs"]
     for c in sorted(cfgs, key=lambda c: (c not in ("full", "minimal"), c)):
         cells = []
@@ -389,10 +476,10 @@ def markdown(a: dict, run_meta: dict | None = None) -> str:
                 cells.append("–")
                 continue
             extra = f", pass^{s['k']} {s['pass_hat_k']:.2f}" if s.get("pass_hat_k") is not None else ""
-            cells.append(f"{_pct(s['success'])} [{_pct(s['ci'][0])}–{_pct(s['ci'][1])}]{extra}")
-        mc = mean(s["mean_cost"] for s in cfgs[c].values())
+            cells.append(f"{_pct(s['success'])} [{_pct(s['ci'][0])}–{_pct(s['ci'][1])}]{extra} · "
+                         f"${s['mean_cost']:.4f} · {s.get('mean_time', 0.0):.0f}s")
         hb = sum(s["harness_bugs"] for s in cfgs[c].values())
-        L.append(f"| {c} | " + " | ".join(cells) + f" | ${mc:.4f} | {hb} |")
+        L.append(f"| {c.replace('|', chr(92) + '|')} | " + " | ".join(cells) + f" | {hb} |")
     L += ["", "## Cost and turns per success", "",
           "Total cost and model turns divided by solved episodes, so a feature that adds cost without adding wins "
           "shows up even when its success effect is zero.", "",

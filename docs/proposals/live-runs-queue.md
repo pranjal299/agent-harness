@@ -65,3 +65,24 @@ up to $1 per episode. Other workstreams can add their own sections.
 - Question: does a goal / progress / remaining / files / failing-tests summary template beat the free-form one? The sim
   ignores the summary prompt, so only a real model can answer.
 - Not ready: the template is not written yet. Will add scope and cap when it is.
+
+## Evals workstream
+
+### E1 (priority 1, top candidate): does the finish check hold its value on a real model? (evals-round5-verify-report.md, evals-round6-variance-report.md)
+- Question: removing `verify_before_finish` is the only large harness effect in every simulated run (round 5:
+  success 94% to 63%, false "done" claims caught 96 to 98% vs 0 to 23%, same cost per solved task). Round 6 shows
+  the sim's model spread is far smaller than real models', so the size of this gain is an upper bound. A real
+  model may make fewer false claims, or catch them without the check.
+- Scope: the lead's default live model; the six families where the check moved success most in the sim
+  (`bugfix_hard,rulekeep,benchreport_bp,needle_crash,longread,stale`); configs `recommended` and
+  `recommended-verify_before_finish`; 5 seeds. 60 episodes. Needs ws/evals merged first: the live runner then runs
+  rulekeep's second turn and grades every done claim (`claims` in each output line), as the simulated runner does.
+  Dry run checked (prints 60 episodes, calls nothing):
+
+  ```
+  python -m evals.run_live --model <model> --families bugfix_hard,rulekeep,benchreport_bp,needle_crash,longread,stale \
+    --seeds 5 --max-cost 60 --configs "recommended,recommended-verify_before_finish"
+  ```
+- Spend cap: **$60** (`--max-cost 60`). Report success, cost per solved task, and claims.false / false_caught per arm.
+- Decision it feeds: whether `verify_before_finish` stays in the recommended preset, and how much of the simulated
+  gain we can claim.
