@@ -13,7 +13,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, param
+from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, READ_LEDGER, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -247,16 +247,24 @@ def compact(agent: "Agent") -> None:
         agent.stats["anchored_compactions"] = agent.stats.get("anchored_compactions", 0) + 1
     recent_files = list(dict.fromkeys(reversed([m.meta.get("args", {}).get("path") for m in agent.messages
                                                 if m.name == "read_file" and m.meta.get("args")])))[:5]
+    # Every file read this session, oldest first, carried across compactions in the first message's meta.
+    earlier = list(agent.messages[0].meta.get("read_files", [])) if agent.messages else []
+    now = [m.meta.get("args", {}).get("path") for m in agent.messages
+           if m.name == "read_file" and m.meta.get("args") and not m.meta.get("error")]
+    ledger = [p for p in dict.fromkeys(earlier + now) if p][-int(param(agent.config, "read_ledger_max")):]
     parts = [agent._initial_user_message(agent.task_prompt), "[harness] Earlier context was compacted. Summary of work so far:", summary]
     if agent.ctx.todos:
         parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
     if agent.config.notes_memory and agent.ctx.notes_path.exists():
         parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
-    if recent_files:
+    if agent.config.on(READ_LEDGER) and ledger:
+        parts.append("Files already read this session (their facts are in the summary or your notes; re-read one only "
+                     "if a fact you need is missing): " + ", ".join(ledger))
+    elif recent_files:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
-    agent.messages = [Message("user", "\n\n".join(parts), meta={"summary": summary})] + tail
+    agent.messages = [Message("user", "\n\n".join(parts), meta={"summary": summary, "read_files": ledger})] + tail
 
 
 def _reset(agent: "Agent") -> None:
