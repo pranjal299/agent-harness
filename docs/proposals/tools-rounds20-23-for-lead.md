@@ -330,3 +330,12 @@ repeated hunks placed 0% before, 63 to 89% after depending on the anchor (97 to 
 place with the class and def chain), 0 placed wrong in 10,800 runs; unique hunks unchanged. apply_patch is off
 in full, so the ablation is unchanged; with it on, +0.3% cost from one description sentence. No core change.
 Details: docs/proposals/tools-round74.md.
+
+## Round 75: a repeated tool result points to the copy already in context (`result_dedup`)
+A successful result (400+ characters) that repeats one still in the conversation word for word (timings aside)
+becomes one line pointing at it; a cleared, evicted or summarized original is never pointed at. All 18 eval
+families, 3 profiles, 3 seeds: success 138/162 both arms, cost -0.8%, loop detections unchanged. Scripted repeat
+patterns on real files: 9 to 30% fewer tokens sent (re-read, test re-run, polling), 0% where the text changed.
+Two lead items: test_harness.py's clearing test now uses distinct file contents (identical files were being
+folded); optionally let LoopDetector.observe use `call._obs_key` so a repeat run is caught one call sooner.
+Details: docs/proposals/tools-round75.md.
