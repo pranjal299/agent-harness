@@ -82,7 +82,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "status_footer",
     "anchored_compaction",
     "memory_consolidate",
-    "observational_memory",  # ws/context round 26
+    "observational_memory",  # ws/context round 26: no gain in the sim
     "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
     "stop_when_stuck",
     "tool_search_direct",
