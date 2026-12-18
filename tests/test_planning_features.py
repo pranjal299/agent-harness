@@ -600,8 +600,8 @@ class BudgetStopNoteTest(unittest.TestCase):
         self.assertTrue(res2.finished)
         self.assertFalse((ws2 / ".harness" / "PROGRESS.md").exists())
 
-    def test_off_by_default_writes_nothing(self):
-        ws, task, cfg, sim = self._setup(flags="recommended|-notes_memory")
+    def test_off_writes_nothing(self):
+        ws, task, cfg, sim = self._setup(flags="recommended|-notes_memory|-budget_stop_note")
         self._session(ws, task, cfg, sim)
         self.assertFalse((ws / ".harness" / "PROGRESS.md").exists())
 

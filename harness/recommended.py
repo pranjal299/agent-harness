@@ -29,7 +29,14 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger.
+archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger, budget_stop_note.
+
+budget_stop_note (lead, round 12; ws/planning round 10): a run that stops unfinished writes a progress
+note (the model's own note plus the harness's record), and the next session gets it once. ws/planning's
+plangoal bench (seeds 0-29): weak 22/30 -> 26/30, mid 24 -> 30. Lead rerun on held-out seeds 100-129:
+weak 19 -> 22 (W/L 4/1), mid 26 -> 30 (4/0), strong 30 -> 30; pooled W/L 8/1, sign test p = 0.039; mid
+cost -6%; with the context aids off 0/0/0 -> 0/15/30. Main-suite gate PASS (success +0.0, cost +0%):
+single sessions only pay a side call on failed runs (results/round12-gate/stopnote*.json).
 
 compaction_read_ledger (lead, round 10; ws/context round 24): after a compaction, list every file read
 this session, not only the last five. Lead rerun of the forced-compaction probe (12 seeds, 3 profiles):
@@ -76,7 +83,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
     "subagent_finish_gate",  # ws/planning round 9; lead held-out rerun (seeds 100-129): fallbacks and cost down, success gain did not replicate (round11-gate/child-gate-heldout.json)
-    "budget_stop_note",  # ws/planning round 10: progress note when a run stops unfinished; decision in planning-decisions.md
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
@@ -92,6 +98,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "archive_cleared",
     "batched_clearing",
     "code_mode",
+    "budget_stop_note",
     "compaction_read_ledger",
     "episode_eviction",
     "repo_map",
