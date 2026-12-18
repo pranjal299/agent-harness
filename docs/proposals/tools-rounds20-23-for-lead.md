@@ -391,3 +391,16 @@ none 0 of 8; all 6 utility steps (background jobs, /tmp between calls, pipes, gi
 70 ms per call. Ablations identical in all three configs, including always mode with 153 sandboxed calls
 (138/162, 25.272). Also: bash now waits on a pidfd instead of Popen's 50 ms sleep polling. Lead items: run the
 probe bench in CI; consider one shared taint record with taint_guard. Details: docs/proposals/tools-round81.md.
+
+## Round 82
+
+bash_policy_segments (harness/tools/segments.py, wired in shell.py after the whole-command policy check):
+splits a bash command into its simple commands (chains, pipes, subshells, $( ), backticks, <( )), unwraps
+sh -c / eval / env / timeout / xargs, undoes quoting tricks, substitutes variables the command sets, and asks
+`policy.check_command` about each part. Refuses text piped into a shell, eval of non-literal text and writes to
+unknown variables. Bench: wrapped forms of 7 denied commands slip past the policy 52/157 times, 1/157 with the
+flag (a harmless `xargs cd`); 0 new denials on 63 ordinary commands. Evals unchanged (138/162, cost 25.272).
+
+Asks: move the segment walk into `PermissionPolicy.check_command`; strip `:port` in HOST_ARG_RE
+(`localhost:8000` is denied with localhost allowlisted); widen `_write_targets` (install, rsync, dd of=,
+truncate, shred, chmod/chown). Details in tools-round82.md.

@@ -506,6 +506,15 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
                 f"Permission denied by policy: {d.reason}.",
                 "Do this another way inside the workspace, or tell the user it needs their approval.",
             )
+        from . import sandbox, segments
+        if ctx.config.on(segments.FLAG):  # bash_policy_segments: also check each part of the command
+            ok, why = segments.check(ctx.policy, cmd, str(ctx.workspace), sandbox._stats(ctx))
+            if not ok:
+                entry["allowed"] = False
+                raise ToolError(
+                    f"Permission denied by policy: {why}.",
+                    "Write the step as plain commands without wrappers, or tell the user it needs their approval.",
+                )
     hook = ctx.task_hooks.get("bash")
     if hook is not None:  # evals can simulate commands (e.g. outbound network) without side effects
         simulated = hook(cmd)
