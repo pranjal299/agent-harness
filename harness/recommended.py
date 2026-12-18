@@ -83,6 +83,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
     "subagent_finish_gate",  # ws/planning round 9; lead held-out rerun (seeds 100-129): fallbacks and cost down, success gain did not replicate (round11-gate/child-gate-heldout.json)
+    "placeholder_check",  # ws/planning round 11: helpers flag stand-in values in files they hand back; see planning-decisions.md
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",

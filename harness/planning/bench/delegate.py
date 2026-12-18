@@ -46,9 +46,12 @@ ARMS = {  # name: (config, mode)
     "sequential": ("recommended", "sequential"),
     "files +child gate": ("recommended|+subagent_finish_gate", "files"),
     "sequential +child gate": ("recommended|+subagent_finish_gate", "sequential"),
+    "files +placeholder check": ("recommended|+placeholder_check", "files"),
+    "files +child gate +placeholder check": ("recommended|+subagent_finish_gate|+placeholder_check", "files"),
     "self, no context aids": (BARE, "self"),
     "files, no context aids": (BARE, "files"),
     "files +child gate, no context aids": (BARE + "|+subagent_finish_gate", "files"),
+    "files +child gate +placeholder check, no context aids": (BARE + "|+subagent_finish_gate|+placeholder_check", "files"),
 }
 
 
@@ -88,9 +91,12 @@ def _job(a):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=30)
+    ap.add_argument("--seed-start", type=int, default=0, help="first seed (held-out runs use 100)")
+    ap.add_argument("--tag", default="", help="suffix for the result file names")
     ap.add_argument("--out", default="docs/results")
     a = ap.parse_args()
-    jobs = [(arm, p, s) for arm in ARMS for p in PROFS for s in range(a.seeds)]
+    seeds = range(a.seed_start, a.seed_start + a.seeds)
+    jobs = [(arm, p, s) for arm in ARMS for p in PROFS for s in seeds]
     t0 = time.time()
     with Pool(min(16, os.cpu_count() or 4)) as pool:
         rows = pool.map(_job, jobs, chunksize=2)
@@ -98,7 +104,7 @@ def main() -> None:
     for arm, prof, seed, r in rows:
         res.setdefault((arm, prof), {})[seed] = r
     lines = ["# Delegated reading on benchreport", "",
-             f"{len(rows)} episodes, seeds 0..{a.seeds - 1}, simulated model, {time.time() - t0:.0f}s. W/L is per seed "
+             f"{len(rows)} episodes, seeds {seeds[0]}..{seeds[-1]}, simulated model, {time.time() - t0:.0f}s. W/L is per seed "
              "against `self` on the same preset. Cost counts the lead and its children. Lead input = the lead's own "
              "input tokens (uncached, cache reads and writes). Critical steps = lead steps plus the longest child per "
              "stage. \"No context aids\" turns off archive_cleared, notes_memory and episode_eviction.", "",
@@ -126,9 +132,9 @@ def main() -> None:
                          f"{row['baseline_ok']:.0%} | {row['tuning_ok']:.0%} | {cost:.3f} | {ps} | {row['lead_in']/1000:.0f}k | "
                          f"{row['time']:.0f} | {row['critical']:.1f} | {row['fallback']:.0%} |")
     Path(a.out).mkdir(parents=True, exist_ok=True)
-    (Path(a.out) / "planning-delegate.md").write_text("\n".join(lines) + "\n")
-    (Path(a.out) / "planning-delegate.json").write_text(json.dumps(out, indent=1))
-    print(f"{len(rows)} episodes in {time.time() - t0:.0f}s -> {a.out}/planning-delegate.md")
+    (Path(a.out) / f"planning-delegate{a.tag}.md").write_text("\n".join(lines) + "\n")
+    (Path(a.out) / f"planning-delegate{a.tag}.json").write_text(json.dumps(out, indent=1))
+    print(f"{len(rows)} episodes in {time.time() - t0:.0f}s -> {a.out}/planning-delegate{a.tag}.md")
 
 
 if __name__ == "__main__":

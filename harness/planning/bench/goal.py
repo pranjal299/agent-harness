@@ -100,9 +100,12 @@ def _job(a):
 def main() -> None:
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=30)
+    ap.add_argument("--seed-start", type=int, default=0, help="first seed (held-out runs use 100)")
+    ap.add_argument("--tag", default="", help="suffix for the result file names")
     ap.add_argument("--out", default="docs/results")
     a = ap.parse_args()
-    jobs = [(arm, p, s) for arm in ARMS for p in PROFS for s in range(a.seeds)]
+    seeds = range(a.seed_start, a.seed_start + a.seeds)
+    jobs = [(arm, p, s) for arm in ARMS for p in PROFS for s in seeds]
     t0 = time.time()
     with Pool(min(16, os.cpu_count() or 4)) as pool:
         rows = pool.map(_job, jobs, chunksize=2)
@@ -110,7 +113,7 @@ def main() -> None:
     for arm, prof, seed, r in rows:
         res.setdefault((arm, prof), {})[seed] = r
     lines = ["# Continuing across sessions: the budget-stop progress note", "",
-             f"{len(rows)} episodes, seeds 0..{a.seeds - 1}, simulated model, {time.time() - t0:.0f}s. Task `plangoal` "
+             f"{len(rows)} episodes, seeds {seeds[0]}..{seeds[-1]}, simulated model, {time.time() - t0:.0f}s. Task `plangoal` "
              "(benchreport needing ~28 steps) with 20 steps per session and up to 3 sessions on one workspace. W/L is "
              "per seed against `no note` on the same preset. \"No context aids\" turns off archive_cleared, notes_memory "
              "and episode_eviction. Extra bench runs = the one-time benchmark ran more than twice (a session re-ran it).",
@@ -139,9 +142,9 @@ def main() -> None:
                          f"{row['sessions']:.2f} | {row['baseline_ok']:.0%} | {row['tuning_ok']:.0%} | "
                          f"{row['extra_runs']:.0%} | {cost:.3f} | {ps} | {row['steps']:.1f} |")
     Path(a.out).mkdir(parents=True, exist_ok=True)
-    (Path(a.out) / "planning-goal.md").write_text("\n".join(lines) + "\n")
-    (Path(a.out) / "planning-goal.json").write_text(json.dumps(out, indent=1))
-    print(f"{len(rows)} episodes in {time.time() - t0:.0f}s -> {a.out}/planning-goal.md")
+    (Path(a.out) / f"planning-goal{a.tag}.md").write_text("\n".join(lines) + "\n")
+    (Path(a.out) / f"planning-goal{a.tag}.json").write_text(json.dumps(out, indent=1))
+    print(f"{len(rows)} episodes in {time.time() - t0:.0f}s -> {a.out}/planning-goal{a.tag}.md")
 
 
 if __name__ == "__main__":

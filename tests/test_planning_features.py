@@ -619,3 +619,60 @@ class GoalBenchOracleTest(unittest.TestCase):
         r = episode(0, "oracle", "no note, no context aids")
         self.assertFalse(r["success"])
         self.assertTrue(r["extra_runs"])  # a new session re-ran the one-time measurement
+
+
+class PlaceholderCheckTest(unittest.TestCase):
+    def _run(self, script, cfg, depth=1, setup=None):
+        w = ws()
+        if setup:
+            setup(w)
+        self.model = ScriptedModel(script)
+        agent = Agent(self.model, w, cfg, clock=SimClock(), depth=depth)
+        return agent.run("Write config/part_0.txt."), w
+
+    def test_lines(self):
+        from harness.planning.placeholder_check import placeholder_lines
+        text = "TUNE-1=fast\nTUNE-2=unknown\nname: TBD\nport = <port>\n# TODO tidy this\nmode: ???\nThe cause is unknown.\nx = PLACEHOLDER\n"
+        self.assertEqual(placeholder_lines(text), ["TUNE-2=unknown", "name: TBD", "port = <port>", "mode: ???",
+                                                   "x = PLACEHOLDER"])
+
+    def test_refuses_once_then_notes_the_caller(self):
+        seen = []
+
+        def second_finish(req):
+            seen.append(req.messages[-1].content)
+            return ModelResponse("", tool_calls=[call("finish", summary="wrote config/part_0.txt")])
+        script = [[call("write_file", path="config/part_0.txt", content="A=1\nB=unknown\n")],
+                  [call("finish", summary="wrote config/part_0.txt")], second_finish]
+        res, _ = self._run(script, HarnessConfig.minimal().with_("placeholder_check", "keep_errors"))
+        self.assertIn("placeholder where a value should be: config/part_0.txt: `B=unknown`", seen[0])
+        self.assertTrue(res.finished)
+        self.assertEqual(res.steps, 3)
+        self.assertTrue(res.summary.startswith("[harness] Files from this helper still hold placeholder values"))
+        self.assertIn("config/part_0.txt: `B=unknown`", res.summary)
+
+    def test_fixed_file_passes_and_old_lines_ignored(self):
+        def setup(w):
+            from pathlib import Path
+            (Path(w) / "config").mkdir()
+            (Path(w) / "config" / "part_0.txt").write_text("MODE=unknown\n")
+        script = [[call("write_file", path="config/part_0.txt", content="MODE=unknown\nA=1\nB=unknown\n")],
+                  [call("finish", summary="x")],
+                  [call("write_file", path="config/part_0.txt", content="MODE=unknown\nA=1\nB=2\n")],
+                  [call("finish", summary="wrote config/part_0.txt")]]
+        res, _ = self._run(script, HarnessConfig.minimal().with_("placeholder_check", "keep_errors"), setup=setup)
+        self.assertEqual(res.steps, 4)
+        self.assertEqual(res.summary, "wrote config/part_0.txt")
+        self.assertEqual(res.stats["placeholder_refusals"], 1)
+
+    def test_top_level_only_with_scope_all_and_off_by_default(self):
+        script = [[call("write_file", path="a.txt", content="A=unknown\n")], [call("finish", summary="x")]]
+        res, _ = self._run(script, HarnessConfig.minimal().with_("placeholder_check", "keep_errors"), depth=0)
+        self.assertEqual(res.steps, 2)
+        cfg = HarnessConfig.minimal().with_("placeholder_check", "keep_errors")
+        cfg.extra["placeholder_check.scope"] = "all"
+        res, _ = self._run(script + [[call("finish", summary="x")]], cfg, depth=0)
+        self.assertEqual(res.steps, 3)
+        self.assertNotIn("[harness]", res.summary)  # the note is for a caller; a top-level run has none
+        from evals.suite import config_by_name
+        self.assertFalse(config_by_name("recommended").on("placeholder_check"))
