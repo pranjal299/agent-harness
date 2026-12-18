@@ -23,6 +23,8 @@ class CompareTests(unittest.TestCase):
     def test_timings_are_not_behaviour(self):
         self.assertEqual(S.compare(ep("a", stats={"tool_latency_s": 1.0}), ep("b", stats={"tool_latency_s": 2.0})),
                          "same")
+        self.assertEqual(S.compare(ep("a", stats={"edit_undo_snapshot_ms": 3}), ep("b", stats={"edit_undo_snapshot_ms": 9})),
+                         "same")
 
     def test_cost_rounding_ignores_float_noise(self):
         self.assertEqual(S.compare(ep("a", cost=0.1), ep("b", cost=0.1 + 1e-12)), "same")
