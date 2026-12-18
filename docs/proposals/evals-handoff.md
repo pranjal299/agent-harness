@@ -221,3 +221,15 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   off: old gate PASS, new gate INCONCLUSIVE; A/A PASS.
 - Needle oracle now reads its notes after compaction: forced-compaction loss 5/36 to 0/36, normal runs
   unchanged. Details: docs/proposals/evals-round12-flag-sensitivity.md.
+
+## Round 13 handoff: digest family for text_loop_detection
+
+- New family `digest`: the final answer is a prose digest the grader reads; the sim sometimes repeats one
+  sentence (assumed rate, `EVALS_DEGEN_SCALE` to vary). text_loop_detection: +13.3% [+6.7, +21.1] on tuning and
+  held-out seeds alike, all from answers given as the final message. It never reads a finish summary, so every
+  degenerate summary that reached finish was accepted; a 10-line check in `finish` (proposed, not applied)
+  catches them. Details: docs/proposals/evals-round13-degenerate-answers.md.
+- Settings map rebuilt on main bc794ab (15,360 episodes, 20 families): 39 flags change an outcome, 17 only cost,
+  3 only counters, 68 nothing. The five new tool flags and rule_compaction/subagent_finish_gate change nothing on
+  natural runs; text_loop_detection now shows on digest. Timing stats ending in _ms are no longer counted as
+  behaviour (edit_undo_snapshot_ms made every flag look "touched").

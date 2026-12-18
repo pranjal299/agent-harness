@@ -44,7 +44,7 @@ def _num_stats(ep: dict) -> dict:
     for k, v in (ep.get("stats") or {}).items():
         if isinstance(v, bool) or not isinstance(v, (int, float)):
             continue
-        if k.endswith("_s") or "latency" in k or "wall" in k or "time" in k:
+        if k.endswith(("_s", "_ms")) or "latency" in k or "wall" in k or "time" in k:
             continue  # timings are not behaviour
         out[k] = round(float(v), 6)
     return out

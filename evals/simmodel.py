@@ -105,6 +105,7 @@ class Act:
 @dataclass
 class Finish:
     summary: str = "done"
+    as_text: bool = False  # deliver the answer as the reply's prose even when a finish tool exists
 
 
 class View:
@@ -235,7 +236,7 @@ class SimModel:
         text = ""
         for a in acts:
             if isinstance(a, Finish):
-                if view.has_tool("finish"):
+                if view.has_tool("finish") and not a.as_text:
                     calls.append(self._call(view, Act("finish", {"summary": a.summary})))
                 else:
                     text = a.summary
