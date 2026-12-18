@@ -47,6 +47,13 @@ RULE_COMPACTION = register_flag(
     "(listed as an exact action log) only if still too large (CliffCompaction, arXiv 2609.26779)",
     area="context", default=False)
 
+KEEP_USER_MESSAGES = register_flag(
+    "keep_user_messages",
+    "Carry every earlier user message of the session verbatim through compaction (summary, rule, reset and "
+    "observe), not only the newest prompt, so rules given in an earlier turn survive (Qwen Code; constraint "
+    "survival, arXiv 2610.31778)",
+    area="context", default=False)
+
 OBSERVATIONAL_MEMORY = register_flag(
     "observational_memory",
     "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "
@@ -86,6 +93,7 @@ DEFAULTS = {
     "observe_trigger_frac": 0.4,  # observational_memory: observe once the span before the tail passes this share of the trigger
     "reflect_tokens": 3_000,      # observational_memory: merge the log once it passes this
     "rule_keep_unused_chars": 8_000,  # rule_compaction: keep whole (up to this many chars, newest first) outputs no later action used (context-round27.md)
+    "user_messages_chars": 6_000,  # keep_user_messages: budget for earlier user messages, newest kept whole first
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined

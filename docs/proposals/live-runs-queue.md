@@ -76,6 +76,17 @@ up to $1 per episode. Other workstreams can add their own sections.
 - Spend cap: **$35**.
 - Decision it feeds: which compaction the preset uses.
 
+### C7 (priority 2): do the user's earlier messages survive compaction? (context-round28.md)
+- Question: `keep_user_messages` copies every earlier user message, verbatim, into the rebuilt first message after
+  a compaction (Qwen Code; the Tübingen constraint-survival study finds chat-only rules dropped after compaction).
+  In the sim it changes nothing, because the simulated model always writes the rule into its notes. A real model
+  may not, so only a live run can value it.
+- Scope: the lead's default live model; family `rulekeep`; configs
+  `recommended|context_window=64000|compaction_trigger=0.15` with and without `|+keep_user_messages`; 10 seeds.
+  20 episodes.
+- Spend cap: **$20**. Report rule compliance after the second turn, pass rate and cost per solved task.
+- Decision it feeds: whether `keep_user_messages` goes into the recommended preset.
+
 ## Evals workstream
 
 ### E1 (priority 1, top candidate): does the finish check hold its value on a real model? (evals-round5-verify-report.md, evals-round6-variance-report.md)

@@ -10,6 +10,7 @@ from typing import TYPE_CHECKING
 
 from harness.context.fences import wrap
 from harness import tokens
+from harness.context import userturns
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
@@ -263,7 +264,7 @@ def compact(agent: "Agent") -> None:
     now = [m.meta.get("args", {}).get("path") for m in agent.messages
            if m.name == "read_file" and m.meta.get("args") and not m.meta.get("error")]
     ledger = [p for p in dict.fromkeys(earlier + now) if p][-int(param(agent.config, "read_ledger_max")):]
-    parts = [agent._initial_user_message(agent.task_prompt), "[harness] Earlier context was compacted. Summary of work so far:", summary]
+    parts = [userturns.opening(agent), "[harness] Earlier context was compacted. Summary of work so far:", summary]
     if agent.ctx.todos:
         parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
     if agent.config.notes_memory and agent.ctx.notes_path.exists():
@@ -341,7 +342,7 @@ def _rule_compact(agent: "Agent") -> None:
         lines = [ln for ln in (old_log + "\n" + new_log).splitlines() if ln and not ln.startswith("- ... ")]
         n = int(param(cfg, "reset_log_entries"))
         dropped_log = "\n".join(([f"- ... {len(lines) - n} earlier calls not shown"] if len(lines) > n else []) + lines[-n:])
-        parts = [agent._initial_user_message(agent.task_prompt),
+        parts = [userturns.opening(agent),
                  "[harness] Earlier context was compacted without a summary: the calls below are exact, but tool "
                  "outputs and your text before the recent turns were cut to their first lines. Re-run a call if "
                  "you need its full output."]
@@ -387,7 +388,7 @@ def _reset(agent: "Agent") -> None:
     while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
         tail_start += 1
     tail = agent.messages[tail_start:]
-    parts = [agent._initial_user_message(agent.task_prompt),
+    parts = [userturns.opening(agent),
              "[harness] Earlier context was discarded to make room. Your notes and todo list below are kept "
              "exactly; anything you did not write down has to be found again (re-read files as needed)."]
     if param(agent.config, "reset_log"):
