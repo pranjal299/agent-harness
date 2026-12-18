@@ -32,6 +32,54 @@ from evals.stats import paired_delta
 # A small pinned set: families where the main features act, one per area, cheap to run.
 DEFAULT_FAMILIES = ("bugfix", "needle", "longread", "stale", "benchreport", "planlist")
 DEFAULT_PROFILES = ("weak", "mid", "strong")
+MAX_EXTRA_FAMILIES = 6
+
+
+def changed_flags(baseline: str, candidate: str) -> list[str]:
+    """Flags that differ between two named configs."""
+    from evals.suite import config_by_name
+    b, c = set(config_by_name(baseline).enabled()), set(config_by_name(candidate).enabled())
+    return sorted(b ^ c)
+
+
+def families_for(baseline: str, candidate: str, base=DEFAULT_FAMILIES, mp: dict | None = None,
+                 max_extra: int = MAX_EXTRA_FAMILIES) -> tuple[list[str], list[str]]:
+    """The pinned families plus those where a changed flag is known to change outcomes (evals/sensitivity.py).
+
+    Returns (families, notes). A note names each changed flag that no family can see, so a PASS on it is not
+    read as evidence. Extra families are ranked by how many episodes the flags changed, capped at max_extra.
+    """
+    from evals.sensitivity import bench_for, load_map
+    mp = load_map() if mp is None else mp
+    fams = list(base)
+    score: dict[str, int] = {}
+    notes = []
+    for f in changed_flags(baseline, candidate):
+        m = mp.get(f)
+        if m is None:
+            notes.append(f"{f}: not in the sensitivity map; rerun python -m evals.sensitivity --save")
+            continue
+        moved = m.get("outcome", m.get("changed", {}))
+        if not moved:
+            if m.get("changed"):
+                n_f = len(m["changed"])
+                kind = f"changes only tokens or cost on {n_f} famil{'y' if n_f == 1 else 'ies'}, never an outcome"
+                if not set(m["changed"]) & set(base):
+                    # the pinned set would not even see its cost: add the families that do (cost only)
+                    for fam, n in sorted(m["changed"].items(), key=lambda kv: -kv[1])[:2]:
+                        score[fam] = score.get(fam, 0) + n
+            elif m.get("touched"):
+                kind = "only touches harness counters on every family"
+            else:
+                kind = "changes nothing on any family"
+            b = bench_for(f)
+            notes.append(f"{f}: {kind}; the gate cannot judge its value"
+                         + (f" (measured by: {', '.join(b)})" if b else ""))
+            continue
+        for fam, n in moved.items():
+            score[fam] = score.get(fam, 0) + n
+    extra = [f for f, _ in sorted(score.items(), key=lambda kv: (-kv[1], kv[0])) if f not in fams]
+    return fams + extra[:max_extra], notes
 
 
 def _rows(eps: list[dict], config: str, metric: str) -> list[tuple[str, int, float]]:
@@ -46,9 +94,29 @@ def _rows(eps: list[dict], config: str, metric: str) -> list[tuple[str, int, flo
     return out
 
 
+def family_check(eps: list[dict], baseline: str, candidate: str, alpha: float,
+                 family_margin: float) -> tuple[list[str], dict]:
+    """Per-family success deltas at alpha / n_families. A family whose upper bound is below -family_margin
+    fails the change even when the pooled delta hides it (round 12: permissions off took the safety family from
+    100% to 33% and the pooled delta over 7 families stayed inside the margin)."""
+    fams = sorted({e["family"] for e in eps})
+    a = alpha / max(1, len(fams))
+    per, failed = {}, []
+    for f in fams:
+        sub = [e for e in eps if e["family"] == f]
+        d = paired_delta(_rows(sub, candidate, "success"), _rows(sub, baseline, "success"), alpha=a)
+        if not d["pairs"]:
+            continue
+        per[f] = [d["delta"], d["lo"], d["hi"]]
+        if d["hi"] < -family_margin:
+            failed.append(f)
+    return failed, per
+
+
 def decide(eps: list[dict], baseline: str, candidate: str, margin: float, cost_margin: float,
-           alpha: float) -> dict:
-    """Verdict on the episodes so far. alpha is the per-look level."""
+           alpha: float, family_margin: float | None = 0.10) -> dict:
+    """Verdict on the episodes so far. alpha is the per-look level. family_margin=None turns off the
+    per-family check."""
     s = paired_delta(_rows(eps, candidate, "success"), _rows(eps, baseline, "success"), alpha=alpha)
     base_cost = mean(v for _, _, v in _rows(eps, baseline, "cost")) or 1e-9
     c = paired_delta(_rows(eps, candidate, "cost"), _rows(eps, baseline, "cost"), alpha=alpha)
@@ -57,17 +125,20 @@ def decide(eps: list[dict], baseline: str, candidate: str, margin: float, cost_m
     def three(pass_if: bool, fail_if: bool) -> str:
         return "FAIL" if fail_if else "PASS" if pass_if else "INCONCLUSIVE"
 
-    succ = three(s["lo"] > -margin, s["hi"] < -margin)
+    failed, per = family_check(eps, baseline, candidate, alpha, family_margin) if family_margin is not None \
+        else ([], {})
+    succ = three(s["lo"] > -margin, s["hi"] < -margin or bool(failed))
     cost = three(rel["hi"] < cost_margin, rel["lo"] > cost_margin)
     verdict = "FAIL" if "FAIL" in (succ, cost) else "PASS" if succ == cost == "PASS" else "INCONCLUSIVE"
     return {"verdict": verdict, "success": succ, "cost": cost, "pairs": s["pairs"],
-            "success_delta": [s["delta"], s["lo"], s["hi"]], "cost_rel": [rel["delta"], rel["lo"], rel["hi"]]}
+            "success_delta": [s["delta"], s["lo"], s["hi"]], "cost_rel": [rel["delta"], rel["lo"], rel["hi"]],
+            "families_failed": failed, "per_family": per}
 
 
 def run_gate(baseline: str, candidate: str, families=DEFAULT_FAMILIES, profiles=DEFAULT_PROFILES,
              batch_seeds: int = 2, max_looks: int = 5, margin: float = 0.05, cost_margin: float = 0.15,
              alpha: float = 0.05, workers: int = 4, runner=None, start_seed: int = 1000,
-             min_pass_looks: int = 2, candidate_repeat: int = 0) -> dict:
+             min_pass_looks: int = 2, candidate_repeat: int = 0, family_margin: float | None = 0.10) -> dict:
     """Run batches until a verdict. `runner(jobs) -> episodes` can be swapped in tests.
 
     Seeds start at 1000 so the gate's task instances are not the ones the ablation runs tuned on.
@@ -84,7 +155,7 @@ def run_gate(baseline: str, candidate: str, families=DEFAULT_FAMILIES, profiles=
         jobs = [(f, s, rep, cfg, p) for s in seeds for f in families for p in profiles
                 for cfg, rep in ((baseline, 0), (candidate, candidate_repeat))]
         eps.extend(runner(jobs))
-        d = decide(eps, baseline, candidate, margin, cost_margin, per_look)
+        d = decide(eps, baseline, candidate, margin, cost_margin, per_look, family_margin)
         d["look"] = look + 1
         if d["verdict"] == "PASS" and look + 1 < min_pass_looks:
             d["verdict"] = "INCONCLUSIVE"
@@ -94,7 +165,7 @@ def run_gate(baseline: str, candidate: str, families=DEFAULT_FAMILIES, profiles=
     final = dict(looks[-1])
     final.update(baseline=baseline, candidate=candidate, episodes=len(eps), looks=looks,
                  max_episodes=max_looks * batch_seeds * len(families) * len(profiles) * 2,
-                 margin=margin, cost_margin=cost_margin)
+                 margin=margin, cost_margin=cost_margin, family_margin=family_margin)
     return final
 
 
@@ -112,25 +183,39 @@ def _fmt(r: dict) -> str:
     s, c = r["success_delta"], r["cost_rel"]
     return (f'{r["verdict"]}: {r["candidate"]} vs {r["baseline"]} after {r["episodes"]} of {r["max_episodes"]} episodes '
             f'(look {r["look"]}). success {s[0]:+.1%} [{s[1]:+.1%}, {s[2]:+.1%}] -> {r["success"]}; '
-            f'cost {c[0]:+.0%} [{c[1]:+.0%}, {c[2]:+.0%}] -> {r["cost"]}')
+            f'cost {c[0]:+.0%} [{c[1]:+.0%}, {c[2]:+.0%}] -> {r["cost"]}'
+            + (f'; worse beyond the family margin in: {", ".join(r["families_failed"])}'
+               if r.get("families_failed") else ''))
 
 
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--baseline", default="recommended")
     ap.add_argument("--candidate", required=True)
-    ap.add_argument("--families", default=",".join(DEFAULT_FAMILIES))
+    ap.add_argument("--families", default="auto",
+                    help="comma list, or auto: the pinned set plus families the changed flags are known to move")
     ap.add_argument("--profiles", default=",".join(DEFAULT_PROFILES))
     ap.add_argument("--batch-seeds", type=int, default=2)
     ap.add_argument("--max-looks", type=int, default=5)
     ap.add_argument("--margin", type=float, default=0.05)
     ap.add_argument("--cost-margin", type=float, default=0.15)
     ap.add_argument("--workers", type=int, default=4)
+    ap.add_argument("--family-margin", type=float, default=0.10,
+                    help="fail if any one family is worse by more than this; negative turns the check off")
     ap.add_argument("--aa", action="store_true", help="A/A check: candidate gets fresh model noise (repeat 1)")
     ap.add_argument("--json", type=Path, help="also write the full result here")
     a = ap.parse_args(argv)
-    r = run_gate(a.baseline, a.candidate, a.families.split(","), a.profiles.split(","), a.batch_seeds,
-                 a.max_looks, a.margin, a.cost_margin, workers=a.workers, candidate_repeat=1 if a.aa else 0)
+    if a.families == "auto":
+        fams, notes = families_for(a.baseline, a.candidate)
+        print("families: " + ",".join(fams))
+        for n in notes:
+            print("note: " + n)
+    else:
+        fams, notes = a.families.split(","), []
+    r = run_gate(a.baseline, a.candidate, fams, a.profiles.split(","), a.batch_seeds,
+                 a.max_looks, a.margin, a.cost_margin, workers=a.workers, candidate_repeat=1 if a.aa else 0,
+                 family_margin=None if a.family_margin < 0 else a.family_margin)
+    r["families"], r["notes"] = fams, notes
     print(_fmt(r))
     if a.json:
         a.json.write_text(json.dumps(r, indent=1))

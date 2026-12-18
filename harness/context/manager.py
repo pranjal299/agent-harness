@@ -13,7 +13,7 @@ from harness import tokens
 from harness.tools import meta
 from harness import prompts
 from harness.types import Message, ModelRequest
-from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, READ_LEDGER, RULE_COMPACTION, param
+from harness.context.flags import ANCHORED_COMPACTION, ARCHIVE_CLEARED, BATCHED_CLEARING, CLEAR_BEFORE_COMPACT, CONTEXT_RESET, COMPACTION_REHYDRATE, EPISODE_EVICTION, READ_LEDGER, RULE_COMPACTION, OBSERVATIONAL_MEMORY, param
 
 # Tools whose results are exploration: their content is only an input to a later decision.
 EXPLORE = frozenset({"read_file", "grep", "list_dir", "read_notes", "memory_view", "search_tools", "load_skill"})
@@ -29,6 +29,12 @@ def manage(agent: "Agent") -> None:
         # Typed episodes: an exploration result whose findings a later action has used is spent.
         evict_episodes(agent)
         n = agent.context_tokens()
+    if cfg.compaction and cfg.on(OBSERVATIONAL_MEMORY):
+        from harness.context import observe
+        if observe.due(agent):
+            agent.stats["compactions"] += 1
+            observe.observe(agent)
+            n = agent.context_tokens()
     if cfg.compaction and n > cfg.compaction_trigger * cfg.context_window:
         if cfg.clear_old_tool_results and cfg.on(CLEAR_BEFORE_COMPACT):
             # Hybrid: clearing is free and lossless for re-runnable reads, so try it first and
@@ -217,6 +223,9 @@ def compact(agent: "Agent") -> None:
         return _reset(agent)
     if agent.config.on(RULE_COMPACTION):
         return _rule_compact(agent)
+    if agent.config.on(OBSERVATIONAL_MEMORY):
+        from harness.context import observe
+        return observe.observe(agent)
     keep = agent.config.compaction_keep_last
     tail_start = max(1, len(agent.messages) - keep)
     while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":

@@ -330,3 +330,53 @@ repeated hunks placed 0% before, 63 to 89% after depending on the anchor (97 to 
 place with the class and def chain), 0 placed wrong in 10,800 runs; unique hunks unchanged. apply_patch is off
 in full, so the ablation is unchanged; with it on, +0.3% cost from one description sentence. No core change.
 Details: docs/proposals/tools-round74.md.
+
+## Round 75: a repeated tool result points to the copy already in context (`result_dedup`)
+A successful result (400+ characters) that repeats one still in the conversation word for word (timings aside)
+becomes one line pointing at it; a cleared, evicted or summarized original is never pointed at. All 18 eval
+families, 3 profiles, 3 seeds: success 138/162 both arms, cost -0.8%, loop detections unchanged. Scripted repeat
+patterns on real files: 9 to 30% fewer tokens sent (re-read, test re-run, polling), 0% where the text changed.
+Two lead items: test_harness.py's clearing test now uses distinct file contents (identical files were being
+folded); optionally let LoopDetector.observe use `call._obs_key` so a repeat run is caught one call sooner.
+Details: docs/proposals/tools-round75.md.
+
+## Round 76: operator hooks before and after tool calls, failing closed (`tool_hooks`)
+Commands from the harness config (never the workspace) run before and after matching tool calls, with Claude
+Code's exit-2 convention, JSON deny or argument rewrite, and after-call notes. A before-hook that crashes, hangs,
+answers garbage or cannot start blocks the call by default (Codex's default lets it through). Bench with a real
+guard hook breaking on 5% / 20% of 200 calls: fail open ran 1 / 14 of 40 forbidden calls, fail closed ran 0 and
+refused 5 / 26 of 160 allowed ones with a message blaming the hook. Inert unless configured; ablation unchanged.
+Details: docs/proposals/tools-round76.md.
+
+## Round 77: line-number density in read_file as a per-model setting (`read_line_numbers`)
+cfg.extra["read_line_numbers"] picks "every" (default, unchanged), "tenth" or "none", or a dict from model glob
+to mode; `full|read_line_numbers.mode=tenth` works in eval configs. Over this repo's code, tenth cuts read
+windows 8 to 13% and none 9 to 14%. A new strip keeps pasted blocks with mixed prefixes working (300/300 edits
+land, 167/300 without it). Ablation over 18 families: tenth -0.7% cost, none -1.4%, same solved count within
+noise. The sim can't test whether fewer numbers hurt a real model's line references, so the default stays
+"every". Details: docs/proposals/tools-round77.md.
+
+## Round 78: protected paths that no tool can change (`protected_paths`)
+cfg.extra["protected_paths"] (globs, read-only or no-delete). File tools refuse protected paths after
+following symlinks (a write_guards hook on ToolContext.resolve, so a path inside a patch is caught too); any
+other writing call has protected files put back and new files there removed (__pycache__ left alone).
+Bench: 16 ways to change a protected test, 16/16 stopped vs 12/16 for argument rules plus a bash regex, which
+also refused copying a test out; normal work all fine; 20 ms per call with 1,000 protected files. Put-back is
+after the fact, so it is not an OS sandbox. Idea: set it on bug-fix evals' tests. Details: tools-round78.md.
+
+## Round 79: keep the records that matter when a long list is cut (`result_keep_salient`)
+When result_shaping cuts a JSON list of records to 25, it keeps at least the first 10 plus records that stand out
+(words from the call's arguments, failed statuses and error fields, robust-z outliers, one-off categories),
+gives unused slots back to the head, and says which positions it kept. Bench over six listing kinds, 50 to 1,000
+records: marked records in view 15 to 25% before, 100% after, +3 to 15 tokens; an unmarked record 19.6% vs
+19.2%; 0.65 false picks per list. No eval family cuts a list, so the ablation is unchanged. A real-model run over
+listing tools would give the downstream number. Details: docs/proposals/tools-round79.md.
+
+## Round 80: ranked code search over the workspace (`code_search`)
+search_code(query, path?, glob?): BM25 over 30-line windows in an in-memory SQLite FTS5 index, identifiers
+split into words, refreshed per call from mtimes (2 to 7 ms on 394 files). Hidden until the workspace has 150
+files or two greps in a row find nothing. On this repo, 24 plain-word questions: right file 75% in one call and
+689 tokens vs 25% (one OR'd grep, 1,769 tokens) and 33% (word-by-word greps, 3.3 calls, 5,368 tokens).
+Ablations identical (no eval workspace is big enough). Two lead items: add search_code to the core's content
+tools so it gets the output cap (it fences itself for now), and an eval family with a large workspace would
+give the downstream number. Details: docs/proposals/tools-round80.md.

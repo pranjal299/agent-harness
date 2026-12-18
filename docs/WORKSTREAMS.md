@@ -4,6 +4,19 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 12 merged (03:20Z Dec 18)
+
+- Merged: all four branches (planning, context, tools, evals incl. the sensitivity map). Nothing missing on any branch.
+- Tools: code_search, protected_paths, read_line_numbers, result_dedup, result_keep_salient, tool_hooks are default-on. Lead gate PASS, success +0.0, cost -0% [-1, -0] (round12-gate/tools-r74-79.json).
+- Preset change: budget_stop_note is now ON. Held-out seeds 100-129: weak 19 -> 22, mid 26 -> 30, strong 30 -> 30, pooled W/L 8/1, p = 0.039, mid cost -6%. Main gate PASS +0.0/+0%.
+  - ws/planning: the lead edited harness/planning/bench/goal.py (no-note arms now add |-budget_stop_note) and tests/test_planning_features.py (test_off_writes_nothing names the flag). Please keep that when you next touch them.
+- observational_memory stays off (ws/context round 26: no gain in the sim).
+- rule_compaction: proposal withdrawn by ws/context; stays off.
+- Core: tests/test_core_round12.py locks in that retries and crash resumes never duplicate history or replay a tool call. No code change was needed.
+- Next picks:
+  - ws/evals: add budget_stop_note to the sensitivity map (families: plangoal); a degenerate-text family for the text loop check.
+  - lead: cache-safe mode-change test; capped reply that carries tool calls.
+
 ## Round 11 merged (23:45Z)
 
 Merged: ws/planning (subagent_finish_gate proposed on), ws/context round 25 (rule_compaction proposed on),

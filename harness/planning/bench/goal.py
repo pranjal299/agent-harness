@@ -40,14 +40,14 @@ from harness.types import Usage
 
 PROFS = ("weak", "mid", "strong")
 BARE = "recommended|-archive_cleared|-notes_memory|-episode_eviction"
-NOTE = "|+budget_stop_note"
+NOTE = "|+budget_stop_note"  # kept explicit so the arms read the same whatever the preset holds
 ARMS = {  # name: (config, extra, single long session)
-    "no note": ("recommended", {}, False),
+    "no note": ("recommended|-budget_stop_note", {}, False),  # the preset has the note on since lead round 12
     "note": ("recommended" + NOTE, {}, False),
     "harness part only": ("recommended" + NOTE, {"budget_stop_note.mode": "harness"}, False),
     "model part only": ("recommended" + NOTE, {"budget_stop_note.mode": "model"}, False),
-    "one long session": ("recommended", {}, True),
-    "no note, no context aids": (BARE, {}, False),
+    "one long session": ("recommended|-budget_stop_note", {}, True),
+    "no note, no context aids": (BARE + "|-budget_stop_note", {}, False),
     "note, no context aids": (BARE + NOTE, {}, False),
     "harness part only, no context aids": (BARE + NOTE, {"budget_stop_note.mode": "harness"}, False),
     "model part only, no context aids": (BARE + NOTE, {"budget_stop_note.mode": "model"}, False),

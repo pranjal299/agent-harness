@@ -96,6 +96,9 @@ def configs() -> dict[str, HarnessConfig]:
     out["rec,trigger.15"] = rec_low
     out["rec,trigger.15,+rule_compaction"] = rec_low.with_("rule_compaction")
     out["rec,trigger.15,+compaction_read_ledger"] = rec_low.with_("compaction_read_ledger")
+    out["rec,trigger.15,+observational_memory"] = rec_low.with_("observational_memory")
+    out["rec,trigger.15,-compaction_read_ledger"] = rec_low.without("compaction_read_ledger")
+    out["rec,trigger.15,+rule_compaction,-compaction_read_ledger"] = rec_low.with_("rule_compaction").without("compaction_read_ledger")
     return out
 
 

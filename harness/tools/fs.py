@@ -18,6 +18,7 @@ from typing import Any
 from ..config import register_flag
 from ..types import ToolSchema
 from .base import Tool, ToolContext, ToolError
+from .linenums import format_lines, mode_for, model_name
 
 BLANK_EDGE = register_flag(
     "edit_anchor_blank_edge",
@@ -193,12 +194,11 @@ def read_file(ctx: ToolContext, args: dict[str, Any]) -> str:
     default_limit = ctx.config.read_window_lines if ctx.config.read_window else len(lines)
     limit = int(args.get("limit", default_limit))
     chunk = lines[offset - 1 : offset - 1 + limit]
-    width = len(str(offset + len(chunk)))
     if guard:
         chunk = [_cut_line(line, i, ctx.rel(p)) for i, line in enumerate(chunk, start=offset)]
-    body = "\n".join(f"{str(i).rjust(width)}| {line}" for i, line in enumerate(chunk, start=offset))
+    body, note = format_lines(chunk, offset, mode_for(ctx.config, model_name(ctx)))
     end = offset + len(chunk) - 1
-    header = f"[{ctx.rel(p)} lines {offset}-{end} of {len(lines)}]"
+    header = f"[{ctx.rel(p)} lines {offset}-{end} of {len(lines)}{note}]"
     more = ""
     if end < len(lines):
         more = f"\n[{len(lines) - end} more lines; call read_file with offset={end + 1} to continue]"
