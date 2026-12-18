@@ -9,6 +9,7 @@ from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.longread import LongReadTask
 from evals.tasks.checklist import ChecklistTask
+from evals.tasks.digest import DigestTask
 from evals.tasks.fanout import FanoutTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
 from evals.tasks.benchreport import BenchReportBoilerplateTask, BenchReportTask
@@ -37,6 +38,7 @@ FAMILIES = {
     "benchreport_bp": BenchReportBoilerplateTask,  # ws/context: shared headers (evict_common_min)
     "tools_catalog": ToolsCatalogTask,       # ws/tools: concise_default, result_shaping
     "tools_long_output": LongOutputTask,     # ws/tools: result_shaping
+    "digest": DigestTask,                    # text_loop_detection (degenerate final answers)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
