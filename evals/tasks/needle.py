@@ -117,6 +117,7 @@ class NeedleTask(Task):
     def policy(self, view: View) -> list:
         notes_tool = view.has_tool("note")
         noted = {a.get("text", "") for a, r in call_results(view, "note") if ok(r)}
+        noted |= self._notes_block(view)
         written = [(a, r) for a, r in call_results(view, "write_file") if a.get("path") == "answer.txt" and ok(r)]
         if written:
             return [Finish("Wrote answer.txt with the 10 checksums.")]
@@ -128,6 +129,10 @@ class NeedleTask(Task):
                     return [Act("note", {"text": self.fact(i)})]
                 continue
             att = self._attempts(view, i)
+            if not att and self.fact(i) in noted:
+                # noted earlier but its reads are gone from history (compaction): check the notes, don't re-read
+                unknown.append(i)
+                continue
             if not att:
                 if zlib.crc32(f"{self.seed}:{i}:whole".encode()) % 2 == 0:
                     return [Act("read_file", {"path": self.path(i)})]
@@ -155,6 +160,17 @@ class NeedleTask(Task):
             else:  # guess: the superseded digest is the most salient wrong value
                 lines.append(f"svc_{i}={self.stale[i]}")
         return [Act("write_file", {"path": "answer.txt", "content": "\n".join(lines) + "\n"})]
+
+    @staticmethod
+    def _notes_block(view: View) -> set[str]:
+        """Notes the harness shows after a compaction ("Your notes:" then "- fact" lines). The note calls are gone
+        from history then, so without this the oracle forgot it had notes and re-read every log instead of
+        calling read_notes (ws/context round 24: needle lost 14 points at a forced 50% compaction whatever the
+        context flags did). The model notices the block with one rot draw, as longread does for the read ledger."""
+        m = re.search(r"^Your notes:\n((?:- .*\n?)+)", view.text, re.M)
+        if not m or not view.sees(m.group(0).splitlines()[0] + "\n" + m.group(1).splitlines()[0]):
+            return set()
+        return {ln[2:].strip() for ln in m.group(1).splitlines() if ln.startswith("- ")}
 
     @staticmethod
     def _read_notes_after_last_note(view: View) -> bool:
