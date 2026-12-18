@@ -404,3 +404,13 @@ flag (a harmless `xargs cd`); 0 new denials on 63 ordinary commands. Evals uncha
 Asks: move the segment walk into `PermissionPolicy.check_command`; strip `:port` in HOST_ARG_RE
 (`localhost:8000` is denied with localhost allowlisted); widen `_write_targets` (install, rsync, dd of=,
 truncate, shred, chmod/chown). Details in tools-round82.md.
+
+## Round 83
+
+mcp_unflagged_errors (harness/tools/mcp_unflagged.py, hooked in MCPClient._call_tool): an MCP result with
+isError false whose body is plainly an error (error JSON with no data, HTTP error status with a message, short
+"Error: ..." / "503 Service Unavailable" / ECONNREFUSED text) is treated as an error with one line saying why.
+Without it, an unflagged failed write was recorded in the effect ledger as confirmed and an unflagged 503 was
+never retried. Bench: held-out precision 1.00, recall 0.80 (tuning set 1.00 / 0.975). Evals unchanged
+(138/162, cost 25.272; no family triggers it). Ask: an eval family with external tools that fail without
+isError, to measure this together with rounds 65/66 retry. Details in tools-round83.md.
