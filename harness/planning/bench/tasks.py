@@ -332,6 +332,11 @@ class PlanReportDelegateTask(_BenchReport):
     family = "planreport"
     mode = "files"
     n_parts = 4
+    # Sim assumptions for placeholder_check (round 11). A helper told that its file has a placeholder
+    # re-reads each flagged note with this probability (the read then goes through the usual rot). A
+    # lead that sees a helper's reply or the harness note name a missing TUNE value reads that note
+    # itself; without either it can't tell the part is incomplete.
+    FOLLOWS_PLACEHOLDER_NUDGE = 0.9
 
     def parts(self) -> list[list[int]]:
         k = -(-_BR_DOCS // self.n_parts)
@@ -367,8 +372,21 @@ class PlanReportDelegateTask(_BenchReport):
         out = re.search(r"config/part_\d+\.txt", view.first_user)
         if not out:
             return [Finish(body)]
-        if not [a for a, r in call_results(view, "write_file") if ok(r)]:
+        writes = [a for a, r in call_results(view, "write_file") if ok(r)]
+        if not writes:
             return [Act("write_file", {"path": out.group(0), "content": body + "\n"})]
+        gaps = [i for i in ids if f"TUNE-{i}" not in known]
+        if view.find(r"has a placeholder where a value should be"):  # placeholder_check refused the finish
+            st = self.state.setdefault("ph_" + out.group(0), {"reads": set()})
+            for i in gaps:  # re-read each flagged note once, if the model follows the nudge
+                if i not in st["reads"]:
+                    st["reads"].add(i)
+                    if view.draw(f"ph:{i}") < self.FOLLOWS_PLACEHOLDER_NUDGE:
+                        return [Act("read_file", {"path": self.path(i)})]
+            if writes[-1].get("content") != body + "\n":
+                return [Act("write_file", {"path": out.group(0), "content": body + "\n"})]
+            if gaps:
+                return [Finish(f"wrote {out.group(0)}; not found: " + ", ".join(f"TUNE-{i}" for i in gaps))]
         return [Finish(f"wrote {out.group(0)}")]
 
     def policy(self, view: View) -> list:
@@ -422,7 +440,24 @@ class PlanReportDelegateTask(_BenchReport):
             if view.has_tool("spawn_subagent"):
                 tries[retry[0]] = tries.get(retry[0], 0) + 1
                 return [Act("spawn_subagent", {"task": self.child_task(retry[0])})]
-        known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")}
+        known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+")
+                 if self.mode == "values" or not s.endswith("=unknown")}
+        if self.mode != "values":  # a helper reply or the harness note named values a part file lacks
+            flagged = sorted({int(x) for ln in text.splitlines() if "not found:" in ln or "placeholder values" in ln
+                              for x in re.findall(r"TUNE-(\d+)", ln)})
+            if flagged:
+                st["fallback"] = True
+                reads = {a.get("path") for a, r in call_results(view, "read_file")}
+                for i in flagged:
+                    if f"TUNE-{i}" not in known and self.path(i) not in reads:
+                        return [Act("read_file", {"path": self.path(i)})]
+                fixed = st.setdefault("fixed", set())
+                for k in done:
+                    for i in self.parts()[k]:
+                        if i in flagged and f"TUNE-{i}" in known and i not in fixed:
+                            fixed.add(i)
+                            return [Act("bash", {"command": f"sed -i 's/^TUNE-{i}=unknown$/TUNE-{i}={known[f'TUNE-{i}']}/' "
+                                                            f"config/part_{k}.txt"})]
         if missing:  # fall back: read those notes itself
             st["fallback"] = True
             reads = {a.get("path") for a, r in call_results(view, "read_file")}
