@@ -65,6 +65,37 @@ class RuleCompactionTest(unittest.TestCase):
         self.assertLess(len(a.messages[1].content), 400)
         self.assertLess(len(a.messages[2].content), 600)
 
+    def _unused_case(self, keep_chars):
+        from harness.context.manager import _rule_compact
+        from harness.types import Message, ToolCall
+        cfg = dataclasses.replace(self.base, extra={**self.base.extra, "context.rule_keep_unused_chars": keep_chars,
+                                                    "context.rule_target_frac": 100.0})
+        a = Agent(ScriptedModel([]), _workspace(n_files=1), cfg, clock=SimClock())
+        a.task_prompt = "t"
+        body = "filler line\n" * 60
+        a.messages = [Message("user", "t"),
+                      Message("assistant", "", tool_calls=[ToolCall("1", "read_file", {"path": "a.md"})]),
+                      Message("tool", body + "KEY-A=alpha77\n", tool_call_id="1", name="read_file", meta={"args": {"path": "a.md"}}),
+                      Message("assistant", "", tool_calls=[ToolCall("2", "note", {"text": "KEY-A=alpha77"}),
+                                                          ToolCall("3", "read_file", {"path": "b.md"})]),
+                      Message("tool", "Noted.", tool_call_id="2", name="note"),
+                      Message("tool", body + "KEY-B=beta88\n", tool_call_id="3", name="read_file", meta={"args": {"path": "b.md"}}),
+                      Message("assistant", "", tool_calls=[ToolCall("4", "note", {})]),
+                      Message("tool", "Error: invalid arguments", tool_call_id="4", name="note", meta={"error": True})] + \
+                     [Message("assistant", "", tool_calls=[ToolCall(str(k), "list_dir", {})]) for k in range(5, 12)]
+        _rule_compact(a)
+        return a
+
+    def test_keeps_unused_output_whole(self):
+        a = self._unused_case(8_000)
+        self.assertIn("KEY-B=beta88", a.messages[5].content)  # its note failed: kept whole
+        self.assertNotIn("KEY-A=alpha77", a.messages[2].content)  # noted later: cut as usual
+        self.assertEqual(a.stats.get("rule_kept_unused"), 1)
+
+    def test_unused_budget_zero_and_capped(self):
+        self.assertNotIn("KEY-B=beta88", self._unused_case(0).messages[5].content)
+        self.assertNotIn("KEY-B=beta88", self._unused_case(100).messages[5].content)  # larger than the budget
+
     def test_off_by_default(self):
         from harness.config import HarnessConfig, recommended
         self.assertFalse(HarnessConfig.full().on("rule_compaction"))
