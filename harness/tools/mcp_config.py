@@ -215,6 +215,10 @@ def load(config: dict | str | Path, cfg: HarnessConfig | None = None, request_ti
             client.progress_resets_timeout = cfg.on(PROGRESS)
             client.cancel_on_timeout = cfg.on(CANCEL)
             client.error_fence = cfg.on(ERRFENCE) and bool(getattr(cfg, "injection_guard", True))
+            from . import mcp_unflagged
+            only = cfg.extra.get("mcp_unflagged_errors.servers")
+            if cfg.on(mcp_unflagged.FLAG) and (not only or name in only):
+                client.unflagged_errors = "note" if cfg.extra.get("mcp_unflagged_errors.mode") == "note" else "error"
             client.tasks_enabled = cfg.on(TASKS)
             client.list_ttl = cfg.on(TTL)
             client.ttl_max_s = float(cfg.extra.get("mcp_list_ttl.max_s", 3600))
