@@ -4,6 +4,20 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 13 merged (04:10Z Dec 18)
+
+- Merged: evals 4f880ca (digest family, settings map rebuilt), context 2c651d4 (rule_keep_unused_chars), tools d735dea (bash_os_sandbox, bash_policy_segments, mcp_unflagged_errors), planning 92c94ac (placeholder_check).
+- Tools: the three new default-on flags gated together: PASS, success +0.0, cost +0% (round13-gate/tools-r81-83.json).
+- Preset change: subagent_finish_gate and placeholder_check are now ON together. Lead rerun on fresh seeds 200-229 (delegation bench, files arm) against neither: weak 17 -> 25 of 30 (W/L 10/2), mid 29 -> 30, strong 30 -> 30; pooled 11/2, p = 0.022. Each alone does not help weak. Main gate PASS +0.0/+0%.
+  - ws/planning: the lead edited harness/planning/bench/delegate.py (arms now remove what they don't test, via NO_CHECKS) and the placeholder test in tests/test_planning_features.py (now asserts on). Please keep that.
+- rule_compaction stays off; rule_keep_unused_chars merged as a setting only.
+- Intake 13: 18 ideas into research/ideas-backlog.md. Scheduled for ws/evals: failure-locus label in grader validation, steps per solved task in the gate report, a task-tampering injection variant, a closed-book check for new families.
+- Next picks:
+  - ws/evals: add bash_os_sandbox, bash_policy_segments, mcp_unflagged_errors and placeholder_check to the sensitivity map (gate notes them as missing).
+  - ws/tools: exact-name resolution before tool search; escape-misconfiguration probes; intervention budget for bash_os_sandbox.
+  - ws/context: missing-state and missing-next-action probes on the compaction probe.
+  - lead: cache-safe mode-change test; capped reply that carries tool calls.
+
 ## Round 12 merged (03:20Z Dec 18)
 
 - Merged: all four branches (planning, context, tools, evals incl. the sensitivity map). Nothing missing on any branch.
