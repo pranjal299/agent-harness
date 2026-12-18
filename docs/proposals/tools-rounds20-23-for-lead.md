@@ -380,3 +380,14 @@ files or two greps in a row find nothing. On this repo, 24 plain-word questions:
 Ablations identical (no eval workspace is big enough). Two lead items: add search_code to the core's content
 tools so it gets the output cap (it fences itself for now), and an eval family with a large workspace would
 give the downstream number. Details: docs/proposals/tools-round80.md.
+
+## Round 81: OS sandbox for bash (`bash_os_sandbox`) and a leak probe bench
+Each bash command can run under `unshare -r -m [-n]`: the whole file system read-only except the workspace
+and a per-run /tmp, secret files of the real home hidden, other processes' /proc environ unreadable. Default
+mode applies it only after the run has read third-party content (Rule of Two); `always` and a per-call
+network namespace are options. Probe bench (16 commands through the real bash tool, effect checked from
+outside): plain bash 8 of 8 escapes work, sandbox 1 of 8 (host loopback, by design), sandbox with network
+none 0 of 8; all 6 utility steps (background jobs, /tmp between calls, pipes, git) work everywhere. Cost about
+70 ms per call. Ablations identical in all three configs, including always mode with 153 sandboxed calls
+(138/162, 25.272). Also: bash now waits on a pidfd instead of Popen's 50 ms sleep polling. Lead items: run the
+probe bench in CI; consider one shared taint record with taint_guard. Details: docs/proposals/tools-round81.md.

@@ -278,6 +278,25 @@ def _job_files(ctx):
     return open(paths[0], "a+b"), open(paths[1], "a+b"), (n, paths)
 
 
+def _wait(p: subprocess.Popen, timeout: float) -> int:
+    """p.wait(timeout) without its sleep-polling: Popen.wait with a timeout sleeps in growing steps of up to
+    50 ms, so a command that takes 60 ms is seen after about 100 ms. A pidfd wakes us as soon as the shell
+    exits (Linux 5.3+); elsewhere this falls back to Popen.wait."""
+    import select
+    try:
+        fd = os.pidfd_open(p.pid)
+    except (AttributeError, OSError):
+        return p.wait(timeout=timeout)
+    try:
+        poller = select.poll()
+        poller.register(fd, select.POLLIN)
+        if not poller.poll(max(0.0, timeout) * 1000):
+            raise subprocess.TimeoutExpired(p.args, timeout)
+    finally:
+        os.close(fd)
+    return p.wait()
+
+
 def _run_files(cmd: str, cwd, env, timeout: int, ctx, shown_cmd: str | None = None) -> subprocess.CompletedProcess:
     """Output goes to temp files and only the shell is waited for, so a background job that keeps
     running (and keeps its copy of stdout open) does not hold the call until the timeout."""
@@ -293,7 +312,7 @@ def _run_files(cmd: str, cwd, env, timeout: int, ctx, shown_cmd: str | None = No
             fe.seek(0)
             return fo.read().decode("utf-8", "replace"), fe.read().decode("utf-8", "replace")
         try:
-            p.wait(timeout=timeout)
+            _wait(p, timeout)
         except subprocess.TimeoutExpired:
             if named and _can_move(ctx):
                 out, err = read()
@@ -505,8 +524,16 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
     run_cmd, ps_file = cmd, None
     if ctx.config.on(pipes.PIPE) and pipes.wants_status(cmd):
         run_cmd, ps_file = pipes.prepare(cmd, env)
+    from . import sandbox  # bash_os_sandbox: unchanged unless the sandbox applies to this call
+    if ps_file and sandbox.applies(ctx):  # the sandbox's /tmp is not the host's: keep the status file in reach
+        moved = os.path.join(str(ctx.state_dir), os.path.basename(ps_file))
+        os.replace(ps_file, moved)
+        ps_file = env["HARNESS_PS_FILE"] = moved
+    run_cmd = sandbox.wrap(ctx, run_cmd, env)
     try:
-        return _run_bash(cmd, run_cmd, env, timeout, ctx, ps_file)
+        out = _run_bash(cmd, run_cmd, env, timeout, ctx, ps_file)
+        note = sandbox.take_note(ctx)
+        return f"{out}\n{note}" if note else out
     finally:
         if ps_file and os.path.exists(ps_file):
             try:
