@@ -675,4 +675,4 @@ class PlaceholderCheckTest(unittest.TestCase):
         self.assertEqual(res.steps, 3)
         self.assertNotIn("[harness]", res.summary)  # the note is for a caller; a top-level run has none
         from evals.suite import config_by_name
-        self.assertFalse(config_by_name("recommended").on("placeholder_check"))
+        self.assertTrue(config_by_name("recommended").on("placeholder_check"))  # on in the preset since lead round 13

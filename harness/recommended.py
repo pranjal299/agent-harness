@@ -29,7 +29,18 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger, budget_stop_note.
+archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger, budget_stop_note,
+subagent_finish_gate, placeholder_check.
+
+subagent_finish_gate and placeholder_check (lead, round 13; ws/planning rounds 9 and 11), on together: a
+helper may not finish before writing the files its task names, and stand-in values it wrote (key=unknown,
+TBD, ???) are refused once and then named to the lead. Alone, the finish gate did not replicate (lead
+round 11). Together, on ws/planning's delegation bench, files arm: seeds 0-29 weak 15 -> 27 with the
+finish gate already on. Lead rerun on fresh seeds 200-229 against neither check: weak 17 -> 25 of 30
+(W/L 10/2), mid 29 -> 30 (1/0), strong 30 -> 30; pooled W/L 11/2, sign test p = 0.022; cost per solved
+weak $1.06 -> $0.70, mid -9%. Main-suite gate PASS (success +0.0, cost +0%): no helper writes files
+there (results/round13-gate/helperchecks.json, placeholder-heldout.json). The gain rests on the sim's
+assumed rate of premature helper finishes; check on a real model.
 
 budget_stop_note (lead, round 12; ws/planning round 10): a run that stops unfinished writes a progress
 note (the model's own note plus the harness's record), and the next session gets it once. ws/planning's
@@ -82,8 +93,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_folder",
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
-    "subagent_finish_gate",  # ws/planning round 9; lead held-out rerun (seeds 100-129): fallbacks and cost down, success gain did not replicate (round11-gate/child-gate-heldout.json)
-    "placeholder_check",  # ws/planning round 11: helpers flag stand-in values in files they hand back; see planning-decisions.md
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
     "status_footer",
@@ -100,6 +109,8 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "batched_clearing",
     "code_mode",
     "budget_stop_note",
+    "subagent_finish_gate",
+    "placeholder_check",
     "compaction_read_ledger",
     "episode_eviction",
     "repo_map",
