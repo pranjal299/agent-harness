@@ -233,3 +233,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   3 only counters, 68 nothing. The five new tool flags and rule_compaction/subagent_finish_gate change nothing on
   natural runs; text_loop_detection now shows on digest. Timing stats ending in _ms are no longer counted as
   behaviour (edit_undo_snapshot_ms made every flag look "touched").
+
+## Round 14 handoff: multi-session episodes and plangoal
+
+- The runner continues an unfinished task in fresh sessions (tasks with `max_sessions`), matching the goal
+  bench; plangoal is now a suite family, so the gate adds it for budget_stop_note.
+- Settings map rebuilt on main 9f946d0: 42 flags change an outcome, 18 only cost, 4 counters, 75 nothing. All
+  flags the gate listed as missing are in it. Details: docs/proposals/evals-round14-multisession.md.
