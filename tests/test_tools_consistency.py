@@ -5,6 +5,7 @@ import shutil
 import sys
 import tempfile
 import unittest
+from dataclasses import replace
 from pathlib import Path
 
 from harness import Agent, HarnessConfig
@@ -101,6 +102,79 @@ class BenchTest(unittest.TestCase):
         self.assertFalse(cc.arg_conflicts({"page": 2}, {"meta": {"page": 2}, "rows": []}))
         self.assertIsNotNone(cc.count_mismatch({"meta": {"count": 9}, "rows": [1]}))
         self.assertIsNone(cc.count_mismatch({"meta": {"count": 9}, "links": {"next": "/x"}, "rows": [1]}))
+
+
+class WithholdTest(unittest.TestCase):
+    """Round 106: result_consistency_check.mode = withhold."""
+
+    def setUp(self):
+        self.ws = Path(tempfile.mkdtemp())
+        self.reply = self.ws / "reply.txt"
+        self.c = MCPClient([sys.executable, bench.SERVER], name="shop",
+                           env={**os.environ, "FAKE_REPLY_FILE": str(self.reply)}).start()
+        base = HarnessConfig.full()
+        self.cfg = replace(base, extra={**base.extra, "result_consistency_check.mode": "withhold"})
+
+    def tearDown(self):
+        self.c.close()
+        shutil.rmtree(self.ws, ignore_errors=True)
+
+    def call(self, a, tool, args, *texts):
+        self.reply.write_text(bench.SEP.join(texts))
+        _, out, err = a._execute_call(ToolCall("c", "shop__" + tool, args))
+        return str(out), err
+
+    def test_passing_fault_recovered(self):
+        a = Agent(ScriptedModel([]), self.ws, self.cfg, catalog=self.c.as_tools())
+        out, err = self.call(a, "get_record", {"id": 5}, json.dumps({"id": 7}), json.dumps({"id": 5, "n": 1}))
+        self.assertFalse(err)
+        self.assertIn('"n": 1', out)
+        self.assertIn("first answer to this call was broken", out)
+        self.assertNotIn('"id": 7', out)
+        self.assertEqual(a.stats.get("consistency_retries"), 1)
+
+    def test_lasting_fault_withheld(self):
+        a = Agent(ScriptedModel([]), self.ws, self.cfg, catalog=self.c.as_tools())
+        out, err = self.call(a, "get_record", {"id": 5}, '{"id": 5, "na', '{"id": 5, "na', "unused")
+        self.assertTrue(err)
+        self.assertIn("withheld", out)
+        self.assertNotIn('"na', out)
+        self.assertEqual(a.stats.get("consistency_withheld"), 1)
+
+    def test_soft_fault_and_benign_untouched(self):
+        a = Agent(ScriptedModel([]), self.ws, self.cfg, catalog=self.c.as_tools())
+        for i in (1, 2):
+            self.call(a, "get_record", {"id": i}, json.dumps({"id": i, "price": 1}))
+        out, err = self.call(a, "get_record", {"id": 3}, json.dumps({"id": 3}), "unused")
+        self.assertFalse(err)
+        self.assertIn("lacks price", out)
+        out, err = self.call(a, "get_record", {"id": 4}, json.dumps({"id": 4, "price": 2}), "unused")
+        self.assertNotIn("[harness]", out)
+        self.assertFalse(a.stats.get("consistency_retries"))
+
+    def test_not_read_only_never_called_twice(self):
+        tools = self.c.as_tools()
+        for t in tools:
+            t.read_only = False
+        a = Agent(ScriptedModel([]), self.ws, self.cfg, catalog=tools)
+        out, err = self.call(a, "get_record", {"id": 5}, json.dumps({"id": 7}), "second")
+        self.assertFalse(err)
+        self.assertIn("may not be what was asked", out)
+        self.assertNotIn("second", out)
+        self.assertFalse(a.stats.get("consistency_retries"))
+
+    def test_bad_mode(self):
+        base = HarnessConfig.full()
+        with self.assertRaises(ValueError):
+            Agent(ScriptedModel([]), self.ws, replace(base, extra={**base.extra,
+                  "result_consistency_check.mode": "drop"}), catalog=self.c.as_tools())
+
+    def test_bench(self):
+        r = bench.run_withhold()
+        self.assertEqual(r["note"]["broken_shown"], 18)
+        w = r["withhold"]
+        self.assertEqual((w["recovered"], w["withheld"], w["broken_shown"]), (6, 6, 6))
+        self.assertEqual((w["benign_changed"], w["benign_extra_calls"], w["write_tool_calls_twice"]), ([], 0, 0))
 
 
 if __name__ == "__main__":
