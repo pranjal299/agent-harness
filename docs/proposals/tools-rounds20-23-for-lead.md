@@ -512,3 +512,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 98
 `provenance_network_sources` (provenance.py): bash calls that fetch from a non-local host (by command text or the egress proxy's log) and http_get/web_fetch-style tools now count as third-party sources for authority_provenance, and files such a call writes are tracked so reading them back doesn't launder an injected address. Bench: injected recipients 6/6 sent before, 0/6 now; held-out 3/3 to 0/3; normal sends 0/7 blocked; 18-family evals unchanged.
+
+## Round 99
+`taint_network_sources` (taint.py, shared netsrc.py): the taint guard now counts bash network reads and http_get/web_fetch-style tools as sources, same detection as round 98. Bench (taint block mode): sends after a network read let through 13/13 before, 0/13 now; local-only runs 0/5 blocked; evals unchanged.
