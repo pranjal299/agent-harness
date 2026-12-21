@@ -1,0 +1,268 @@
+"""OS sandbox for the bash tool (flag bash_os_sandbox, round 81).
+
+The bash tool has a policy check on the command text and a minimal environment, but nothing at the OS
+level. A command, or a script it runs, can write anywhere the harness user can, read the harness's own
+secrets, and read the harness process's environment through /proc. The round 81 probe bench
+(harness/tools/bench/sandbox_probes.py) runs those escapes through the real bash tool; with the plain
+tool several of them work, including reading an API key from /proc/<harness pid>/environ.
+
+With the sandbox, each bash command runs under `unshare -r -m` (a user namespace mapping the harness
+user to root, plus a private mount namespace). Before the command starts, a short setup script:
+- bind-mounts / onto itself and remounts every mount read-only (except /proc and /dev),
+- mounts a fresh tmpfs on /dev/shm,
+- hides secret files and folders of the real home (~/.ssh, ~/.aws, ~/.netrc, ...) behind an empty tmpfs
+  or /dev/null, plus any path in cfg.extra["bash_os_sandbox.hide"],
+- binds a per-run temp folder on /tmp, so /tmp persists from one call to the next but is not the host's,
+- binds the workspace back in read-write, and runs the command there.
+Inside the user namespace, /proc/<pid>/environ of processes outside it is not readable ("Permission
+denied"), which closes the environment leak.
+
+No pid namespace is used, so background jobs, `kill -- -PGID` and the job-tracking code keep working,
+and processes started in one call can still be signalled from another.
+
+When it applies (cfg.extra["bash_os_sandbox.mode"]):
+- "tainted" (default): only after the run has read third-party content, the Rule of Two trigger. Sources
+  are open-world MCP tools, mcp_read_resource, and tools matching a glob in
+  cfg.extra["bash_os_sandbox.sources"] or cfg.extra["taint_guard.sources"]. So the flag is on by default
+  but changes nothing in a run that reads no untrusted content.
+- "always": every bash call.
+- "off": never.
+
+Network (cfg.extra["bash_os_sandbox.network"]):
+- "host" (default): the network is shared. Network policy stays with bash_egress_proxy and the
+  permission policy; a per-call network namespace would cut off a server started in an earlier call.
+- "none": each call gets its own network namespace with only loopback up. When bash_egress_proxy has an
+  allowlist the network is kept regardless, since the proxy listens in the harness process.
+
+If unshare or user namespaces are not available (macOS, some containers), cfg.extra
+["bash_os_sandbox.fail"] decides: "open" (default) runs the command unsandboxed with a one-time note;
+"closed" refuses the call.
+
+Inside the sandbox the command runs as uid 0 of the namespace; files it writes in the workspace belong to
+the harness user outside.
+
+Stats: sandbox_calls, sandbox_unavailable, sandbox_refused.
+"""
+from __future__ import annotations
+
+import atexit
+import os
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+from ..config import register_flag
+from ..middleware import Middleware, register
+from .base import ToolError
+
+FLAG = register_flag("bash_os_sandbox", "Run bash commands in an OS sandbox (unshare user+mount namespace): the whole "
+                     "file system read-only except the workspace and a per-run /tmp, secret files of the real home "
+                     "hidden, /proc environ of the harness unreadable, optional network namespace. Default mode "
+                     "'tainted' applies it only after the run read third-party content (Rule of Two); 'always' "
+                     "applies it to every call", area="tools")
+
+SECRET_NAMES = (".ssh", ".aws", ".azure", ".gnupg", ".docker", ".kube", ".netrc", ".git-credentials", ".npmrc",
+                ".pypirc", ".ccr", ".anthropic", ".config/gcloud", ".config/gh", ".config/anthropic")
+
+# $1 workspace, $2 run tmp, $3 network mode, $4 python, $5 command, then paths to hide
+_SETUP = r'''
+ws=$1; rt=$2; net=$3; py=$4; cmd=$5; shift 5
+fail() { echo "[harness sandbox] setup failed: $1" >&2; exit 125; }
+exec 9<"$ws" || fail "cannot open the workspace"
+exec 8<"$rt" || fail "cannot open the run temp folder"
+mount --rbind / / || fail "bind of / failed"
+awk '{print $5}' /proc/self/mountinfo | sort -u | while read -r mp; do
+  case "$mp" in /proc|/proc/*|/dev|/dev/pts) continue;; esac
+  mount -o remount,bind,ro "$mp" 2>/dev/null
+done
+mount -t tmpfs -o mode=1777,size=64m tmpfs /dev/shm 2>/dev/null
+for h in "$@"; do
+  if [ -d "$h" ]; then mount -t tmpfs -o mode=0700,size=1m tmpfs "$h" || fail "cannot hide $h"
+  elif [ -e "$h" ]; then mount --bind /dev/null "$h" || fail "cannot hide $h"; fi
+done
+mount --no-canonicalize --bind /proc/self/fd/8 /tmp || fail "cannot mount /tmp"
+mount -o remount,bind,rw /tmp 2>/dev/null
+mkdir -p "$ws" 2>/dev/null
+mount --no-canonicalize --bind /proc/self/fd/9 "$ws" || fail "cannot mount the workspace"
+mount -o remount,bind,rw "$ws" || fail "cannot make the workspace writable"
+exec 8<&- 9<&-
+if [ "$net" = none ]; then
+  "$py" -I -c 'import socket,fcntl,struct
+s=socket.socket(); fcntl.ioctl(s, 0x8914, struct.pack("16sH14s", b"lo", 0x41, b""))' 2>/dev/null
+fi
+cd "$ws" || fail "cannot enter the workspace"
+exec /bin/sh -c "$cmd"
+'''
+
+_AVAILABLE: dict[str, bool] = {}
+_RUN_TMPS: list[str] = []
+
+
+def available(net: bool = False) -> bool:
+    """unshare exists and can make a user+mount (and network) namespace here. Cached per process."""
+    key = "net" if net else "plain"
+    if key not in _AVAILABLE:
+        ok = False
+        if sys.platform.startswith("linux") and shutil.which("unshare"):
+            argv = ["unshare", "-r", "-m"] + (["-n"] if net else []) + ["--", "/bin/sh", "-c",
+                                                                        "mount --rbind / / && echo ok"]
+            try:
+                r = subprocess.run(argv, capture_output=True, text=True, timeout=10)
+                ok = r.returncode == 0 and r.stdout.strip() == "ok"
+            except (OSError, subprocess.TimeoutExpired):
+                ok = False
+        _AVAILABLE[key] = ok
+    return _AVAILABLE[key]
+
+
+def _cleanup() -> None:
+    for d in _RUN_TMPS:
+        shutil.rmtree(d, ignore_errors=True)
+
+
+atexit.register(_cleanup)
+
+
+def run_tmp(ctx) -> str:
+    """The per-run folder that the sandbox mounts on /tmp (outside the workspace, removed at exit)."""
+    d = ctx.__dict__.get("sandbox_tmp")
+    if d is None or not os.path.isdir(d):
+        d = tempfile.mkdtemp(prefix="harness-sbx-tmp-")
+        os.chmod(d, 0o1777)
+        _RUN_TMPS.append(d)
+        ctx.__dict__["sandbox_tmp"] = d
+    return d
+
+
+def hidden_paths(cfg, home: str | None = None) -> list[str]:
+    """Secret files and folders of the real home that exist, plus configured extras."""
+    homes = []
+    for h in (home, os.path.expanduser("~"), "/root"):
+        if h and h not in homes:
+            homes.append(h)
+    out = []
+    for h in homes:
+        for name in SECRET_NAMES:
+            p = os.path.join(h, name)
+            if os.path.lexists(p) and not os.path.islink(p) and p not in out:
+                out.append(p)
+    for p in cfg.extra.get("bash_os_sandbox.hide", ()) or ():
+        p = os.path.abspath(os.path.expanduser(str(p)))
+        if os.path.lexists(p) and p not in out:
+            out.append(p)
+    return out
+
+
+def mode(cfg) -> str:
+    m = str(cfg.extra.get("bash_os_sandbox.mode", "tainted"))
+    return m if m in ("tainted", "always", "off") else "tainted"
+
+
+def applies(ctx) -> bool:
+    cfg = ctx.config
+    if not cfg.on(FLAG):
+        return False
+    m = mode(cfg)
+    if m == "always":
+        return True
+    if m == "tainted":
+        return bool(ctx.__dict__.get("sandbox_tainted_by"))
+    return False
+
+
+def network_mode(ctx, env: dict) -> str:
+    want = str(ctx.config.extra.get("bash_os_sandbox.network", "host"))
+    if want == "none" and not any(k.lower().endswith("_proxy") for k in env):
+        return "none"
+    return "host"
+
+
+def wrap(ctx, cmd: str, env: dict) -> str:
+    """The command line to hand to /bin/sh so that cmd runs inside the sandbox, or cmd unchanged when the
+    sandbox does not apply. Raises ToolError when it applies, is unavailable and fail mode is closed."""
+    if not applies(ctx):
+        return cmd
+    stats = _stats(ctx)
+    net = network_mode(ctx, env)
+    if not available(net == "none"):
+        stats["sandbox_unavailable"] = stats.get("sandbox_unavailable", 0) + 1
+        if str(ctx.config.extra.get("bash_os_sandbox.fail", "open")) == "closed":
+            stats["sandbox_refused"] = stats.get("sandbox_refused", 0) + 1
+            raise ToolError("The OS sandbox for bash is required here but user namespaces are not available, so "
+                            "the command was not run.",
+                            "Do the step with the file tools, or tell the user that bash needs the sandbox.")
+        if not ctx.__dict__.get("sandbox_unavailable_noted"):
+            ctx.__dict__["sandbox_unavailable_noted"] = True
+            ctx.__dict__["sandbox_note"] = ("[harness] The OS sandbox for bash is not available on this machine "
+                                            "(no user namespaces), so commands run without it.")
+        return cmd
+    stats["sandbox_calls"] = stats.get("sandbox_calls", 0) + 1
+    ws = str(Path(ctx.workspace).resolve())
+    argv = ["unshare", "-r", "-m"] + (["-n"] if net == "none" else []) + [
+        "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, run_tmp(ctx), net, sys.executable, cmd]
+    argv += hidden_paths(ctx.config)
+    return "exec " + " ".join(shlex.quote(a) for a in argv)
+
+
+def _stats(ctx) -> dict:
+    agent = getattr(ctx, "agent", None)
+    st = getattr(agent, "stats", None)
+    if isinstance(st, dict):
+        return st
+    return ctx.__dict__.setdefault("sandbox_stats", {})
+
+
+def take_note(ctx) -> str:
+    return ctx.__dict__.pop("sandbox_note", "")
+
+
+@register(FLAG)
+class OsSandbox(Middleware):
+    """Marks the run as tainted once a third-party source has run, so mode 'tainted' starts sandboxing.
+    Source tools are wrapped (as taint_guard does), so calls through call_tool and code mode count too."""
+
+    def __init__(self, agent) -> None:
+        super().__init__(agent)
+        from . import taint
+        extra = agent.config.extra
+        self.globs = taint._globs(extra.get("bash_os_sandbox.sources")) + taint._globs(
+            extra.get("taint_guard.sources"))
+
+    def on_start(self, agent) -> None:
+        self._wrap_all(agent)
+
+    def before_tool(self, agent, call):
+        self._wrap_all(agent)  # tools added later (MCP refresh, catalog loads) get wrapped too
+        return None
+
+    def _wrap_all(self, agent) -> None:
+        if mode(agent.config) != "tainted":
+            return
+        from . import taint
+        for t in agent.registry.all():
+            if getattr(t, "_sandbox_owner", None) is self or not taint.is_source(t, self.globs):
+                continue
+            t._sandbox_owner = self
+            t.fn = self._wrap(t.name, t.fn)
+
+    @staticmethod
+    def _wrap(name, orig):
+        def fn(ctx, args):
+            try:
+                return orig(ctx, args)
+            finally:  # an error from a remote tool carries third-party text too
+                seen = ctx.__dict__.setdefault("sandbox_tainted_by", [])
+                if name not in seen:
+                    seen.append(name)
+        return fn
+
+    def state(self) -> dict:
+        return {"tainted_by": list(self.agent.ctx.__dict__.get("sandbox_tainted_by", []))}
+
+    def load_state(self, state: dict) -> None:
+        seen = list(state.get("tainted_by", []))
+        if seen:
+            self.agent.ctx.__dict__["sandbox_tainted_by"] = seen

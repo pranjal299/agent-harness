@@ -80,6 +80,7 @@ class MCPClient:
         self.progress_resets_timeout = False  # notifications/progress restarts a tools/call timeout
         self.cancel_on_timeout = False  # tell the server to stop a call we gave up on
         self.error_fence = False  # round 71: fence the server's own words in error text (mcp_error_fence)
+        self.unflagged_errors: str | bool = False  # round 83: "error" or "note" (mcp_unflagged_errors)
         self.max_call_s = 300.0  # hard cap on one call even while progress keeps arriving
         self._activity: dict[int, float] = {}
         self._progress: dict[str, tuple[int, dict]] = {}
@@ -554,10 +555,23 @@ class MCPClient:
                 self.tools_changed.set()
             return str(e), True, {}
         text = result_text(res)
-        if res.get("isError") and self.error_fence:
+        is_error = bool(res.get("isError"))
+        why = None
+        if not is_error and self.unflagged_errors:  # round 83: an error body without isError (mcp_unflagged_errors)
+            from .mcp_unflagged import classify
+            why = classify(text, res.get("structuredContent") if isinstance(res.get("structuredContent"), dict)
+                           else None)
+            if why:
+                self.counters["unflagged_errors"] = self.counters.get("unflagged_errors", 0) + 1
+                is_error = self.unflagged_errors != "note"
+        if is_error and self.error_fence:
             self.counters["errors_fenced"] = self.counters.get("errors_fenced", 0) + 1
             text = fence_error(self.name, text)
-        return text, bool(res.get("isError")), res.get("structuredContent") or {}
+        if why:
+            line = (f"{name} on {self.name!r} returned this as a normal result, but {why}, so it is treated as an "
+                    "error." if is_error else f"(Note: {name} returned this as a normal result, but {why}.)")
+            text = line + "\n" + text
+        return text, is_error, res.get("structuredContent") or {}
 
     def _cancel_task(self, tid: str) -> str:
         try:

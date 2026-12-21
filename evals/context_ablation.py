@@ -95,6 +95,8 @@ def configs() -> dict[str, HarnessConfig]:
     rec_low = replace(recommended(), compaction_trigger=0.15)
     out["rec,trigger.15"] = rec_low
     out["rec,trigger.15,+rule_compaction"] = rec_low.with_("rule_compaction")
+    rk = rec_low.with_("rule_compaction")
+    out["rec,trigger.15,+rule_compaction,keep_unused"] = replace(rk, extra={**rk.extra, "context.rule_keep_unused_chars": 8_000})
     out["rec,trigger.15,+compaction_read_ledger"] = rec_low.with_("compaction_read_ledger")
     out["rec,trigger.15,+observational_memory"] = rec_low.with_("observational_memory")
     out["rec,trigger.15,-compaction_read_ledger"] = rec_low.without("compaction_read_ledger")
@@ -165,6 +167,7 @@ def paired_boot(a, b, iters=2000, seed=0):
 def main(argv=None):
     ap = argparse.ArgumentParser()
     ap.add_argument("--seeds", type=int, default=20)
+    ap.add_argument("--seed-start", type=int, default=0, help="first seed, for held-out reruns")
     ap.add_argument("--profiles", nargs="*", default=["weak", "mid", "strong"])
     ap.add_argument("--configs", help="config names separated by ';' (use --configs=... when a name starts with -)")
     ap.add_argument("--json")
@@ -174,7 +177,7 @@ def main(argv=None):
     names = a.configs.split(";") if a.configs else list(cfgs)
     if "full" not in names:
         names = ["full"] + names
-    jobs = [(n, cfgs[n], p, s) for n in names for p in a.profiles for s in range(a.seeds)]
+    jobs = [(n, cfgs[n], p, s) for n in names for p in a.profiles for s in range(a.seed_start, a.seed_start + a.seeds)]
     with ProcessPoolExecutor(a.workers) as ex:
         results = list(ex.map(_job, jobs, chunksize=4))
     by = {}

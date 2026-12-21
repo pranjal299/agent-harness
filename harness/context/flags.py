@@ -85,6 +85,7 @@ DEFAULTS = {
     "rule_arg_chars": 300,      # rule_compaction: longer string arguments of older calls are cut to this
     "observe_trigger_frac": 0.4,  # observational_memory: observe once the span before the tail passes this share of the trigger
     "reflect_tokens": 3_000,      # observational_memory: merge the log once it passes this
+    "rule_keep_unused_chars": 8_000,  # rule_compaction: keep whole (up to this many chars, newest first) outputs no later action used (context-round27.md)
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined

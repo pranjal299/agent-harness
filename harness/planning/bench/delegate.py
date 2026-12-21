@@ -39,19 +39,21 @@ from harness.planning.bench.tasks import BENCH_ONLY
 
 PROFS = ("weak", "mid", "strong")
 BARE = "recommended|-archive_cleared|-notes_memory|-episode_eviction"
+# The preset holds both helper checks on since lead round 13, so each arm names what it removes.
+NO_CHECKS = "|-subagent_finish_gate|-placeholder_check"
 ARMS = {  # name: (config, mode)
-    "self": ("recommended", "self"),
-    "values": ("recommended", "values"),
-    "files": ("recommended", "files"),
-    "sequential": ("recommended", "sequential"),
-    "files +child gate": ("recommended|+subagent_finish_gate", "files"),
-    "sequential +child gate": ("recommended|+subagent_finish_gate", "sequential"),
-    "files +placeholder check": ("recommended|+placeholder_check", "files"),
-    "files +child gate +placeholder check": ("recommended|+subagent_finish_gate|+placeholder_check", "files"),
-    "self, no context aids": (BARE, "self"),
-    "files, no context aids": (BARE, "files"),
-    "files +child gate, no context aids": (BARE + "|+subagent_finish_gate", "files"),
-    "files +child gate +placeholder check, no context aids": (BARE + "|+subagent_finish_gate|+placeholder_check", "files"),
+    "self": ("recommended" + NO_CHECKS, "self"),
+    "values": ("recommended" + NO_CHECKS, "values"),
+    "files": ("recommended" + NO_CHECKS, "files"),
+    "sequential": ("recommended" + NO_CHECKS, "sequential"),
+    "files +child gate": ("recommended|-placeholder_check", "files"),
+    "sequential +child gate": ("recommended|-placeholder_check", "sequential"),
+    "files +placeholder check": ("recommended|-subagent_finish_gate", "files"),
+    "files +child gate +placeholder check": ("recommended", "files"),
+    "self, no context aids": (BARE + NO_CHECKS, "self"),
+    "files, no context aids": (BARE + NO_CHECKS, "files"),
+    "files +child gate, no context aids": (BARE + "|-placeholder_check", "files"),
+    "files +child gate +placeholder check, no context aids": (BARE, "files"),
 }
 
 

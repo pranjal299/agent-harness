@@ -301,8 +301,23 @@ def _rule_compact(agent: "Agent") -> None:
     while tail_start < len(agent.messages) and agent.messages[tail_start].role != "assistant":
         tail_start += 1
     rc, tc, ac = (int(param(cfg, k)) for k in ("rule_result_chars", "rule_text_chars", "rule_arg_chars"))
+    # An exploration output that no later successful action drew on (a failed note, say) may hold facts the
+    # agent never wrote down: cutting it to its head loses them while its call still reads as done. Keep the
+    # newest such outputs whole, within a character budget.
+    spare, keep_whole = int(param(cfg, "rule_keep_unused_chars")), set()
+    if spare > 0:
+        msgs = agent.messages
+        failed = {m.tool_call_id for m in msgs if m.role == "tool" and m.meta.get("error")}
+        for m in reversed(msgs[1:tail_start]):
+            if (m.role == "tool" and m.name in EXPLORE and not m.meta.get("cleared") and not m.meta.get("error")
+                    and rc < len(m.content) <= spare and not _used_later(msgs, m, failed)):
+                keep_whole.add(id(m))
+                spare -= len(m.content)
+        agent.stats["rule_kept_unused"] = agent.stats.get("rule_kept_unused", 0) + len(keep_whole)
     for m in agent.messages[1:tail_start]:
         if m.role == "tool":
+            if id(m) in keep_whole:
+                continue
             if not m.meta.get("cleared") and len(m.content) > rc:
                 where = f" Full output was saved to {m.meta['spill']}." if m.meta.get("spill") else " Re-run the call if you need it."
                 m.content = _cut(m.content, rc, "output") + where
