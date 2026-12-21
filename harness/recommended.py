@@ -116,3 +116,14 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "episode_eviction",
     "repo_map",
 )
+
+
+# Settings the preset sets (key=value parameters of flags that are on).
+# placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs
+# on the top-level run's own files, not only on helpers'. Lead rerun on fresh seeds 200-289, against the
+# helpers-only default: planreport with the lead reading the notes itself, weak 61 -> 73 of 90 (W/L 12/0);
+# plangoal without the context aids, mid 69 -> 72 (3/0); no losses in 1,440 pairs; cost +1%. Main gate
+# PASS, success +0.0, cost +0% (results/round14-gate/topcheck*.json).
+RECOMMENDED_SETTINGS: dict[str, str] = {
+    "placeholder_check.scope": "all",
+}

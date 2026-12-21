@@ -595,7 +595,9 @@ class BudgetStopNoteTest(unittest.TestCase):
         agent, res = self._session(ws, task, cfg, sim)
         self.assertEqual(agent.stats.get("progress_note_calls", 0), 0)
         self.assertNotIn("Benchmark runs so far", (ws / ".harness" / "PROGRESS.md").read_text())
-        ws2, task2, cfg2, sim2 = self._setup(steps=60)
+        # helpers-only scope: with the preset's scope=all the top-level check refuses this run's
+        # `TUNE-n=unknown` lines (no notes_memory here), which is a different feature's job
+        ws2, task2, cfg2, sim2 = self._setup({"placeholder_check.scope": "children"}, steps=60)
         agent2, res2 = self._session(ws2, task2, cfg2, sim2)
         self.assertTrue(res2.finished)
         self.assertFalse((ws2 / ".harness" / "PROGRESS.md").exists())
