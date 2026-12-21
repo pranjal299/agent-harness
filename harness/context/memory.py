@@ -269,7 +269,7 @@ class MemoryFolder(Middleware):
 
     def _consolidate(self, agent, result) -> None:
         from harness import tokens
-        from harness.types import Message, ModelRequest, Usage
+        from harness.types import Message, ModelRequest, TransientModelError, Usage
 
         old = self.store.view(LESSONS) if (self.store.root / LESSONS).exists() else "(no lessons file yet)"
         body = (f"Current lessons file ({LESSONS}):\n{old}\n\nTranscript of the session that just ended "
@@ -277,7 +277,14 @@ class MemoryFolder(Middleware):
         system = CONSOLIDATE_SYSTEM + ("\n" + CONSOLIDATE_PROVENANCE if agent.config.on(SUMMARY_PROVENANCE) else "")
         req = ModelRequest(system=system, messages=[Message("user", body)], tools=[],
                            purpose="compact", max_tokens=1500)
-        resp = agent.model.complete(req)
+        try:
+            resp = agent.complete(req)  # core retry layer
+        except TransientModelError:
+            # this runs in on_end, after the result is built: a provider outage must not turn a finished run
+            # into an exception, so the lessons file is left as it was
+            agent.stats["consolidate_failed"] = agent.stats.get("consolidate_failed", 0) + 1
+            result.stats["consolidate_failed"] = agent.stats["consolidate_failed"]
+            return
         text = (resp.text or "").strip()
         u = Usage(input_tokens=tokens.count(system) + tokens.count(body), output_tokens=resp.usage.output_tokens)
         agent.usage.add(u)

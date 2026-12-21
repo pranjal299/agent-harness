@@ -287,7 +287,7 @@ def compact(agent: "Agent") -> None:
         req.messages = [Message("user", history[-budget:])]
     if agent.config.on(CACHED_COMPACTION) and not anchor:
         req = _cached_request(agent, provenance) or req
-    resp = agent.model.complete(req)
+    resp = agent.complete(req)  # core retry layer: a passing provider error no longer ends the run here
     u = agent.cache.account(req)
     u.output_tokens = resp.usage.output_tokens
     agent.usage.add(u)
