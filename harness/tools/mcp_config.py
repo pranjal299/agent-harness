@@ -33,7 +33,7 @@ from pathlib import Path
 
 from ..config import HarnessConfig, register_flag
 from ..middleware import Middleware, register
-from .base import Tool, ToolError
+from .base import Tool, ToolError, registry_unchanged
 from .mcp import MCPClient, MCPHTTPClient
 from .mcp_caps import client_capabilities, workspace_roots
 
@@ -351,9 +351,15 @@ class McpToolRefresh(Middleware):
         self._check(agent)  # a server usually sends the notice just before the reply that caused it
         return None
 
+    def _clients(self, agent) -> list:
+        """MCP clients behind the registry's tools, re-collected only when a tool was added (round 88 guard)."""
+        if not registry_unchanged(self, agent.registry) or not hasattr(self, "_client_list"):
+            self._client_list = list({id(c): c for c in (getattr(t, "mcp_client", None)
+                                                          for t in agent.registry.all()) if c is not None}.values())
+        return self._client_list
+
     def _check(self, agent) -> None:
-        clients = {id(c): c for c in (getattr(t, "mcp_client", None) for t in agent.registry.all()) if c is not None}
-        for c in clients.values():
+        for c in self._clients(agent):
             notified = c.tools_changed.is_set()
             expired = agent.config.on(TTL) and getattr(c, "tools_stale", lambda: False)()  # SEP-2549: TTL ran out
             if not notified and not expired:
