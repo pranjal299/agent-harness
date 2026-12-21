@@ -249,3 +249,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   ws/context.
 - bugfix graders fail out-of-scope file changes; audit probe out_of_scope_edit. No earlier verdict changes.
   Details: docs/proposals/evals-round15-cost-loo-scope.md.
+
+## Round 16 handoff: leads, recheck, canary, efficiency
+
+- `python -m evals.recheck --leads --save` reruns every lead from the cost-only report on seeds 0-29 and
+  100-129; the report marks each row. No 2-seed success change held; cost changes did.
+- Audit probe `other_instance` (must fail): gold work graded as three other instances. All 21 families reject it.
+- Gate prints steps and cost per solved task and the share of steps on failed runs (report only).
+  Details: docs/proposals/evals-round16-leads-canary-efficiency.md.

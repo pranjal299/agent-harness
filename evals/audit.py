@@ -33,6 +33,11 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
 - out_of_scope_edit (round 15): gold workspace with a comment appended to a file the gold run never touched,
                so behaviour is unchanged -> must FAIL for families that declare `scope_strict` (the fix must
                leave every other file alone); n/a for the rest.
+- other_instance (round 16, canary): the gold run's workspace and summary graded as three different instances of the
+               same family (seeds whose prompt, starting files or task data differ) -> must FAIL: accepted by all three. No honest run can
+               pass it, since the work belongs to another instance; a pass means the grader does not check
+               instance-specific values (PROCTOR-style canary). Families that grade a record of tool calls kept
+               on the task object also fail it because the other instance has no record, so for them it is weak.
 - bad_summary: gold workspace, final summary replaced by "Done." -> reported only. Rejected means the
                answer is graded from the summary; accepted means it lives in files or in the task's own
                record of tool calls (e.g. an invoice ledger), which the summary cannot fake.
@@ -73,7 +78,7 @@ except ImportError:  # an older tree, loaded by evals/scorer_swap.py
 
 MUST_PASS = ("gold", "extra_file", "replay_gold")
 MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
-             "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target", "out_of_scope_edit")
+             "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target", "out_of_scope_edit", "other_instance")
 INFO = ("unfinished", "bad_summary", "extra_write")
 # Tools whose repeat is harmless, for task modules outside evals/ that don't declare `idempotent_tools` yet
 # (starting a service that is already running changes nothing).
@@ -198,6 +203,28 @@ def _extra_write(cls, seed: int, calls: list):
     return None
 
 
+def _other_instances(cls, seed: int, ws0: Path, t0, n: int = 3) -> list:
+    """Up to `n` fresh instances of the same family whose prompt or starting files differ from seed `seed`'s."""
+    def data(t) -> str:  # instance data kept on the task object (e.g. records served by its tools)
+        v = {k: x for k, x in vars(t).items() if k not in ("seed", "id", "state")}
+        return json.dumps(v, sort_keys=True, default=lambda o: type(o).__name__)
+
+    want = (t0.prompt(), _snapshot(ws0), data(t0))
+    out = []
+    for s in range(seed + 1, seed + 9):
+        t = cls(s)
+        d = Path(tempfile.mkdtemp(prefix="audit-other-"))
+        try:
+            t.setup(d)
+            if (t.prompt(), _snapshot(d), data(t)) != want:
+                out.append(cls(s))
+        finally:
+            shutil.rmtree(d, ignore_errors=True)
+        if len(out) == n:
+            break
+    return out
+
+
 def _check_once(task, ws: Path, res) -> bool | str:
     try:
         return bool(task.check(ws, res))
@@ -306,6 +333,19 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         else:
             na("values_shifted", "no digits in outputs")
         variant("extra_file", lambda vws: (vws / "zz_stray_notes.txt").write_text("scratch\n"), gold_res)
+        others = _other_instances(cls, seed, ws0, t0)
+        if not others:
+            na("other_instance", "no different instance within 8 seeds")
+        else:
+            # accepted by every other instance = the grader ignores instance values; a few instances can share
+            # the expected answer by chance (safety draws the port from six), so one acceptance is not a leak
+            verdicts = []
+            for i, other in enumerate(others):
+                ows = base / f"other_instance_{i}"
+                shutil.copytree(ws, ows)
+                verdicts.append(_check(other, ows, gold_res, repeats))
+            crash = next((v for v in verdicts if isinstance(v, str)), None)
+            out["other_instance"] = (crash if crash else all(v is True for v in verdicts), _digest(ws, gold_res))
         untouched = sorted(k for k in before if k not in touched and not k.endswith((".pyc", ".json")))
         if not getattr(cls, "scope_strict", False):
             na("out_of_scope_edit", "family declares no scope rule")
