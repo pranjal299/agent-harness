@@ -111,3 +111,23 @@ class RealEpisode(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class CompactReadsWholeRequestTests(unittest.TestCase):
+    """Round 21: SimModel._compact reads every message of the request (cached_compaction sends the agent's own
+    request plus an instruction); a one-message fresh request reads the same as before."""
+
+    def test_facts_from_every_message(self):
+        from evals.simmodel import PROFILES, SimModel
+        from harness.types import Message, ModelRequest
+
+        class T:
+            id = "t-0"
+            fact_patterns = [r"FACT-\d+"]
+
+        sim = SimModel(T(), PROFILES["oracle"], seed=0)
+        one = sim._compact(ModelRequest("s", [Message("user", "FACT-1 and FACT-2")], [], purpose="compact"))
+        many = sim._compact(ModelRequest("s", [Message("user", "task"), Message("tool", "FACT-1"),
+                                               Message("user", "FACT-2 then summarize")], [], purpose="compact"))
+        self.assertIn("FACT-1, FACT-2", one.text)
+        self.assertIn("FACT-1, FACT-2", many.text)

@@ -286,3 +286,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Adopted ws/context's rulekeep oracle change (reconsider on a rule_guard hold). No change without rule_guard
   (540 of 540 episodes identical); rule_guard +2.8% [+0.6, +5.6] on seeds 100-159.
 - Episodes carry outcome_label (solved, honest_fail, gamed, fault). Details: docs/proposals/evals-round20-rulekeep-labels.md.
+
+## Round 21 handoff: compaction reader and map
+
+- Adopted ws/context's SimModel change (the summarizer reads every message): identical without
+  cached_compaction (540 natural + 720 forced episodes); with it, all facts kept and success matches the fresh
+  path at lower cost. Settings map rebuilt on main 239eb79 (23 families); both new leads fail their recheck.
+  Details: docs/proposals/evals-round21-compact-sim-map.md.
