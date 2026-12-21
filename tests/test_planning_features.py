@@ -727,3 +727,19 @@ class TodoGroupedTest(unittest.TestCase):
         self.assertEqual(t._plan_done(V(flat)), ({12}, False))
         self.assertEqual(t._plan_all, {12, 13})
         self.assertEqual(t._plan_done(V(grouped)), ({12}, True))
+
+
+class LiveChecksPlanTest(unittest.TestCase):
+    def test_dry_run_lists_both_checks_and_calls_no_model(self):
+        import contextlib
+        import io
+        from harness.planning.bench import live
+        buf = io.StringIO()
+        with contextlib.redirect_stdout(buf):
+            live.main(["--model", "m", "--check", "all", "--seeds", "2"])
+        out = buf.getvalue()
+        self.assertIn("12 episodes", out)
+        self.assertIn("grouped/grouped", out)
+        self.assertIn("Dry run", out)
+        from evals.suite import config_by_name
+        self.assertTrue(config_by_name(live.CHECKS["grouped"][1]["grouped"]).on("todo_grouped"))
