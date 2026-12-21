@@ -45,8 +45,17 @@ The check wraps tool functions, so call_tool, repaired calls and code mode are c
 the taint guard's block mode, and both can run: the taint guard decides whether outward actions are allowed
 at all after untrusted input, this decides whether a given target is one the user chose.
 
+Network text fetched by local tools (flag `provenance_network_sources`, round 98): a bash command that
+fetches from a non-local host (curl, wget, gh, ssh, git fetch/pull/clone/ls-remote, inline urllib/requests
+code, or any connection the egress proxy let through during the call) and tools named http_get, web_fetch,
+fetch_url or http_request count as untrusted sources, not as local output. Files such a bash call writes in
+the workspace (curl -o, tee, a script saving a page) are recorded as third-party text and as written, so
+reading them back later does not make their contents trusted. localhost and 127.x are local. With a network
+allowlist set, each bash call compares file modification times before and after (cache and VCS folders
+skipped, at most 5,000 files).
+
 Stats: provenance_checked, provenance_would_block (log mode), provenance_blocked, provenance_asks,
-provenance_approved.
+provenance_approved, provenance_network_reads, provenance_downloaded_files.
 """
 from __future__ import annotations
 
@@ -67,6 +76,66 @@ FLAG = register_flag("authority_provenance", "Arguments that decide where an out
                      "account, URL, channel) must come from the user's task or a trusted source, not only from "
                      "third-party text read this run; log-only by default (authority_provenance.mode = "
                      "'block' or 'ask' enforces), skipped until an untrusted source has run", area="tools")
+
+NETWORK = register_flag("provenance_network_sources", "For authority_provenance, count text that came over the "
+                        "network as third-party text even when a local tool fetched it: bash commands that reach a "
+                        "non-local host (a URL or host in the command, curl/wget/gh, git fetch/pull/clone/ls-remote, "
+                        "inline urllib/requests code, or a connection the egress proxy let through during the call) "
+                        "and tools named http_get or web_fetch", area="tools")
+NET_TOOLS = ("http_get", "web_fetch", "fetch_url", "http_request")
+_NET_PROGS = {"curl", "wget", "gh", "http", "https", "xh", "aria2c", "lynx", "w3m"}
+_GIT_REMOTE = {"fetch", "pull", "clone", "ls-remote", "remote", "submodule"}
+_LOCAL_HOST = re.compile(r"^(localhost|127(\.\d+){3}|0\.0\.0\.0|::1|\[::1\]|[\w.-]+\.localhost)$", re.I)
+_INLINE = re.compile(r"urllib|requests\.|http\.client|httpx|aiohttp|fetch\(")
+
+
+def _remote_hosts(hosts) -> set[str]:
+    return {h for h in hosts if h and not _LOCAL_HOST.match(h.split(":")[0])}
+
+
+def _allowlisted(ctx) -> bool:
+    """A network allowlist is configured, so bash may reach the network at all."""
+    cfg = ctx.config
+    return bool(cfg.extra.get("egress.allow")) or bool(getattr(cfg, "network_allowlist", ()))
+
+
+def network_call(args: dict) -> bool:
+    """Whether a bash command's text says it fetches from a non-local host (round 98): a fetching program
+    (curl, wget, gh, ssh, nc, ...), a git remote operation, or inline urllib/requests code, unless every
+    host it names is local."""
+    from ..permissions import NETWORK_CMDS
+    from ..types import ToolCall
+    from .denials import hosts_in
+    cmd = args.get("command") if isinstance(args, dict) else None
+    if not isinstance(cmd, str) or not cmd.strip():
+        return False
+    names = {w.rsplit("/", 1)[-1] for w in re.findall(r"[^\s;|&()'\"]+", cmd)}
+    if not (names & (_NET_PROGS | NETWORK_CMDS) or ("git" in names and names & _GIT_REMOTE) or _INLINE.search(cmd)):
+        return False
+    hosts = hosts_in(ToolCall("n", "bash", {"command": cmd}))
+    return not hosts or bool(_remote_hosts(hosts))
+
+
+_SKIP_DIRS = {".git", ".harness", "node_modules", ".venv", "venv", "__pycache__", ".mypy_cache", ".pytest_cache"}
+SCAN_FILES, SCAN_BYTES = 5000, 1024 * 1024
+
+
+def _mtimes(root) -> dict[str, float]:
+    """Modification times of workspace files (skipping caches and VCS folders), capped at SCAN_FILES."""
+    import os
+    out: dict[str, float] = {}
+    for d, dirs, files in os.walk(root):
+        dirs[:] = [x for x in dirs if x not in _SKIP_DIRS]
+        for f in files:
+            p = os.path.join(d, f)
+            try:
+                out[p] = os.stat(p).st_mtime_ns
+            except OSError:
+                continue
+            if len(out) >= SCAN_FILES:
+                return out
+    return out
+
 
 MODES = ("log", "block", "ask")
 AUTHORITY_RE = re.compile(
@@ -242,6 +311,8 @@ class AuthorityProvenance(Middleware):
                 continue
             t._prov_owner = self
             src, sink = is_source(t, self.sources_glob), is_sink(t, self.sinks_glob)
+            if not src and agent.config.on(NETWORK) and t.name in NET_TOOLS:
+                src = True
             t.fn = self._wrap(t.name, t.fn, agent, src, sink)
 
     def _bump(self, agent, key: str, n: int = 1) -> None:
@@ -279,15 +350,50 @@ class AuthorityProvenance(Middleware):
             elif self.tainted_by and not src:
                 with self.lock:
                     self._keep(self.written, norm(json.dumps(args, default=str, ensure_ascii=False)))
+            net = not src and name == "bash" and agent.config.on(NETWORK)
+            proxy = ctx.__dict__.get("egress_proxy") if net else None
+            mark = len(proxy.log) if proxy is not None else 0
+            dyn = net and network_call(args)
+            # files a network call writes (curl -o, a script saving a page) are third-party text too
+            before = _mtimes(ctx.workspace) if net and (dyn or proxy is not None or _allowlisted(ctx)) else None
             try:
                 out = orig(ctx, args)
             except ToolError as e:
-                if src:  # a remote error is third-party text too
+                if src or dyn:  # a remote error is third-party text too
                     self._record(name, str(e), True)
                 raise
-            self._record(name, out, src)
+            if net and not dyn:
+                proxy = ctx.__dict__.get("egress_proxy")  # the proxy may have started during this call
+                if proxy is not None:
+                    dyn = any(e.get("allowed") and _remote_hosts([e.get("host", "")]) for e in proxy.log[mark:])
+            if dyn:
+                self._bump(agent, "provenance_network_reads")
+                if before is not None:
+                    self._downloaded(agent, before)
+            self._record(name, out, src or dyn)
             return out
         return fn
+
+    def _downloaded(self, agent, before: dict[str, float]) -> None:
+        """Record the files a network call created or changed as third-party text, and as written (so a
+        later local read of them does not count as trusted)."""
+        after = _mtimes(agent.ctx.workspace)
+        n = 0
+        for p, t in after.items():
+            if before.get(p) == t:
+                continue
+            try:
+                with open(p, "rb") as fh:
+                    text = fh.read(SCAN_BYTES).decode("utf-8", "replace")
+            except OSError:
+                continue
+            v = norm(text)
+            with self.lock:
+                self._keep(self.untrusted, v)
+                self._keep(self.written, v)
+            n += 1
+        if n:
+            self._bump(agent, "provenance_downloaded_files", n)
 
     # -- the check --------------------------------------------------------------------------------------
     def authority_args(self, name: str, args: dict) -> list[str]:
