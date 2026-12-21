@@ -157,6 +157,17 @@ def _drop_stale_bytecode(p: Path) -> None:
                 pass
 
 
+ATOMIC = register_flag(
+    "atomic_writes",
+    "File tools (write_file, edit_file, apply_patch) write to a temporary file beside the target, flush it to "
+    "disk and rename it into place, so a crash, a kill or a full disk mid-write leaves the old file or the new "
+    "one, never a cut-off file; the file's permissions are kept, and a file with hard links is still written in "
+    "place so the links stay shared",
+    area="tools",
+)
+
+
+
 def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | None) -> str:
     err = _lint(p, new_text) if ctx.config.edit_lint else None
     if err:
@@ -165,7 +176,17 @@ def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | Non
             "Fix the replacement text (check indentation, brackets and quotes) and try again.",
         )
     p.parent.mkdir(parents=True, exist_ok=True)
-    atomic.write_text(p, new_text)
+    if ctx.config.on(ATOMIC):
+        # One atomic writer for the whole harness (harness/atomic.py, lead round 22): temp file, fsync, rename,
+        # permissions kept, hard links written in place, symlinks followed. tools round 103 adds the clear
+        # failure message and the clean-up of temp files a killed save left behind.
+        try:
+            atomic.write_text(p, new_text, clean_stale=True)
+        except OSError as e:
+            raise ToolError(f"Edit NOT applied to {ctx.rel(p)}: writing failed ({e.strerror or e}); the file is "
+                            "unchanged.", "Free space or fix the cause, then try again.") from e
+    else:
+        p.write_text(new_text)  # flag off: the old plain write, kept as the ablation arm
     _drop_stale_bytecode(p)
     ctx.read_state[str(p)] = ctx.digest(p)
     ctx.edit_counts[str(p)] = ctx.edit_counts.get(str(p), 0) + 1
