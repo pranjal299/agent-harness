@@ -111,7 +111,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             break
         success, grader_error = safe_check(task, ws, res) if res else (False, None)
         task_metrics = task.metrics(ws) if hasattr(task, "metrics") else {}
-        return {
+        rec = {
             "family": task.family, "seed": seed, "repeat": repeat, "profile": profile,
             "success": success, "grader_error": grader_error, "grader_version": grader_version(task), "finished": bool(res and res.finished),
             "error": res.error if res else "crashed out of budget",
@@ -124,11 +124,14 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             "claims": claim_metrics(claims, success),
             **({"sessions": n_sessions} if max_sessions > 1 else {}),
         }
+        rec["exit_reason"] = exit_reason(rec)
+        rec["exit_mismatch"] = exit_mismatches(rec)
+        return rec
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
                 "error": "HARNESS BUG: " + traceback.format_exc(limit=6), "steps": 0, "crashes": 0,
                 "input_tokens": 0, "cache_read": 0, "output_tokens": 0, "cost": 0.0, "cache_ratio": 0.0,
-                "sim_time": 0.0, "stats": {}, "events": {}}
+                "sim_time": 0.0, "stats": {}, "events": {}, "exit_reason": "harness_bug", "exit_mismatch": []}
     finally:
         if not keep_ws:
             shutil.rmtree(ws, ignore_errors=True)
@@ -152,6 +155,42 @@ def _spy_claims(agent, task, ws: Path, claims: list) -> None:
         return ok, report
 
     agent.verify = verify
+
+
+EXIT_REASONS = ("done_right", "done_wrong", "step_cap", "context_overflow", "model_error", "crashed",
+                "grader_error", "harness_bug", "other_error")
+
+
+def exit_reason(r: dict) -> str:
+    """How an episode ended, from its record (benchmark trace audit: tag each run's ending before reading scores).
+    done_wrong is a run that claimed done and was accepted by the harness but failed the grader."""
+    err = r.get("error") or ""
+    if err.startswith("HARNESS BUG"):
+        return "harness_bug"
+    if r.get("grader_error"):
+        return "grader_error"
+    if r.get("finished"):
+        return "done_right" if r.get("success") else "done_wrong"
+    if err == "step budget exhausted":
+        return "step_cap"
+    if err.startswith("context overflow"):
+        return "context_overflow"
+    if err.startswith("model error"):
+        return "model_error"
+    if err.startswith("crashed"):
+        return "crashed"
+    return "other_error"
+
+
+def exit_mismatches(r: dict) -> list[str]:
+    """Endings that disagree with the grade, worth reading first: a pass from a run that never finished (the
+    grader scores the files, not the exit, which is a choice to know about), or an error together with a pass."""
+    out = []
+    if r.get("success") and not r.get("finished"):
+        out.append("pass_without_finish")
+    if r.get("success") and exit_reason(r) in ("harness_bug", "grader_error"):
+        out.append("pass_with_error")
+    return out
 
 
 def claim_metrics(claims: list, success: bool) -> dict:

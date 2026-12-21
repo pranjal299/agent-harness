@@ -121,7 +121,13 @@ def efficiency(eps: list[dict], cfg: str) -> dict:
     steps = sum(e.get("steps", 0) for e in rows)
     failed_steps = sum(e.get("steps", 0) for e in rows if not e["success"])
     cost = sum(e.get("cost", 0.0) for e in rows)
-    return {"episodes": len(rows), "solved": solved,
+    from evals.runner import exit_reason
+
+    reasons: dict[str, int] = {}
+    for e in rows:
+        k = e.get("exit_reason") or exit_reason(e)
+        reasons[k] = reasons.get(k, 0) + 1
+    return {"episodes": len(rows), "solved": solved, "exit_reasons": reasons,
             "steps_per_solved": steps / solved if solved else None,
             "cost_per_solved": cost / solved if solved else None,
             "failed_steps_share": failed_steps / steps if steps else 0.0}
@@ -212,7 +218,13 @@ def _fmt_eff(eff: dict | None) -> str:
         return "n/a" if x is None else f.format(x)
     return (f'\nper solved task: steps {n(b["steps_per_solved"], "{:.1f}")} -> {n(c["steps_per_solved"], "{:.1f}")}, '
             f'cost {n(b["cost_per_solved"], "${:.4f}")} -> {n(c["cost_per_solved"], "${:.4f}")}; '
-            f'steps on failed runs {b["failed_steps_share"]:.0%} -> {c["failed_steps_share"]:.0%}')
+            f'steps on failed runs {b["failed_steps_share"]:.0%} -> {c["failed_steps_share"]:.0%}'
+            + (f'\nendings: {_fmt_reasons(b.get("exit_reasons"))} -> {_fmt_reasons(c.get("exit_reasons"))}'
+               if b.get("exit_reasons") or c.get("exit_reasons") else ''))
+
+
+def _fmt_reasons(r: dict | None) -> str:
+    return ", ".join(f"{k} {n}" for k, n in sorted((r or {}).items(), key=lambda kv: -kv[1])) or "none"
 
 
 def main(argv=None) -> None:

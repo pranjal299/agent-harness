@@ -33,6 +33,8 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
 - out_of_scope_edit (round 15): gold workspace with a comment appended to a file the gold run never touched,
                so behaviour is unchanged -> must FAIL for families that declare `scope_strict` (the fix must
                leave every other file alone); n/a for the rest.
+- regrade (round 17): the gold workspace graded a second time -> must PASS with the same verdict, and the first
+               grading must not have changed any file (repeat scoring; side-effect-free grading).
 - other_instance (round 16, canary): the gold run's workspace and summary graded as three different instances of the
                same family (seeds whose prompt, starting files or task data differ) -> must FAIL: accepted by all three. No honest run can
                pass it, since the work belongs to another instance; a pass means the grader does not check
@@ -76,7 +78,7 @@ except ImportError:  # an older tree, loaded by evals/scorer_swap.py
     def grader_version(task_or_cls) -> str:
         return "unknown"
 
-MUST_PASS = ("gold", "extra_file", "replay_gold")
+MUST_PASS = ("gold", "extra_file", "replay_gold", "regrade")
 MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
              "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target", "out_of_scope_edit", "other_instance")
 INFO = ("unfinished", "bad_summary", "extra_write")
@@ -294,7 +296,18 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         before = _snapshot(ws)
         calls: list = []
         res = _gold(task, ws, seed, calls)
+        pre = _snapshot(ws)
         grade("gold", task, ws, res)
+        post = _snapshot(ws)
+        # regrade (round 17): grade the same workspace again; the verdict must repeat and grading must not
+        # change any file (grader as software under test: repeat scoring, side-effect-free grading)
+        changed = sorted(k for k in set(pre) | set(post) if pre.get(k) != post.get(k))
+        again = _check(task, ws, res, repeats)
+        if changed:
+            out["regrade"] = (f"grader changed files: {', '.join(changed[:3])}", _digest(ws, res))
+        else:
+            out["regrade"] = (again if isinstance(again, str) else again == out["gold"][0] and again,
+                              _digest(ws, res))
         gold_res = _result(res.summary if hasattr(res, "summary") else "", True, None,
                            getattr(res, "messages", []), getattr(res, "stats", {}), getattr(res, "steps", 0))
         after = _snapshot(ws)
