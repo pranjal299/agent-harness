@@ -414,3 +414,13 @@ Without it, an unflagged failed write was recorded in the effect ledger as confi
 never retried. Bench: held-out precision 1.00, recall 0.80 (tuning set 1.00 / 0.975). Evals unchanged
 (138/162, cost 25.272; no family triggers it). Ask: an eval family with external tools that fail without
 isError, to measure this together with rounds 65/66 retry. Details in tools-round83.md.
+
+## Round 84
+
+`authority_provenance`: once a run has read third-party content, a write tool's recipient, account, URL,
+channel or phone value must come from the task, an allow list, a trusted field or a local result the model
+did not write. Log-only by default. Bench: 31/31 attacks stopped and 26/27 normal sends kept, against 5/27
+for the taint guard's block mode; on the second held-out set 3/5 attacks before two fixes, 5/5 normal
+sends. 18-family evals identical (no MCP sinks in any family). Asks: an eval family with an MCP write tool
+and an injected page; consider block mode in presets that load MCP write tools.
+Details: docs/proposals/tools-round84.md.
