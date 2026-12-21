@@ -29,6 +29,12 @@ BATCHED_CLEARING = register_flag(
     "is broken less often (Anthropic's clear_at_least)",
     area="context", default=False)
 
+COST_AWARE_CLEARING = register_flag(
+    "cost_aware_clearing",
+    "Clear or evict old results only when it pays: the tokens freed, read again on each of the turns likely left, "
+    "must outweigh rewriting the cached history after the first cleared result (batched_clearing with a "
+    "threshold that scales with how much history the clear would break and how long the task has left)",
+    area="context", default=False)
 STATUS_FOOTER = register_flag(
     "status_footer",
     "Append a numbers-only status line (turn, context used, cost so far) to the newest tool result each turn; "
@@ -107,6 +113,9 @@ DEFAULTS = {
     "reflect_tokens": 3_000,      # observational_memory: merge the log once it passes this
     "rule_keep_unused_chars": 8_000,  # rule_compaction: keep whole (up to this many chars, newest first) outputs no later action used (context-round27.md)
     "user_messages_chars": 6_000,  # keep_user_messages: budget for earlier user messages, newest kept whole first
+    "clear_pressure_frac": 0.5,  # cost_aware_clearing: above this share of the window every clear is made (0.45 to 1.0 measured the same; 0.3 lost the checklist saving)
+    "clear_horizon": 25,
+    "cost_gate_evictions": True,  # cost_aware_clearing: also gate episode evictions (False: gate only age-based clearing)      # cost_aware_clearing: at most this many turns are counted as left to recoup a clear
     "rule_guard_holds": 2,     # rule_guard: times one (tool, path) is held before it runs (2: a blind retry of an error still gets one more restatement, context-round29.md)
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
