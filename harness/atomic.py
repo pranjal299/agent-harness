@@ -11,12 +11,15 @@ temporary file behind; `is_temp` lets a folder listing skip it.
 """
 from __future__ import annotations
 
+import glob
 import os
 import stat
 import tempfile
+import time
 from pathlib import Path
 
 TMP_SUFFIX = ".hx-tmp"
+STALE_S = 60
 
 _UMASK = os.umask(0)
 os.umask(_UMASK)
@@ -41,7 +44,8 @@ def _fsync_dir(d: Path) -> None:
         os.close(fd)
 
 
-def write_text(path: str | os.PathLike, text: str, encoding: str | None = None, *, durable: bool = True) -> None:
+def write_text(path: str | os.PathLike, text: str, encoding: str | None = None, *, durable: bool = True,
+               clean_stale: bool = False) -> None:
     """Replace the file at `path` with `text` in one step.
 
     A symlink is followed, so the link stays and its target is replaced. A file with more than one hard
@@ -56,6 +60,13 @@ def write_text(path: str | os.PathLike, text: str, encoding: str | None = None, 
         st = os.stat(p)
     except FileNotFoundError:
         st = None
+    if clean_stale:  # temp files of this target left by a save that was killed, over a minute old
+        for old in p.parent.glob("." + glob.escape(p.name) + ".*" + TMP_SUFFIX):
+            try:
+                if time.time() - old.stat().st_mtime > STALE_S:
+                    old.unlink()
+            except OSError:
+                pass
     if st is not None and st.st_nlink > 1:
         with open(p, "w", encoding=encoding) as f:
             f.write(text)

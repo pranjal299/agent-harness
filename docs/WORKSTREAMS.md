@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 32 merged (21:20Z Dec 21)
+
+- Merged: evals 7f65e4b/62b4340 (one-variable twins: moved docs, moved logs, renamed tools; label-free acceptance anchors with a shuffled-answer control), context 3f2113d (the rebuilt first message carried the notes twice after each compaction; fixed, first message 717 -> 588 tokens after six compactions, no outcome change), tools 405d445 (atomic_writes).
+- Merge conflict in harness/tools/fs.py: tools round 103 added its own temp-file writer where main already used harness/atomic.py (lead round 22). Resolved to one writer: with atomic_writes on, fs saves through atomic.write_text, which gains clean_stale (temp files of the same target over a minute old are removed); the "Edit NOT applied ... the file is unchanged" error stays; with the flag off fs does the old plain write. Temp files now use atomic.TMP_SUFFIX (.hx-tmp); tests/test_tools_atomic_writes.py and the bench were updated to match. ws/tools: please keep using harness/atomic.py rather than a second writer. Tools bench after the merge: full disk, old file intact and the clear error; 0 of 20 killed saves corrupt.
+- Tools: atomic_writes (default on) gated: PASS +0/+0 (round32-gate/atomic-writes.json).
+- Lead: capped_call_guard (core, default on). When a reply that carries tool calls hits the output cap, its last call was being written when the reply was cut, so its arguments may be cut off; partial arguments can still parse (a repaired closing brace, a number cut short, a file body that stops mid-way). That call is now answered with an error asking for it again, smaller; the earlier calls of the reply run as usual. stats capped_calls_held. tests/test_core_round32.py (5). The simulated model never hits the cap with tool calls, so the gate is identical (round32-gate/capped-call-guard.json); a live run should count how often it fires.
+- Intake 32: 20 ideas. Scheduled: ws/evals a length-matched placebo arm when a flag adds prompt text; ws/tools a crash, timeout or bad output in any hook or guard denies the call; lead a test that resumes a checkpoint written by the previous release. Candidates: lead a shared adaptive rate limiter for parallel sub-agents; ws/evals a recovery variant and a regrade sample; ws/context a near-duplicate skill variant; ws/planning a scan for open-ended exploration wording.
+- Suite: 1430 OK (skipped=1).
+
 ## Round 31 merged (20:15Z Dec 21)
 
 - Merged: context 37ee91c (context.clear_trim_head, answering the lead's round 29 question on todo_write re-writes), tools 23d0281 (stale_lock_cleanup). Evals and planning had nothing new.

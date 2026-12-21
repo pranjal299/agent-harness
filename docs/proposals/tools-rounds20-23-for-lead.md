@@ -524,3 +524,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 102
 `stale_lock_cleanup` (stalelock.py): git lock files that no running process holds open are removed before and after bash calls and at start, so a command killed by a timeout or a crash doesn't leave git refusing to run. Bench: commits after the fault 0/4 before, 4/4 now; held locks and project lock files untouched; evals unchanged.
+
+## Round 103
+`atomic_writes` (fs.py `_write_checked`): file tools save through temp file + fsync + rename, keeping permissions, hard links and symlinks. Full-disk bench: old file intact and a clear "not applied" message instead of a cut-off file; kill-mid-write never hit the window either way (30 trials); evals unchanged; 0.46 ms vs 0.11 ms per small save.

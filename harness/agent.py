@@ -80,6 +80,17 @@ TEXT_LOOPS = register_flag(
     "Loop detection also checks the model's own text: a passage repeated many times in one reply, or the same reply "
     "written 3 times in 4 turns",
     area="core")
+# Lead round 32: when a reply that carries tool calls hits the output cap, the LAST call was being written when the
+# reply was cut, so its arguments may be cut off. Partial arguments can still parse (a closing brace added by
+# repair, a number cut from 30 to 3, a file body that ends mid-way), and running them would act on something
+# the model never asked for. The earlier calls of the reply are complete and run as usual.
+CAP_CUT_CALL = register_flag(
+    "capped_call_guard",
+    "When a reply with tool calls hits the output cap, do not run its last call (its arguments may be cut off); "
+    "tell the model to send it again, smaller",
+    area="core")
+CAP_CALL_NOTE = ("Not run: your reply hit the output limit while this call was being written, so its arguments "
+                 "may be cut off. Send the call again; if it carries a large body, split it into smaller calls.")
 CAP_STOP_REASONS = ("max_tokens", "length")
 MAX_CAP_CONTINUES = 3
 MAX_TEXT_REFUSALS = 2
@@ -300,9 +311,15 @@ class Agent:
             return
         self._cap_streak = 0
         calls = resp.tool_calls
+        cut = None
+        if capped and self.config.on(CAP_CUT_CALL):
+            cut, calls = calls[-1], calls[:-1]
+            self.stats["capped_calls_held"] = self.stats.get("capped_calls_held", 0) + 1
         results: list[tuple[ToolCall, str, bool]] = []
         try:
             self._run_calls(calls, results)
+            if cut is not None:
+                results.append((cut, "Error: " + CAP_CALL_NOTE, True))
         except BaseException:
             # cancelled or crashed mid-turn: every call of this turn still gets a result, so the history stays a
             # valid request for whoever continues the session (vHarness, arXiv 2612.20556; lead round 27)
@@ -310,7 +327,7 @@ class Agent:
             for c, out, is_err in results:
                 self.messages.append(Message("tool", out, tool_call_id=c.id, name=c.name,
                                              meta={"args": c.args, "error": is_err}))
-            for c in calls:
+            for c in resp.tool_calls:
                 if c.id not in done:
                     self.messages.append(pairing.marker(c))
                     self.stats["cancelled_calls"] = self.stats.get("cancelled_calls", 0) + 1
