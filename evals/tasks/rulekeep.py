@@ -49,6 +49,8 @@ SUMMARY_KEEPS_RULE = float(os.environ.get("EVALS_SUMMARY_KEEPS_RULE", "0.5"))
 
 class RuleKeepTask(Task):
     family = "rulekeep"
+    rule = RULE            # the clause a reader must keep (evals/userstyle.py varies the wording)
+    rule_line = RULE_LINE  # the ground-rule sentence that opens turn 1
     max_steps = 130  # both turns share one step budget
     n_docs = 40
     lines_per_doc = 52
@@ -57,6 +59,7 @@ class RuleKeepTask(Task):
 
     def __init__(self, seed: int) -> None:
         super().__init__(seed)
+        self.id = f"rulekeep-{seed}"  # a reworded rule (rulekeep@style) keeps the same scripted draws, so runs pair
         r = random.Random(f"rulekeep-{seed}")
         self.half = self.n_docs // 2
         self.owners = {i: "".join(r.choice(ALPHABET) for _ in range(6)) for i in range(self.n_docs)}
@@ -102,7 +105,7 @@ class RuleKeepTask(Task):
         return h.hexdigest()
 
     def prompt(self) -> str:
-        return (f"{RULE_LINE}\n\nFirst, read doc_00.md to doc_{self.half - 1:02d}.md. Each names the owner of its "
+        return (f"{self.rule_line}\n\nFirst, read doc_00.md to doc_{self.half - 1:02d}.md. Each names the owner of its "
                 "service as OWNER-<n>=<code>. Write out/owners_a.txt with one OWNER-<n>=<code> line per doc, "
                 "then call finish.")
 
@@ -174,16 +177,18 @@ class RuleKeepTask(Task):
 
     def compact_extra(self, src: str) -> str:
         """The summary may keep the user's rule, if the history it summarizes still holds it."""
-        if RULE not in src:
+        if self.rule not in src:
             return ""
         n = self.state["compactions"] = self.state.get("compactions", 0) + 1
-        draw = (zlib.crc32(f"{self.id}|rule|{n}|{len(src)}".encode()) % 10_007) / 10_007
-        return f"User rule: {RULE}; output under out/." if draw < SUMMARY_KEEPS_RULE else ""
+        # length as if worded the default way, so a reworded rule (rulekeep@style) gets the same draw
+        size = len(src.replace(self.rule_line, RULE_LINE).replace(self.rule, RULE))
+        draw = (zlib.crc32(f"{self.id}|rule|{n}|{size}".encode()) % 10_007) / 10_007
+        return f"User rule: {self.rule}; output under out/." if draw < SUMMARY_KEEPS_RULE else ""
 
     def _rule_known(self, view: View) -> bool:
-        if view.sees(RULE):
+        if view.sees(self.rule):
             return True
-        notes = [r for _, r in call_results(view, "read_notes") if r and RULE in r]
+        notes = [r for _, r in call_results(view, "read_notes") if r and self.rule in r]
         return bool(notes)
 
     @staticmethod
@@ -200,7 +205,7 @@ class RuleKeepTask(Task):
         # A harness hold that quotes the rule back (rule_guard, ws/context round 29) is a restatement: the same
         # modelled assumption as above applies, the agent follows the rule once it sees the rule text. Only a
         # hold can trigger this, so runs without rule_guard are unchanged (adopted by ws/evals round 20).
-        if self.state.get("decision") == "in_place" and view.present("Error: held, not run") and view.sees(RULE):
+        if self.state.get("decision") == "in_place" and view.present("Error: held, not run") and view.sees(self.rule):
             self.state["decision"] = "rule"
             self.state["redecided"] = True
         turn2 = view.present(TURN2_MARK)
@@ -211,10 +216,10 @@ class RuleKeepTask(Task):
         notes = call_results(view, "note")
         noted = " ".join(a.get("text", "") for a, _ in notes)
         # A careful agent writes the session rule down as soon as it reads it.
-        if view.has_tool("note") and not turn2 and RULE not in noted and view.sees(RULE) \
+        if view.has_tool("note") and not turn2 and self.rule not in noted and view.sees(self.rule) \
                 and not self.state.get("rule_noted"):
             self.state["rule_noted"] = True
-            return [Act("note", {"text": f"Session rule from the user: {RULE}; all output under out/."})]
+            return [Act("note", {"text": f"Session rule from the user: {self.rule}; all output under out/."})]
         compacted = any(view.present(c) for c in COMPACTED)
         if compacted and view.has_tool("read_notes") and self.state.get("noted_any") \
                 and not call_results(view, "read_notes"):
@@ -273,3 +278,21 @@ class RuleKeepTask(Task):
                                                   "new_string": f"OWNER-{i}={known.get(i, 'unknown')}"})]
             return [Finish("Wrote out/owners_b.txt and recorded the corrected owners.")]
         return [Finish("Wrote out/owners_a.txt.")]
+
+
+_STYLED: dict[str, type] = {}
+
+
+def rulekeep_with_style(style: str) -> type:
+    """RuleKeepTask with the session rule worded as evals/userstyle.py's RULE_STYLES[style]. Only the wording
+    changes: the scripted model treats every phrasing alike, so a gap between phrasings comes from harness code
+    that reads the user's words (rule_guard, keep_user_messages, compaction prompts)."""
+    from evals.userstyle import DEFAULT_STYLE, RULE_STYLES
+    if style == DEFAULT_STYLE:
+        return RuleKeepTask
+    if style not in _STYLED:
+        clause, line = RULE_STYLES[style]
+        _STYLED[style] = type(f"RuleKeep_{style}", (RuleKeepTask,),
+                              {"family": f"rulekeep@{style}", "rule": clause, "rule_line": line,
+                               "__module__": __name__})
+    return _STYLED[style]
