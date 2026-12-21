@@ -1,7 +1,7 @@
 """Critic review: a second model call, with a fresh short context, reviews a completion claim.
 
-The reviewer sees only the task, the agent's summary and a little evidence (files changed, the
-last tool results), so it is not anchored by the worker's reasoning. If it answers REVISE, the
+The reviewer sees only the task and a little evidence (files changed, the last tool results), so
+it is not anchored by the worker's reasoning or by its own claims (round 22, see CLAIM_TOOLS). If it answers REVISE, the
 completion is refused with its reason. Evaluator-optimizer pattern (Anthropic, "Building
 effective agents"); self-refine / Reflexion; planner-generator-evaluator split in Anthropic's
 long-running harness write-up.
@@ -18,6 +18,8 @@ Parameters (HarnessConfig.extra):
     critic_review.trajectory_chars  default 24000
     critic_review.with_verifier     default False (skip when the task has an executable verifier)
     critic_review.max_mech          default 4   mechanical refusals in a row with no progress (requirements mode)
+    critic_review.summary           default "omit" (round 22): the agent's own finish summary is not
+                                    shown to the reviewer; "include" shows it, as before round 22
     critic_review.mode              default "requirements" (round 4): the reviewer works from the
                                     request's own list (see the class docstring); "free" is the
                                     round 1 one-line critique. No list in the request: free.
@@ -41,18 +43,37 @@ REVIEW_SYSTEM = (
     "Only say REVISE for a concrete, checkable problem.")
 
 
+# Round 22 (confirmation bias in tool-using judges, arXiv 2611.05662: one false pre-screen note
+# flipped up to 40% of correct verdicts): the reviewer sees what the run did, never what the agent
+# says about it. Left out: the finish summary (unless critic_review.summary=include), the agent's
+# prose, the results of tools whose output is the agent's own words (its to-do list, its notes, a
+# helper's report), and the harness notes appended after a tool result (the plan restated with its
+# done marks, nudges).
+CLAIM_TOOLS = frozenset({"todo_write", "note", "read_notes", "finish", "spawn_subagent", "spawn_subagents"})
+_TAIL = re.compile(r"\n\n(?:\[plan\] Goal:|\[harness\])")
+
+
+def observed(m) -> str | None:
+    """A tool result as evidence: None for the agent's own words, harness notes cut off."""
+    if m.role != "tool" or m.name in CLAIM_TOOLS:
+        return None
+    hit = _TAIL.search(m.content)
+    return m.content[:hit.start()] if hit else m.content
+
+
 def trajectory(agent, chars: int) -> str:
     lines = []
     for m in agent.messages[1:]:
         if m.role == "assistant":
             for c in m.tool_calls:
-                lines.append(f"> {c.name} {str(c.args)[:300]}")
-            if m.content:
-                lines.append(f"> {m.content[:500]}")
+                if c.name not in CLAIM_TOOLS:
+                    lines.append(f"> {c.name} {str(c.args)[:300]}")
         elif m.role == "tool":
-            lines.append(f"[{m.name}] {m.content[:1500]}")
-        else:
-            lines.append(f"[{m.role}] {m.content[:500]}")
+            out = observed(m)
+            if out is not None:
+                lines.append(f"[{m.name}] {out[:1500]}")
+        elif m.role == "user" and not m.content.startswith(("[harness]", "[plan]")):
+            lines.append(f"[user] {m.content[:500]}")  # a later turn of the user's, not a harness note
     text = "\n".join(lines)
     return text[-chars:]
 
@@ -85,9 +106,10 @@ def evidence(agent, chars: int) -> str:
     used = sum(len(p) for p in parts)
     tail = []
     for m in reversed(agent.messages):
-        if m.role != "tool":
+        out = observed(m)
+        if out is None:
             continue
-        c = f"[{m.name}] {m.content[:300]}"
+        c = f"[{m.name}] {out[:300]}"
         if used + len(c) > chars:
             break
         tail.append(c)
@@ -150,8 +172,10 @@ class CriticReview(Middleware):
             ev = trajectory(agent, int(cfg.get("critic_review.trajectory_chars", 24000)))
         else:
             ev = evidence(agent, int(cfg.get("critic_review.evidence_chars", 2000)))
-        body = (f"<task>\n{agent.task_prompt}\n</task>\n<summary>\n{summary}\n</summary>\n"
-                f"<evidence>\n{ev}\n</evidence>")
+        body = f"<task>\n{agent.task_prompt}\n</task>\n"
+        if cfg.get("critic_review.summary", "omit") == "include":
+            body += f"<summary>\n{summary}\n</summary>\n"
+        body += f"<evidence>\n{ev}\n</evidence>"
         if reqs:
             body += "\n<requirements>\n" + "\n".join(reqs[2]) + "\n</requirements>"
         req = ModelRequest(system=REQ_SYSTEM if reqs else REVIEW_SYSTEM, messages=[Message("user", body)], tools=[],
