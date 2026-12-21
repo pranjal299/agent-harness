@@ -275,6 +275,32 @@ def cost_loo_markdown(rows: list[dict], meta: dict, rechecks: dict | None = None
     return "\n".join(out)
 
 
+def merge_maps(old: dict, mp: dict, meta: dict) -> tuple[dict, dict]:
+    """The tracked map with the families in `meta` replaced by the new rows in `mp`; the rest kept as built. The
+    merged meta lists every family and records which were added when, so a mixed base stays visible."""
+    new_fams = set(meta["families"])
+    out: dict = {}
+    for flag in set(old.get("flags", {})) | set(mp):
+        row_old, row_new = old.get("flags", {}).get(flag, {}), mp.get(flag, {})
+        row = {}
+        for key in set(row_old) | set(row_new):
+            vo, vn = row_old.get(key), row_new.get(key)
+            if isinstance(vo, dict) or isinstance(vn, dict):
+                merged = {f: v for f, v in (vo or {}).items() if f not in new_fams}
+                merged.update(vn or {})
+                row[key] = merged
+            else:
+                row[key] = vn if vn is not None else vo
+        out[flag] = row
+    om = old.get("meta", {})
+    fams = [f for f in om.get("families", []) if f not in new_fams] + list(meta["families"])
+    merged_meta = {**om, "families": fams, "episodes": om.get("episodes", 0) + meta["episodes"],
+                   "bench": {**om.get("bench", {}), **meta.get("bench", {})},
+                   "merged": om.get("merged", []) + [{"families": meta["families"], "seeds": meta["seeds"],
+                                                       "episodes": meta["episodes"], "base": meta["base"]}]}
+    return out, merged_meta
+
+
 def write_cost_loo(map_path: Path = MAP_PATH) -> str:
     """Rebuild the tracked cost-only report from the tracked map and the saved rechecks (no new episodes)."""
     from evals.recheck import load as load_rechecks
@@ -298,6 +324,8 @@ def main(argv=None) -> None:
     ap.add_argument("--workers", type=int, default=4)
     ap.add_argument("--out", type=Path, default=Path("results/sensitivity"))
     ap.add_argument("--save", action="store_true", help="also write the tracked map the gate reads")
+    ap.add_argument("--merge", action="store_true",
+                    help="with --save: add these families' rows to the tracked map instead of replacing it")
     a = ap.parse_args(argv)
     from evals.ablate import run
     from evals.suite import FAMILIES
@@ -318,6 +346,10 @@ def main(argv=None) -> None:
     (a.out / "cost_loo.md").write_text(loo)
     (a.out / "map.json").write_text(json.dumps({"meta": meta, "flags": mp}, indent=1))
     (a.out / "map.md").write_text(markdown(mp, meta))
+    if a.save and a.merge and MAP_PATH.exists():
+        mp, meta = merge_maps(json.loads(MAP_PATH.read_text()), mp, meta)
+        loo = cost_loo_markdown(cost_loo(mp, meta["families"]), {**meta, "bench": {f: bench_for(f) for f in mp}},
+                                load_rechecks())
     if a.save:
         MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
         MAP_PATH.write_text(json.dumps({"meta": meta, "flags": mp}, indent=1, sort_keys=True) + "\n")

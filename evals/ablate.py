@@ -61,11 +61,11 @@ def _job(args: tuple) -> dict:
     family, seed, repeat, cfg_name, profile = args
     _import_packages()
     from evals.runner import run_episode
-    from evals.suite import FAMILIES, config_by_name
+    from evals.suite import EXTRA_FAMILIES, FAMILIES, config_by_name
     from evals.userstyle import style_family
 
     t0 = time.perf_counter()
-    cls = FAMILIES.get(family) or style_family(family)
+    cls = FAMILIES.get(family) or EXTRA_FAMILIES.get(family) or style_family(family)
     if cls is None:
         raise KeyError(f"unknown family {family!r}")
     r = run_episode(cls, seed, config_by_name(cfg_name), profile, repeat=repeat)
