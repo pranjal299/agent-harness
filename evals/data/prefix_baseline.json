@@ -1,0 +1,65 @@
+{
+ "full/mid": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ },
+ "full/strong": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ },
+ "full/weak": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ },
+ "minimal/mid": {
+  "first_message": 6,
+  "n_tools": 7,
+  "system": 114,
+  "tools": 482,
+  "total": 602
+ },
+ "minimal/strong": {
+  "first_message": 6,
+  "n_tools": 7,
+  "system": 114,
+  "tools": 482,
+  "total": 602
+ },
+ "minimal/weak": {
+  "first_message": 6,
+  "n_tools": 7,
+  "system": 114,
+  "tools": 482,
+  "total": 602
+ },
+ "recommended/mid": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ },
+ "recommended/strong": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ },
+ "recommended/weak": {
+  "first_message": 20,
+  "n_tools": 14,
+  "system": 381,
+  "tools": 1386,
+  "total": 1787
+ }
+}

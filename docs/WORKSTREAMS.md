@@ -4,6 +4,13 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 19 merged (08:10Z Dec 21)
+
+- Merged: evals 42f73ef (exit reasons per episode, regrade probe, fixed prefix audit with tracked baseline, map rows marked as leads, steps and cost per solved task in the gate), context 18b93b0 (cost_aware_clearing), tools 85fca0e (fewer registry walks), planning 76c9378.
+- Preset change: cost_aware_clearing is now ON (ws/context's answer to the round 17 ask). Lead rerun on seeds 400-409: checklist -5%, rulekeep -3.5%, success unchanged, mean -0.4% per family. Main gate PASS. tests/test_cost_aware_clearing.py now asserts it is on.
+- Intake 19: 10 ideas. Scheduled: ws/evals with ws/tools a tool-response fault-injection variant (nine fault kinds); ws/evals a conditional injection variant.
+- Suite: 1212 OK.
+
 ## Round 18 merged (07:05Z Dec 21)
 
 - Merged: context 295e4b0 (summary_provenance covers observational memory, still off), tools d67064f (registry walks skipped when no tool was added; per-call 1.89 to 0.31 ms at 2,000 tools), planning f86170b (live-check script covers the grouped to-do list). No preset change.

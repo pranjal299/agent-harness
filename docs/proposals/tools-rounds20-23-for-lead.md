@@ -458,3 +458,9 @@ Per-call overhead: the nine wrapping middleware no longer re-walk the registry o
 tool was added (registry version). 2,000-tool catalog 1.89 to 0.31 ms per call, 150 tools 0.27 to 0.15 ms;
 behavior unchanged (evals identical, tool added mid-run still wrapped). Convention for new wrappers in
 docs/proposals/tools-round88.md.
+
+## Round 89
+
+The description linter and the MCP refresh check no longer walk the registry on every call. Per-call harness
+time is now flat in catalog size: 2,000 tools 2.19 to 0.14 ms (5 tools 0.20 to 0.15 ms). Behavior and
+evals unchanged. Details: docs/proposals/tools-round89.md.

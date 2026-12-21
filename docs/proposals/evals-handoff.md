@@ -249,3 +249,19 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   ws/context.
 - bugfix graders fail out-of-scope file changes; audit probe out_of_scope_edit. No earlier verdict changes.
   Details: docs/proposals/evals-round15-cost-loo-scope.md.
+
+## Round 16 handoff: leads, recheck, canary, efficiency
+
+- `python -m evals.recheck --leads --save` reruns every lead from the cost-only report on seeds 0-29 and
+  100-129; the report marks each row. No 2-seed success change held; cost changes did.
+- Audit probe `other_instance` (must fail): gold work graded as three other instances. All 21 families reject it.
+- Gate prints steps and cost per solved task and the share of steps on failed runs (report only).
+  Details: docs/proposals/evals-round16-leads-canary-efficiency.md.
+
+## Round 17 handoff: exits, regrade, fixed prefix
+
+- Episodes carry exit_reason and exit_mismatch; `python -m evals.exits` summarizes; the gate prints endings.
+  About half of weak's bugfix_hard passes never finished (step cap after a correct fix): should a pass need a finish?
+- Audit probe `regrade` (must pass): same verdict on a second grading, no file changed. All 21 families pass.
+- `python -m evals.prefix`: recommended sends 1,787 tokens before any work (78% tool schemas); a test fails on
+  growth over the tracked baseline. Details: docs/proposals/evals-round17-exits-regrade-prefix.md.

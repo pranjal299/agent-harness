@@ -113,6 +113,26 @@ def family_check(eps: list[dict], baseline: str, candidate: str, alpha: float,
     return failed, per
 
 
+def efficiency(eps: list[dict], cfg: str) -> dict:
+    """Reported beside the verdict, never part of it: steps and cost per solved task (steps per pass predicts cost
+    better than prompt size; most spend goes to failed runs), and the share of steps spent on failed runs."""
+    rows = [e for e in eps if e["config"] == cfg]
+    solved = sum(1 for e in rows if e["success"])
+    steps = sum(e.get("steps", 0) for e in rows)
+    failed_steps = sum(e.get("steps", 0) for e in rows if not e["success"])
+    cost = sum(e.get("cost", 0.0) for e in rows)
+    from evals.runner import exit_reason
+
+    reasons: dict[str, int] = {}
+    for e in rows:
+        k = e.get("exit_reason") or exit_reason(e)
+        reasons[k] = reasons.get(k, 0) + 1
+    return {"episodes": len(rows), "solved": solved, "exit_reasons": reasons,
+            "steps_per_solved": steps / solved if solved else None,
+            "cost_per_solved": cost / solved if solved else None,
+            "failed_steps_share": failed_steps / steps if steps else 0.0}
+
+
 def decide(eps: list[dict], baseline: str, candidate: str, margin: float, cost_margin: float,
            alpha: float, family_margin: float | None = 0.10) -> dict:
     """Verdict on the episodes so far. alpha is the per-look level. family_margin=None turns off the
@@ -132,7 +152,8 @@ def decide(eps: list[dict], baseline: str, candidate: str, margin: float, cost_m
     verdict = "FAIL" if "FAIL" in (succ, cost) else "PASS" if succ == cost == "PASS" else "INCONCLUSIVE"
     return {"verdict": verdict, "success": succ, "cost": cost, "pairs": s["pairs"],
             "success_delta": [s["delta"], s["lo"], s["hi"]], "cost_rel": [rel["delta"], rel["lo"], rel["hi"]],
-            "families_failed": failed, "per_family": per}
+            "families_failed": failed, "per_family": per,
+            "efficiency": {"baseline": efficiency(eps, baseline), "candidate": efficiency(eps, candidate)}}
 
 
 def run_gate(baseline: str, candidate: str, families=DEFAULT_FAMILIES, profiles=DEFAULT_PROFILES,
@@ -185,7 +206,25 @@ def _fmt(r: dict) -> str:
             f'(look {r["look"]}). success {s[0]:+.1%} [{s[1]:+.1%}, {s[2]:+.1%}] -> {r["success"]}; '
             f'cost {c[0]:+.0%} [{c[1]:+.0%}, {c[2]:+.0%}] -> {r["cost"]}'
             + (f'; worse beyond the family margin in: {", ".join(r["families_failed"])}'
-               if r.get("families_failed") else ''))
+               if r.get("families_failed") else '') + _fmt_eff(r.get("efficiency")))
+
+
+def _fmt_eff(eff: dict | None) -> str:
+    if not eff:
+        return ""
+    b, c = eff["baseline"], eff["candidate"]
+
+    def n(x, f):
+        return "n/a" if x is None else f.format(x)
+    return (f'\nper solved task: steps {n(b["steps_per_solved"], "{:.1f}")} -> {n(c["steps_per_solved"], "{:.1f}")}, '
+            f'cost {n(b["cost_per_solved"], "${:.4f}")} -> {n(c["cost_per_solved"], "${:.4f}")}; '
+            f'steps on failed runs {b["failed_steps_share"]:.0%} -> {c["failed_steps_share"]:.0%}'
+            + (f'\nendings: {_fmt_reasons(b.get("exit_reasons"))} -> {_fmt_reasons(c.get("exit_reasons"))}'
+               if b.get("exit_reasons") or c.get("exit_reasons") else ''))
+
+
+def _fmt_reasons(r: dict | None) -> str:
+    return ", ".join(f"{k} {n}" for k, n in sorted((r or {}).items(), key=lambda kv: -kv[1])) or "none"
 
 
 def main(argv=None) -> None:
