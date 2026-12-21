@@ -56,7 +56,7 @@ from pathlib import Path
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("bash_os_sandbox", "Run bash commands in an OS sandbox (unshare user+mount namespace): the whole "
                      "file system read-only except the workspace and a per-run /tmp, secret files of the real home "
@@ -239,7 +239,7 @@ class OsSandbox(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
-        if mode(agent.config) != "tainted":
+        if mode(agent.config) != "tainted" or registry_unchanged(self, agent.registry):
             return
         from . import taint
         for t in agent.registry.all():

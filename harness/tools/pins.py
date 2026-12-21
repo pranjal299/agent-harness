@@ -36,7 +36,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("mcp_schema_pins", "Remember each MCP tool's description and parameters across runs "
                      "(.harness/mcp-pins.json) and tell the model what changed since the last run (renamed, "
@@ -153,6 +153,8 @@ class SchemaPins(Middleware):
         return None
 
     def _sync(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         new_tools = [t for t in agent.registry.all()
                      if getattr(t, "mcp_client", None) is not None and id(t) not in self.seen]
         if not new_tools:
