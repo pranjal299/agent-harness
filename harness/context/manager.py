@@ -290,7 +290,11 @@ def compact(agent: "Agent") -> None:
     agent.usage.add(u)
     agent.cache.reset()
     tail = agent.messages[tail_start:]
-    summary = (anchor + "\n\nLater work:\n" + resp.text) if anchor else resp.text
+    text = resp.text
+    if provenance and param(agent.config, "check_user_claims"):
+        from harness.context import claims
+        text = claims.check(agent, text)
+    summary = (anchor + "\n\nLater work:\n" + text) if anchor else text
     if anchor:
         agent.stats["anchored_compactions"] = agent.stats.get("anchored_compactions", 0) + 1
     recent_files = list(dict.fromkeys(reversed([m.meta.get("args", {}).get("path") for m in agent.messages
