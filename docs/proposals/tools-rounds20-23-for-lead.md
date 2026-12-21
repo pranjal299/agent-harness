@@ -464,3 +464,9 @@ docs/proposals/tools-round88.md.
 The description linter and the MCP refresh check no longer walk the registry on every call. Per-call harness
 time is now flat in catalog size: 2,000 tools 2.19 to 0.14 ms (5 tools 0.20 to 0.15 ms). Behavior and
 evals unchanged. Details: docs/proposals/tools-round89.md.
+
+## Round 90
+
+search_tools' BM25 ranker now recognizes a tool named in another spelling (dashes, camelCase, upper case,
+dots) or without its namespace when that is unique: recall@1 for those forms 48-49/60 to 60/60 on two
+seeds; natural-language recall unchanged; evals unchanged. Details: docs/proposals/tools-round90.md.

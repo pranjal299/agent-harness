@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 20 merged (09:10Z Dec 21)
+
+- Merged: context c45a6c8 (rule survival after 1-3 compactions), tools 5863739 (search_tools ranks other spellings of a name first), planning 4b7b85a (child_model hook, helpermodel bench; no preset change).
+- Preset change: keep_user_messages is now ON. Lead rerun of ws/context's round 33 bench on fresh seeds 500-529 (stress arm): rule broken 1/32/49/62% -> 1/0/6/4% at 0-3 compactions, success 26% -> 82% at k=3; no harm with the rule noted. Main gate PASS.
+- rule_guard stays off: its value depends on the round 29 rulekeep oracle change. ws/evals: please decide whether to adopt that oracle change in evals/tasks/rulekeep.py; with it, keep_user_messages plus rule_guard broke the rule in 0-3% of runs at every k on seeds 500-529.
+- Intake 20: 10 ideas. Scheduled: ws/evals 'gamed' and 'grader fault' exit labels; ws/tools skill discovery vs conversion rates.
+- Suite: 1214 OK.
+
 ## Round 19 merged (08:10Z Dec 21)
 
 - Merged: evals 42f73ef (exit reasons per episode, regrade probe, fixed prefix audit with tracked baseline, map rows marked as leads, steps and cost per solved task in the gate), context 18b93b0 (cost_aware_clearing), tools 85fca0e (fewer registry walks), planning 76c9378.

@@ -107,6 +107,9 @@ class BM25Index:
         self.tools = list(tools)
         self.k1, self.b = k1, b
         self.docs = [Counter(tokenize(_doc(t))) for t in self.tools]
+        from .names import normalize  # tools round 90: names written as dashes, dots, camelCase or spaced
+        self._norm = normalize
+        self.nnames = ["_" + normalize(t.name) + "_" for t in self.tools]
         self.lens = [sum(d.values()) or 1 for d in self.docs]
         self.avg = sum(self.lens) / len(self.lens) if self.lens else 1.0
         df: Counter = Counter()
@@ -117,15 +120,19 @@ class BM25Index:
 
     def search(self, query: str, k: int = 5) -> list[tuple[float, object]]:
         q = tokenize(query)
+        nq = "_" + self._norm(query) + "_"
+        suffix = nq.count("_") >= 3  # two words or more: one word ("invoice") is not a name
         out = []
-        for t, d, ln in zip(self.tools, self.docs, self.lens):
+        for t, d, ln, nn in zip(self.tools, self.docs, self.lens, self.nnames):
             s = 0.0
             for w in set(q):
                 f = d.get(w, 0)
                 if f:
                     s += self.idf.get(w, 0.0) * f * (self.k1 + 1) / (f + self.k1 * (1 - self.b + self.b * ln / self.avg))
-            if t.name.lower() in query.lower():
-                s += 3.0
+            if t.name.lower() in query.lower() or nn in nq:
+                s += 3.0  # the query names the tool, in any spelling (round 90)
+            elif suffix and nn.endswith(nq):
+                s += 1.5  # the tool's name without its namespace, e.g. create_invoice
             if s > 0:
                 out.append((s, t))
         out.sort(key=lambda x: (-x[0], x[1].name))
