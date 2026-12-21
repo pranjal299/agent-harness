@@ -20,6 +20,11 @@ Parameters (HarnessConfig.extra):
     critic_review.max_mech          default 4   mechanical refusals in a row with no progress (requirements mode)
     critic_review.summary           default "omit" (round 22): the agent's own finish summary is not
                                     shown to the reviewer; "include" shows it, as before round 22
+    critic_review.reviewers         default 1 (round 26): independent reviewer calls on the same input
+    critic_review.revise_at         default: a majority of reviewers (1 when there is one); the
+                                    finish is sent back when at least this many answer REVISE.
+                                    Reviewer models: agent.review_models (a list, cycled) if the
+                                    caller sets it, else the agent's own model.
     critic_review.mode              default "requirements" (round 4): the reviewer works from the
                                     request's own list (see the class docstring); "free" is the
                                     round 1 one-line critique. No list in the request: free.
@@ -182,33 +187,58 @@ class CriticReview(Middleware):
                            purpose="review", max_tokens=300)
         from harness.planning.planner import aux_complete
 
-        resp = aux_complete(agent, agent.model, req)
-        if resp is None:
+        n = max(1, int(cfg.get("critic_review.reviewers", 1)))
+        need = int(cfg.get("critic_review.revise_at", n // 2 + 1))
+        models = list(getattr(agent, "review_models", None) or [agent.model])
+        revises, answered, latency = [], 0, 0.0
+        for i in range(n):
+            resp = aux_complete(agent, models[i % len(models)], req)
+            if resp is None:
+                continue  # an unavailable reviewer abstains
+            answered += 1
+            # separate prefix from the main conversation: charge as uncached input, and leave the
+            # main cache simulator alone so the next act call still hits its cache
+            agent.sub_usage.add(Usage(input_tokens=cachemod.request_tokens(req),
+                                      output_tokens=resp.usage.output_tokens))
+            latency = max(latency, resp.latency_s)  # reviewers run side by side
+            agent.stats["critic_calls"] = agent.stats.get("critic_calls", 0) + 1
+            v = self._verdict(agent, (resp.text or "").strip(), reqs)
+            if v is not None:
+                revises.append(v)
+        if not answered:
             return None  # reviewer unavailable: the finish stands, as with the reviewer off
-        # separate prefix from the main conversation: charge as uncached input, and leave the
-        # main cache simulator alone so the next act call still hits its cache
-        agent.sub_usage.add(Usage(input_tokens=cachemod.request_tokens(req),
-                                  output_tokens=resp.usage.output_tokens))
-        agent.clock.advance(resp.latency_s)
-        agent.stats["critic_calls"] = agent.stats.get("critic_calls", 0) + 1
-        verdict = (resp.text or "").strip()
-        if reqs and verdict.upper().startswith("REVISE"):
-            m = REVISE_N.match(verdict)
-            n = int(m.group(1)) if m else 0
-            if not 1 <= n <= len(reqs[0]):
-                agent.stats["critic_uncited"] = agent.stats.get("critic_uncited", 0) + 1
-                verdict = "APPROVE"
-            else:
-                verdict = f"REVISE: requirement {n} ({reqs[0][n - 1]}): {m.group(2).strip()}"
-        if not verdict.upper().startswith("REVISE"):
+        agent.clock.advance(latency)
+        if n > 1:
+            agent.stats["critic_revise_votes"] = agent.stats.get("critic_revise_votes", 0) + len(revises)
+        verdict = "APPROVE"
+        if revises and len(revises) >= min(need, answered):
+            # the reason most reviewers gave (a cited requirement counts by its number), first on a tie
+            key = lambda r: (m.group(1) if (m := re.match(r"requirement (\d+) ", r)) else r)
+            verdict = "REVISE: " + max(revises, key=lambda r: (sum(key(x) == key(r) for x in revises),
+                                                               -revises.index(r)))
+        else:
             agent.stats["critic_approvals"] = agent.stats.get("critic_approvals", 0) + 1
         if verdict.upper().startswith("REVISE"):
             self.rounds += 1
             agent.stats["critic_rejections"] = agent.stats.get("critic_rejections", 0) + 1
-            reason = verdict[6:].lstrip(" :")
-            return (False, f"[harness] A reviewer found a problem: {reason}\n"
+            reason = verdict[7:].lstrip(" :")
+            who = "A reviewer" if n == 1 else f"{len(revises)} of {answered} reviewers"
+            return (False, f"[harness] {who} found a problem: {reason}\n"
                            "Check it; fix it if it is real, then call finish again.")
         return None
+
+    def _verdict(self, agent, text: str, reqs) -> str | None:
+        """One reviewer's answer as a REVISE reason, or None for an approval."""
+        if not text.upper().startswith("REVISE"):
+            return None
+        if reqs:
+            m = REVISE_N.match(text)
+            k = int(m.group(1)) if m else 0
+            if not 1 <= k <= len(reqs[0]):
+                agent.stats["critic_uncited"] = agent.stats.get("critic_uncited", 0) + 1
+                return None
+            return f"requirement {k} ({reqs[0][k - 1]}): {m.group(2).strip()}"
+        return text[6:].lstrip(" :")
 
     def state(self):
         return {"rounds": self.rounds, "mech": self.mech, "mech_mark": self.mech_mark}

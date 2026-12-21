@@ -1,0 +1,722 @@
+{
+ "weak|off|tuning": {
+  "success": 0.23333333333333334,
+  "priced": 0.023179466666666666,
+  "per_solved": 0.09934057142857143,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   1
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "weak|off|held-out": {
+  "success": 0.23333333333333334,
+  "priced": 0.025138308333333335,
+  "per_solved": 0.10773560714285714,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   4
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "weak|1 reviewer|tuning": {
+  "success": 0.26666666666666666,
+  "priced": 0.030002928333333335,
+  "per_solved": 0.11251098125,
+  "calls": 1.0,
+  "rejections": 0.36666666666666664,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   1,
+   0
+  ]
+ },
+ "weak|1 reviewer|held-out": {
+  "success": 0.36666666666666664,
+  "priced": 0.03155079833333333,
+  "per_solved": 0.08604763181818181,
+  "calls": 1.0,
+  "rejections": 0.3,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "weak|3, majority|tuning": {
+  "success": 0.3,
+  "priced": 0.03476371166666667,
+  "per_solved": 0.1158790388888889,
+  "calls": 3.0,
+  "rejections": 0.5,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3, majority|held-out": {
+  "success": 0.3,
+  "priced": 0.03329469333333333,
+  "per_solved": 0.1109823111111111,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   0,
+   2
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3, majority, corr 0.5|tuning": {
+  "success": 0.3,
+  "priced": 0.03376088333333333,
+  "per_solved": 0.11253627777777776,
+  "calls": 3.0,
+  "rejections": 0.36666666666666664,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3, majority, corr 0.5|held-out": {
+  "success": 0.36666666666666664,
+  "priced": 0.035132181666666665,
+  "per_solved": 0.0958150409090909,
+  "calls": 3.0,
+  "rejections": 0.3,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "weak|3, any|tuning": {
+  "success": 0.3,
+  "priced": 0.03624408,
+  "per_solved": 0.1208136,
+  "calls": 3.0,
+  "rejections": 0.7,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3, any|held-out": {
+  "success": 0.43333333333333335,
+  "priced": 0.03728550333333333,
+  "per_solved": 0.08604346923076922,
+  "calls": 3.0,
+  "rejections": 0.7,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "weak|3, any, corr 0.5|tuning": {
+  "success": 0.3,
+  "priced": 0.03465552,
+  "per_solved": 0.1155184,
+  "calls": 3.0,
+  "rejections": 0.5333333333333333,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3, any, corr 0.5|held-out": {
+  "success": 0.4,
+  "priced": 0.03642333833333333,
+  "per_solved": 0.09105834583333333,
+  "calls": 3.0,
+  "rejections": 0.6,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   5,
+   0
+  ]
+ },
+ "weak|3 mixed, majority|tuning": {
+  "success": 0.3,
+  "priced": 0.041876705,
+  "per_solved": 0.13958901666666668,
+  "calls": 3.0,
+  "rejections": 0.7,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3 mixed, majority|held-out": {
+  "success": 0.43333333333333335,
+  "priced": 0.042903023333333325,
+  "per_solved": 0.0990069769230769,
+  "calls": 3.0,
+  "rejections": 0.7,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "weak|3 mixed, majority, corr 0.5|tuning": {
+  "success": 0.3,
+  "priced": 0.040248265,
+  "per_solved": 0.13416088333333331,
+  "calls": 3.0,
+  "rejections": 0.5666666666666667,
+  "vs_one": [
+   2,
+   1
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "weak|3 mixed, majority, corr 0.5|held-out": {
+  "success": 0.43333333333333335,
+  "priced": 0.04157753499999999,
+  "per_solved": 0.09594815769230768,
+  "calls": 3.0,
+  "rejections": 0.6,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "mid|off|tuning": {
+  "success": 0.4666666666666667,
+  "priced": 0.10040834,
+  "per_solved": 0.21516072857142857,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   6
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "mid|off|held-out": {
+  "success": 0.6666666666666666,
+  "priced": 0.10764335,
+  "per_solved": 0.16146502499999998,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   2
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "mid|1 reviewer|tuning": {
+  "success": 0.6666666666666666,
+  "priced": 0.12157847999999999,
+  "per_solved": 0.18236771999999998,
+  "calls": 1.0,
+  "rejections": 0.43333333333333335,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "mid|1 reviewer|held-out": {
+  "success": 0.7333333333333333,
+  "priced": 0.12063678500000001,
+  "per_solved": 0.16450470681818183,
+  "calls": 1.0,
+  "rejections": 0.3,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "mid|3, majority|tuning": {
+  "success": 0.7333333333333333,
+  "priced": 0.136570925,
+  "per_solved": 0.18623307954545457,
+  "calls": 3.0,
+  "rejections": 0.5,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   8,
+   0
+  ]
+ },
+ "mid|3, majority|held-out": {
+  "success": 0.7333333333333333,
+  "priced": 0.13410571,
+  "per_solved": 0.18287142272727272,
+  "calls": 3.0,
+  "rejections": 0.2,
+  "vs_one": [
+   1,
+   1
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "mid|3, majority, corr 0.5|tuning": {
+  "success": 0.6666666666666666,
+  "priced": 0.13324377,
+  "per_solved": 0.19986565500000003,
+  "calls": 3.0,
+  "rejections": 0.43333333333333335,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "mid|3, majority, corr 0.5|held-out": {
+  "success": 0.7333333333333333,
+  "priced": 0.131983835,
+  "per_solved": 0.17997795681818182,
+  "calls": 3.0,
+  "rejections": 0.26666666666666666,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   2,
+   0
+  ]
+ },
+ "mid|3, any|tuning": {
+  "success": 0.7333333333333333,
+  "priced": 0.136990695,
+  "per_solved": 0.18680549318181816,
+  "calls": 3.0,
+  "rejections": 0.6333333333333333,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   8,
+   0
+  ]
+ },
+ "mid|3, any|held-out": {
+  "success": 0.8666666666666667,
+  "priced": 0.14022051,
+  "per_solved": 0.16179289615384615,
+  "calls": 3.0,
+  "rejections": 0.5333333333333333,
+  "vs_one": [
+   4,
+   0
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "mid|3, any, corr 0.5|tuning": {
+  "success": 0.7,
+  "priced": 0.13448879,
+  "per_solved": 0.19212684285714288,
+  "calls": 3.0,
+  "rejections": 0.5666666666666667,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   7,
+   0
+  ]
+ },
+ "mid|3, any, corr 0.5|held-out": {
+  "success": 0.8333333333333334,
+  "priced": 0.13871718,
+  "per_solved": 0.166460616,
+  "calls": 3.0,
+  "rejections": 0.43333333333333335,
+  "vs_one": [
+   3,
+   0
+  ],
+  "vs_off": [
+   5,
+   0
+  ]
+ },
+ "mid|3 mixed, majority|tuning": {
+  "success": 0.7,
+  "priced": 0.134188875,
+  "per_solved": 0.19169839285714288,
+  "calls": 3.0,
+  "rejections": 0.5,
+  "vs_one": [
+   2,
+   1
+  ],
+  "vs_off": [
+   7,
+   0
+  ]
+ },
+ "mid|3 mixed, majority|held-out": {
+  "success": 0.8333333333333334,
+  "priced": 0.13858747,
+  "per_solved": 0.16630496399999997,
+  "calls": 3.0,
+  "rejections": 0.3,
+  "vs_one": [
+   4,
+   1
+  ],
+  "vs_off": [
+   5,
+   0
+  ]
+ },
+ "mid|3 mixed, majority, corr 0.5|tuning": {
+  "success": 0.6666666666666666,
+  "priced": 0.12807335,
+  "per_solved": 0.19211002500000002,
+  "calls": 3.0,
+  "rejections": 0.4,
+  "vs_one": [
+   2,
+   2
+  ],
+  "vs_off": [
+   6,
+   0
+  ]
+ },
+ "mid|3 mixed, majority, corr 0.5|held-out": {
+  "success": 0.8,
+  "priced": 0.13793982500000002,
+  "per_solved": 0.17242478125000002,
+  "calls": 3.0,
+  "rejections": 0.3333333333333333,
+  "vs_one": [
+   3,
+   1
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|off|tuning": {
+  "success": 0.8,
+  "priced": 0.19389970833333334,
+  "per_solved": 0.24237463541666668,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   3
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "strong|off|held-out": {
+  "success": 0.8333333333333334,
+  "priced": 0.18872312500000002,
+  "per_solved": 0.22646775000000002,
+  "calls": 0.0,
+  "rejections": 0.0,
+  "vs_one": [
+   0,
+   1
+  ],
+  "vs_off": [
+   0,
+   0
+  ]
+ },
+ "strong|1 reviewer|tuning": {
+  "success": 0.9,
+  "priced": 0.21100552500000003,
+  "per_solved": 0.23445058333333335,
+  "calls": 1.0,
+  "rejections": 0.13333333333333333,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ },
+ "strong|1 reviewer|held-out": {
+  "success": 0.8666666666666667,
+  "priced": 0.20754036666666667,
+  "per_solved": 0.23946965384615385,
+  "calls": 1.0,
+  "rejections": 0.13333333333333333,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   1,
+   0
+  ]
+ },
+ "strong|3, majority|tuning": {
+  "success": 0.9333333333333333,
+  "priced": 0.2361795666666667,
+  "per_solved": 0.25304953571428573,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3, majority|held-out": {
+  "success": 0.9333333333333333,
+  "priced": 0.23613145,
+  "per_solved": 0.2529979821428571,
+  "calls": 3.0,
+  "rejections": 0.16666666666666666,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ },
+ "strong|3, majority, corr 0.5|tuning": {
+  "success": 0.9,
+  "priced": 0.23238709166666668,
+  "per_solved": 0.25820787962962966,
+  "calls": 3.0,
+  "rejections": 0.2,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ },
+ "strong|3, majority, corr 0.5|held-out": {
+  "success": 0.8666666666666667,
+  "priced": 0.2265707,
+  "per_solved": 0.2614277307692308,
+  "calls": 3.0,
+  "rejections": 0.1,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   1,
+   0
+  ]
+ },
+ "strong|3, any|tuning": {
+  "success": 0.9333333333333333,
+  "priced": 0.23635166666666668,
+  "per_solved": 0.25323392857142857,
+  "calls": 3.0,
+  "rejections": 0.26666666666666666,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3, any|held-out": {
+  "success": 0.9666666666666667,
+  "priced": 0.23715619999999998,
+  "per_solved": 0.245334,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   3,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3, any, corr 0.5|tuning": {
+  "success": 0.9,
+  "priced": 0.2325591916666667,
+  "per_solved": 0.2583991018518519,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   0,
+   0
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ },
+ "strong|3, any, corr 0.5|held-out": {
+  "success": 0.9666666666666667,
+  "priced": 0.23712953333333334,
+  "per_solved": 0.24530641379310344,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   3,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3 mixed, majority|tuning": {
+  "success": 0.9333333333333333,
+  "priced": 0.23011516666666668,
+  "per_solved": 0.2465519642857143,
+  "calls": 3.0,
+  "rejections": 0.2,
+  "vs_one": [
+   1,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3 mixed, majority|held-out": {
+  "success": 0.9666666666666667,
+  "priced": 0.23118553333333336,
+  "per_solved": 0.23915744827586208,
+  "calls": 3.0,
+  "rejections": 0.16666666666666666,
+  "vs_one": [
+   3,
+   0
+  ],
+  "vs_off": [
+   4,
+   0
+  ]
+ },
+ "strong|3 mixed, majority, corr 0.5|tuning": {
+  "success": 0.9,
+  "priced": 0.22496586666666668,
+  "per_solved": 0.24996207407407411,
+  "calls": 3.0,
+  "rejections": 0.16666666666666666,
+  "vs_one": [
+   1,
+   1
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ },
+ "strong|3 mixed, majority, corr 0.5|held-out": {
+  "success": 0.9333333333333333,
+  "priced": 0.2308338,
+  "per_solved": 0.24732192857142857,
+  "calls": 3.0,
+  "rejections": 0.23333333333333334,
+  "vs_one": [
+   2,
+   0
+  ],
+  "vs_off": [
+   3,
+   0
+  ]
+ }
+}
