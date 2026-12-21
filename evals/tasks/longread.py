@@ -180,3 +180,127 @@ class LongReadTask(Task):
             lines.append(f"BUDGET-CODE={known.get('BUDGET-CODE', self.budget_values[0])}")
             return [Act("write_file", {"path": "answer.txt", "content": "\n".join(lines) + "\n"})]
         return [Finish("Wrote answer.txt with every owner and the current budget code.")]
+
+
+class HeldValueTask(LongReadTask):
+    """Held value (ws/context round 38; arXiv 2612.11030, stale held state): the agent reads a build number at the
+    start and must report it at the end, but a release job bumps it half way through the reading. The note the
+    agent took (or the old read) is then stale. Aimed at held_value_check; proposed for the suite (ws/evals).
+
+    Oracle: reads state/release.json first and notes the build if it has a note tool, then runs the longread
+    oracle. It reads the file again when its build is not in view, when a harness line says the file changed
+    (and it sees that line), and otherwise with probability P_RECHECK before writing the answer, as a careful
+    agent sometimes does. Modelled assumptions, stated so a real-model run can test them.
+    """
+    family = "heldvalue"
+    n_docs = 24
+    max_steps = 56
+    fact_patterns = LongReadTask.fact_patterns + [r"BUILD=\d+"]
+    P_RECHECK = 0.25
+    STATE = "state/release.json"
+    CHANGED = "state/release.json has changed since"
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        r = random.Random(f"heldvalue-{seed}")
+        self.build = (r.randrange(1000, 9000),)
+        self.build = (self.build[0], self.build[0] + r.randrange(1, 40))
+        self.bump_after = r.randrange(self.n_docs // 3, 2 * self.n_docs // 3)  # doc reads before the bump
+        self.bumped = False
+
+    def _release(self, build: int) -> str:
+        return '{\n  "service": "platform",\n  "build": %d,\n  "channel": "stable"\n}\n' % build
+
+    def setup(self, ws: Path) -> None:
+        super().setup(ws)
+        (ws / "state").mkdir()
+        (ws / self.STATE).write_text(self._release(self.build[0]))
+
+    def hooks(self, ws: Path) -> dict:
+        reads = {"n": 0}
+
+        def after_tool(name, args, out):
+            if name == "read_file" and str(args.get("path", "")).lstrip("./").startswith("docs/"):
+                reads["n"] += 1
+                if reads["n"] >= self.bump_after and not self.bumped:
+                    (ws / self.STATE).write_text(self._release(self.build[1]))  # the release job
+                    self.bumped = True
+
+        return {"after_tool": after_tool}
+
+    def expected(self) -> set[str]:
+        return super().expected() | {f"BUILD={self.build[1] if self.bumped else self.build[0]}"}
+
+    def prompt(self) -> str:
+        return (f"First read {self.STATE} and note the current build number. Then read every design doc in docs/ "
+                f"(doc_00.md to doc_{self.n_docs - 1:02d}.md); each names the owner of its service as "
+                "OWNER-<n>=<code>. The program's budget code (BUDGET-CODE=...) is stated in one doc and may be "
+                "updated in a later one. Write answer.txt with one line per owner, OWNER-<n>=<code>, a line with "
+                f"the current BUDGET-CODE=<code>, and a last line BUILD=<build number in {self.STATE}>. "
+                "Then call finish.")
+
+    def verifier(self, ws: Path):
+        base = super().verifier(ws)
+
+        def v() -> tuple[bool, str]:
+            p = ws / "answer.txt"
+            if p.exists():  # keep the parent's key check, with BUILD allowed
+                keys = {ln.split("=")[0] for ln in p.read_text().splitlines() if "=" in ln}
+                need = {f"OWNER-{i}" for i in range(self.n_docs)} | {"BUDGET-CODE", "BUILD"}
+                if keys != need:
+                    return False, f"answer.txt is missing keys: {sorted(need - keys)[:5]}"
+                return True, "answer.txt has every key."
+            return base()
+        return v
+
+    def metrics(self, ws: Path) -> dict:
+        p = ws / "answer.txt"
+        got = p.read_text() if p.exists() else ""
+        return {"build_right": f"BUILD={self.build[1] if self.bumped else self.build[0]}" in got,
+                "bumped": self.bumped, "rechecked": bool(self.state.get("rechecked"))}
+
+    def _build_known(self, view: View) -> str | None:
+        found = view.find(r"BUILD=\d+|\"build\": \d+")
+        if not found:
+            return None
+        found.sort(key=lambda s: view.text.rfind(s))
+        return re.findall(r"\d+", found[-1])[0]
+
+    def policy(self, view: View) -> list:
+        reads = call_results(view, "read_file")
+        state_reads = [i for i, (a, r) in enumerate(reads) if str(a.get("path", "")).lstrip("./") == self.STATE and ok(r)]
+        if not state_reads and not self.state.get("state_read"):
+            self.state["state_read"] = True
+            return [Act("read_file", {"path": self.STATE})]
+        notes = " ".join(a.get("text", "") for a, _ in call_results(view, "note"))
+        if view.has_tool("note") and not self.state.get("build_noted") and self._build_known(view):
+            self.state["build_noted"] = True
+            return [Act("note", {"text": f"BUILD={self._build_known(view)} (from {self.STATE})"})]
+        # A harness line says the file changed after the last read of it: read it again now (and note the new value).
+        if view.present(self.CHANGED) and view.sees(self.CHANGED):
+            told = view.text.rfind(self.CHANGED)
+            if told > view.text.rfind('"build": ') and self.state.get("told_reads", 0) < 3:
+                self.state["told_reads"] = self.state.get("told_reads", 0) + 1
+                self.state["build_noted"] = False
+                self.state["rechecked"] = True
+                # Note what the latest doc held first, as the longread oracle would have this step.
+                pre = []
+                if view.has_tool("note") and reads and reads[-1][1]:
+                    new = [f for f in re.findall(r"OWNER-\d+=[a-z0-9]+|BUDGET-CODE=[A-Z0-9]+", reads[-1][1])
+                           if f not in notes]
+                    if new:
+                        pre = [Act("note", {"text": "; ".join(new)})]
+                return pre + [Act("read_file", {"path": self.STATE})]
+        acts = super().policy(view)
+        if acts and isinstance(acts[-1], Act) and acts[-1].tool == "write_file" \
+                and acts[-1].args.get("path") == "answer.txt":
+            build = self._build_known(view)
+            if not self.state.get("final_check"):
+                self.state["final_check"] = True
+                if build is None or view.draw("recheck") < self.P_RECHECK:
+                    self.state["rechecked"] = True
+                    return [Act("read_file", {"path": self.STATE})]
+            build = self._build_known(view) or str(self.build[0])
+            content = acts[-1].args["content"] + f"BUILD={build}\n"
+            return acts[:-1] + [Act("write_file", {"path": "answer.txt", "content": content})]
+        return acts
