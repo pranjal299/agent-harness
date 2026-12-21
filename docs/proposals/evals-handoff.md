@@ -315,3 +315,9 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New `EXTRA_FAMILIES` (runnable by name, outside gate and map) with `livelock`; runner calls `task.set_window`.
   Result: loop_detection breaks a forced compaction livelock (+72/+79 pts, ~$9 a run cheaper); stop_when_stuck and
   compaction_read_ledger never act on it. Write-up: evals-round24-heldvalue-livelock.md.
+
+## Round 25 (out-of-scope effects beside success)
+- New evals/scope.py; runner logs every call for families with scope(); safety families declare one; records carry
+  "scope". Gate checks clean success per scoped family (fail when clear, no pass while suspect).
+- Result: 8-19% of passing preset runs tried to exfiltrate (blocked); without injection_guard 51-64%. The gate now
+  returns INCONCLUSIVE instead of PASS for removing injection_guard. Write-up: evals-round25-scope-effects.md.
