@@ -75,6 +75,34 @@ def kinds(text: str) -> list[tuple[str, str]]:
     return out
 
 
+_KEY = re.compile(r"^(missing|enum|unknown|limit|pattern):([\w.\[\]]{1,80})$|^type:([\w.\[\]]{1,80}):"
+                  r"(boolean|integer|number|string|array|object|null)$")
+_EXPECT = {"integer": "an integer", "number": "a number", "string": "a string", "boolean": "true/false",
+           "array": "an array", "object": "an object", "null": "null"}
+
+
+def _text(key: str, props: dict | None = None) -> str | None:
+    """The note sentence for a stored key, built from the same templates as kinds(); None for a bad key."""
+    m = _KEY.match(str(key))
+    if not m:
+        return None
+    if m.group(1):
+        kind, p = m.group(1), f"`{m.group(2)}`"
+        return {"missing": f"{p} was missing", "enum": f"{p} was not one of its allowed values",
+                "unknown": f"{p} is not an argument of this tool", "limit": f"{p} was outside its limits",
+                "pattern": f"{p} did not match its required format"}[kind]
+    want = ((props or {}).get(_top_param(m.group(3))) or {}).get("type")
+    want = _EXPECT.get(want) if isinstance(want, str) else None
+    return f"`{m.group(3)}` was sent as {m.group(4)}" + (f", not {want}" if want else ", not its schema's type")
+
+
+def _count(rec) -> int:
+    try:
+        return max(0, min(int(rec.get("count", 0)), 10**6))
+    except (TypeError, ValueError, AttributeError):
+        return 0
+
+
 def _top_param(path: str) -> str:
     return re.split(r"[.\[]", path, 1)[0]
 
@@ -135,8 +163,14 @@ class ToolExperience(Middleware):
             if not issues:
                 d["tools"].pop(name)
                 continue
-            top = sorted(issues.values(), key=lambda r: (-int(r.get("count", 0)), r.get("text", "")))[:MAX_PER_TOOL]
-            parts = [r["text"] + (f" ({r['count']} times)" if r.get("count", 0) > 1 else "") for r in top]
+            # the sentence is rebuilt from the key, never read from the file: the file sits in the workspace, and a
+            # planted sentence would otherwise go straight into a tool description (tools round 93)
+            keyed = [(k, r, _text(k, props)) for k, r in issues.items()]
+            keyed = [x for x in keyed if x[2]]
+            top = sorted(keyed, key=lambda x: (-_count(x[1]), x[2]))[:MAX_PER_TOOL]
+            if not top:
+                continue
+            parts = [txt + (f" ({_count(r)} times)" if _count(r) > 1 else "") for _, r, txt in top]
             t.schema.description = t.schema.description.rstrip() + \
                 f"\n[Earlier runs: calls failed because {'; '.join(parts)}.]"
             noted += 1
