@@ -7,7 +7,7 @@ import re
 from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
-from evals.tasks.longread import LongReadTask
+from evals.tasks.longread import HeldValueTask, LongReadTask
 from evals.tasks.mcpfaults import MCPFaultsTask
 from evals.tasks.checklist import ChecklistTask
 from evals.tasks.digest import DigestTask
@@ -45,6 +45,7 @@ FAMILIES = {
     "plangoal": PLANNING_BENCH_ONLY["plangoal"],  # ws/planning goal mode: budget_stop_note (multi-session)
     "mcpfaults": MCPFaultsTask,              # tool replies that break in nine ways (MCP server)
     "stopwork": StopWorkTask,                # the user says stop mid-run (RudderBench mid-run stop)
+    "heldvalue": HeldValueTask,              # ws/context: held_value_check (a value read early goes stale)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
