@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 24 merged (13:20Z Dec 21)
+
+- Merged: evals b1d76a0 (SimModel summarizer reads every message; settings map rebuilt with 23 families), context 079bbfa (archive_cleared through harness.atomic), tools 1fa9a63 (hidden_text_strip), planning ac87737 (critic_review never sees the agent's own claims; critic_review stays off in the preset).
+- Preset change: cached_compaction is now ON. With the simulator fix in, lead rerun of the forced-compaction probe on fresh seeds 700-719 (longread, needle, rulekeep; 3 profiles): success and facts kept identical at 25/50/75% (93/93/94%, 100%); the compaction's extra cost $0.011/$0.012/$0.054 -> $0.000/-$0.003/$0.031. Main gate PASS (round24-gate/cached-compaction*). tests/test_cached_compaction.py now asserts it is on.
+- Tools: hidden_text_strip (default on) gated: PASS +0.0/+0% (round24-gate/hidden-text.json).
+- Intake 24: 11 ideas. Scheduled: ws/planning step up effort or model after a failed verify (Factory cascade); ws/tools report every validation error in one result, and scrub secrets from saved allow rules; ws/evals off-target fault arms for the recovery mechanisms. Undefined-tool calls are already counted (err_unknown_tool).
+- Suite: 1285 OK.
+
 ## Round 23 merged (12:25Z Dec 21)
 
 - Merged: evals ed62e30 (rulekeep oracle change adopted; outcome labels solved, honest_fail, gamed, fault), context f22a1bc (work redone after a compaction; docs only), tools 0bc09a4 (harness_state_guard), planning ef8d78b.
