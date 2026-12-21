@@ -24,6 +24,8 @@ Parameters (HarnessConfig.extra):
     budget_stop_note.max_outputs    commands whose output is saved (default 4)
     budget_stop_note.output_chars   characters saved per output (default 20000)
     budget_stop_note.note_words     words asked of the model (default 200)
+    budget_stop_note.inline_chars   a saved output this short or shorter also goes in the note itself,
+                                    so the next session needn't read the file (default 0: never)
 
 Evaluated by harness/planning/bench/goal.py (docs/results/planning-goal.md).
 """
@@ -43,7 +45,7 @@ FLAG = register_flag("budget_stop_note",
                      "done, saved outputs of state-changing commands and the next step; the next session starts from it",
                      area="planning", default=False)
 
-DEFAULTS = {"mode": "both", "max_outputs": 4, "output_chars": 20000, "note_words": 200}
+DEFAULTS = {"mode": "both", "max_outputs": 4, "output_chars": 20000, "note_words": 200, "inline_chars": 0}
 NOTE_FILE = "PROGRESS.md"
 PREV_FILE = "PROGRESS.prev.md"
 STATE_FILE = "state.json"
@@ -189,6 +191,11 @@ class ProgressNote(Middleware):
                 for cmd, n in self.counts.items():
                     where = f"; output of run(s) saved at {', '.join(saved[cmd])}" if cmd in saved else ""
                     lines.append(f"- `{cmd}` ran {n} time{'s' if n != 1 else ''}{where}")
+                    first = next((o for c, o in self.outputs if c == cmd), None)
+                    limit = int(param(agent.config, "inline_chars"))
+                    if first is not None and 0 < len(first.strip()) <= limit:
+                        lines.append("  Output of its first run:")
+                        lines += ["    " + ln for ln in first.strip().splitlines()]
             if not (agent.ctx.todos or self.writes or self.counts):
                 lines.append("Nothing written or run yet.")
         (sd / OUT_DIR).mkdir(exist_ok=True)

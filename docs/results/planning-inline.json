@@ -1,0 +1,194 @@
+{
+ "note|weak|tuning": {
+  "without": 0.7666666666666667,
+  "with": 0.5333333333333333,
+  "wins": 2,
+  "losses": 9,
+  "cost_without": 0.411203495,
+  "cost_with": 0.47469841
+ },
+ "note|weak|held-out": {
+  "without": 0.7333333333333333,
+  "with": 0.6,
+  "wins": 2,
+  "losses": 6,
+  "cost_without": 0.40475252500000003,
+  "cost_with": 0.45814602
+ },
+ "note|mid|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.27004218,
+  "cost_with": 0.29091354
+ },
+ "note|mid|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.264197015,
+  "cost_with": 0.283733
+ },
+ "note|strong|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.248228685,
+  "cost_with": 0.255379755
+ },
+ "note|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.24688302499999998,
+  "cost_with": 0.25396922
+ },
+ "harness part only|weak|tuning": {
+  "without": 0.6,
+  "with": 0.3,
+  "wins": 1,
+  "losses": 10,
+  "cost_without": 0.425327375,
+  "cost_with": 0.472885675
+ },
+ "harness part only|weak|held-out": {
+  "without": 0.6333333333333333,
+  "with": 0.36666666666666664,
+  "wins": 4,
+  "losses": 12,
+  "cost_without": 0.41467978499999997,
+  "cost_with": 0.459956915
+ },
+ "harness part only|mid|tuning": {
+  "without": 0.9333333333333333,
+  "with": 1.0,
+  "wins": 2,
+  "losses": 0,
+  "cost_without": 0.28157302,
+  "cost_with": 0.30027869
+ },
+ "harness part only|mid|held-out": {
+  "without": 1.0,
+  "with": 0.9666666666666667,
+  "wins": 0,
+  "losses": 1,
+  "cost_without": 0.275772815,
+  "cost_with": 0.29632563
+ },
+ "harness part only|strong|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.250576255,
+  "cost_with": 0.258232675
+ },
+ "harness part only|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.24865613,
+  "cost_with": 0.25631196
+ },
+ "note, no context aids|weak|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5560320599999999,
+  "cost_with": 0.57676796
+ },
+ "note, no context aids|weak|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5637065,
+  "cost_with": 0.5844268899999999
+ },
+ "note, no context aids|mid|tuning": {
+  "without": 0.8,
+  "with": 0.7666666666666667,
+  "wins": 2,
+  "losses": 3,
+  "cost_without": 0.448085075,
+  "cost_with": 0.48657583
+ },
+ "note, no context aids|mid|held-out": {
+  "without": 0.6666666666666666,
+  "with": 0.5666666666666667,
+  "wins": 2,
+  "losses": 5,
+  "cost_without": 0.449967895,
+  "cost_with": 0.497785755
+ },
+ "note, no context aids|strong|tuning": {
+  "without": 0.9666666666666667,
+  "with": 1.0,
+  "wins": 1,
+  "losses": 0,
+  "cost_without": 0.27962566,
+  "cost_with": 0.287012875
+ },
+ "note, no context aids|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.292882395,
+  "cost_with": 0.299191045
+ },
+ "harness part only, no context aids|weak|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.512583525,
+  "cost_with": 0.532919785
+ },
+ "harness part only, no context aids|weak|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.519703845,
+  "cost_with": 0.5402588749999999
+ },
+ "harness part only, no context aids|mid|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.551226945,
+  "cost_with": 0.572081495
+ },
+ "harness part only, no context aids|mid|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5537389699999999,
+  "cost_with": 0.574591625
+ },
+ "harness part only, no context aids|strong|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.57205487,
+  "cost_with": 0.593424245
+ },
+ "harness part only, no context aids|strong|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.573937405,
+  "cost_with": 0.5953240999999999
+ }
+}
