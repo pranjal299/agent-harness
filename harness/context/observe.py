@@ -6,6 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from harness import tokens
+from harness.context import userturns
 from harness.tools import meta
 from harness.types import Message, ModelRequest
 from harness.context.flags import READ_LEDGER, param
@@ -74,7 +75,7 @@ def observe(agent: "Agent") -> None:
     now = [m.meta.get("args", {}).get("path") for m in agent.messages
            if m.name == "read_file" and m.meta.get("args") and not m.meta.get("error")]
     ledger = [p for p in dict.fromkeys(earlier + now) if p][-int(param(cfg, "read_ledger_max")):]
-    parts = [agent._initial_user_message(agent.task_prompt),
+    parts = [userturns.opening(agent),
              "[harness] Older turns were turned into observations (oldest first); the recent turns follow as they were.",
              "\n\n".join(log)]
     if agent.ctx.todos:
