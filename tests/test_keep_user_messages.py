@@ -45,7 +45,7 @@ class KeepUserMessagesTest(unittest.TestCase):
     def test_off_by_default(self):
         from harness.config import HarnessConfig, recommended
         self.assertFalse(HarnessConfig.full().on("keep_user_messages"))
-        self.assertFalse(recommended().on("keep_user_messages"))
+        self.assertTrue(recommended().on("keep_user_messages"))  # on in the preset since lead round 20
 
 
 if __name__ == "__main__":
