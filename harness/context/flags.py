@@ -79,6 +79,12 @@ CACHED_COMPACTION = register_flag(
     "and history), so the summary call reads the cached prefix instead of writing the whole history again "
     "(Claude Code and Codex fork compaction from the parent's exact prefix)",
     area="context", default=False)
+HELD_VALUE_CHECK = register_flag(
+    "held_value_check",
+    "Link each note to the file its values came from; when that file changes and the agent has not read it since, "
+    "say so once at the end of the context and mark the note wherever notes are shown again (stale held state, "
+    "arXiv 2612.11030)",
+    area="context", default=False)
 OBSERVATIONAL_MEMORY = register_flag(
     "observational_memory",
     "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "

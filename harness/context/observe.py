@@ -6,7 +6,7 @@ from __future__ import annotations
 from typing import TYPE_CHECKING
 
 from harness import tokens
-from harness.context import userturns
+from harness.context import heldvalues, userturns
 from harness.tools import meta
 from harness.types import Message, ModelRequest
 from harness.context.fences import wrap
@@ -93,7 +93,7 @@ def observe(agent: "Agent") -> None:
     if agent.ctx.todos:
         parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
     if cfg.notes_memory and agent.ctx.notes_path.exists():
-        parts.append("Your notes:\n" + agent.ctx.notes_path.read_text())
+        parts.append("Your notes:\n" + heldvalues.notes_block(agent))
     if cfg.on(READ_LEDGER) and ledger:
         parts.append("Files already read this session (their facts are in the summary or your notes; re-read one only "
                      "if a fact you need is missing): " + ", ".join(ledger))
