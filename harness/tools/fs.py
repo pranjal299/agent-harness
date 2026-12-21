@@ -7,6 +7,7 @@ Design notes (see docs/RESEARCH.md):
 """
 from __future__ import annotations
 
+from .. import atomic
 import ast
 import difflib
 import fnmatch
@@ -164,7 +165,7 @@ def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | Non
             "Fix the replacement text (check indentation, brackets and quotes) and try again.",
         )
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(new_text)
+    atomic.write_text(p, new_text)
     _drop_stale_bytecode(p)
     ctx.read_state[str(p)] = ctx.digest(p)
     ctx.edit_counts[str(p)] = ctx.edit_counts.get(str(p), 0) + 1

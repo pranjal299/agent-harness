@@ -51,3 +51,17 @@ Results: `/mnt/project-files/agent-harness-results/context-round30/`.
 - Forced compaction, held-out seeds 100-119, longread + needle + rulekeep, with observational memory on (n=360 per
   arm): success identical at every boundary (94/92/92%), about $0.002 more per observation.
 - Gate recommended+summary_provenance vs recommended after the change: PASS, +0.0% success, +0% cost.
+
+## Round 35 addendum: check the summary's claims about the user (Compaction Laundering, arXiv 2610.29869)
+- summary_provenance marks sources in the summarizer's input; this checks its output. `harness/context/claims.py`:
+  each sentence of a new summary or observation that attributes something to the user ("the user said/asked/
+  wants/ruled...", "user rule", "per the user") is checked against the user's own messages (every prompt a
+  prompt-recording middleware kept, which keep_user_messages now always provides, plus the current one). Quoted
+  text must appear in them; otherwise at least 60% of the sentence's content words must. An unsupported sentence
+  is marked in place ("[harness: not found in the user's messages; it may come from a tool output]"), never
+  deleted. Parameter `context.check_user_claims` (default true, only with summary_provenance).
+- Tests: 4 more in tests/test_summary_provenance.py (laundered claim marked; a true claim not marked; can be
+  turned off; quoted and unquoted support).
+- False alarms: rulekeep with 0 to 3 forced compactions, held-out seeds 100-129 (360 runs, summaries that say
+  "User rule: ..."): 0 sentences marked; success and rule kept identical to the run without the flag.
+- No gate run: the preset is unchanged and the flag is off; the earlier gate for summary_provenance stands.
