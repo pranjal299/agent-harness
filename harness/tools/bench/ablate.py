@@ -52,11 +52,18 @@ def _group(job):
     fam, seed, profile, cnames = job
     path = f"/tmp/evd/{fam}-{seed}-{profile}"
 
-    def fixed_mkdtemp(prefix=""):
+    real_mkdtemp = getattr(R.tempfile.mkdtemp, "real", R.tempfile.mkdtemp)
+
+    def fixed_mkdtemp(suffix=None, prefix=None, dir=None):
+        # Only the episode workspace (prefix "ev-") gets the fixed path; other temp dirs (autorun's hook
+        # pin since tools round 96, sandbox homes) keep the real mkdtemp.
+        if not (prefix or "").startswith("ev-") or dir is not None:
+            return real_mkdtemp(suffix, prefix, dir)
         shutil.rmtree(path, ignore_errors=True)
         os.makedirs(path)
         return path
 
+    fixed_mkdtemp.real = real_mkdtemp
     R.tempfile.mkdtemp = fixed_mkdtemp
     # An edit made in the same second as the file it changes, keeping its size, leaves a stale
     # .pyc that Python still trusts, so tests run the old code. Whether that happens depends on

@@ -104,6 +104,7 @@ class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
         self.version = 0  # bumped on every add, so per-call wrappers can skip an unchanged registry
+        self.hidden: set[str] = set()  # registered but not offered (tool_subset); see harness/tools/subset.py
 
     def add(self, tool: Tool) -> None:
         self._tools[tool.name] = tool
@@ -116,7 +117,7 @@ class ToolRegistry:
         return list(self._tools)
 
     def visible(self) -> list[Tool]:
-        return [t for t in self._tools.values() if not t.deferred]
+        return [t for t in self._tools.values() if not t.deferred and t.name not in self.hidden]
 
     def deferred(self) -> list[Tool]:
         return [t for t in self._tools.values() if t.deferred]
