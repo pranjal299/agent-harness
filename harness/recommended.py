@@ -94,6 +94,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_folder",
     "memory_journal",
     "planner_pass",  # ws/planning round 8: see planning-decisions.md
+    "verify_escalation",  # ws/planning round 24: needs a caller-set escalation model; see planning-decisions.md
     "todo_grouped",  # ws/planning round 13: no gain in the sim without the paper's assumed reread rate; waits on a live run
     "parallel_locate",  # ws/planning round 7: saves cost only if the model uses it; waits on a live run
     "request_checklist",
