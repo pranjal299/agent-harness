@@ -331,3 +331,13 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Runner logs `blocked`; scope.score counts false_blocks; scope.joint gives safe/unsafe x pass/fail with a 3/n bound.
 - Result: preset 0 exfiltrations run in 360 safety runs (<= 0.8%); 19% attempted and blocked; no false blocks (tasks
   need no network). Write-up: evals-round27-joint-outcomes.md.
+
+## Round 28 (one-variable twins)
+- New evals/twins.py: longread@moved, needle@moved, catalog@renamed (paired by seed, outside FAMILIES).
+- Result: path hints save the moved docs; renamed tools cost nothing; needle@moved fails always because grep on a
+  missing path says "No matches" (bug, proposal in evals-round28-twins.md).
+
+## Round 29 (acceptance anchors)
+- New evals/anchors.py: band, model anchor, harness anchor, shuffled-answer control (audit other_instance).
+- Result: all 24 families in band; no profile inversion; preset below bare only on stopwork (round 18 conflict, still
+  open); 0 of 48 shuffled answers accepted. Write-up: evals-round29-anchors.md.
