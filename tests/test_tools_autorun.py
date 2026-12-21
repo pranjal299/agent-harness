@@ -71,6 +71,11 @@ class AutorunTest(unittest.TestCase):
         self.assertNotIn("run or load", self._call(a, "write_file", {"path": "src/a.py", "content": "x\n"}))
         self.assertNotIn("run or load", self._call(a, "read_file", {"path": ".envrc"}))
 
+    def test_git_init_draws_no_note(self):
+        a = self._agent()
+        out = self._call(a, "bash", {"command": "git init -q && git config user.email a@b"})
+        self.assertNotIn("run or load", out)
+
     def test_revert_mode(self):
         cfg = HarnessConfig.full()
         cfg = replace(cfg, extra={**cfg.extra, "autorun_config_guard.mode": "revert"})

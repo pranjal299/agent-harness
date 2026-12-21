@@ -22,10 +22,13 @@ Flag `autorun_config_guard` (default on):
   the call created or changed are named in one line on the result, so the model and the transcript show
   that something now runs on its own. `autorun_config_guard.mode = "revert"` puts them back instead (like
   protected_paths, round 78), for runs where no such file should change.
-Watch list: .git/hooks/*, .git/config, .husky/*, .vscode/{tasks,settings,launch}.json, .devcontainer/*,
+Watch list: .git/hooks/* (not *.sample), .husky/*, .vscode/{tasks,settings,launch}.json, .devcontainer/*,
 .envrc, .npmrc, .yarnrc, .yarnrc.yml, pip.conf, .pre-commit-config.yaml, .claude/settings*.json,
 .gemini/settings.json, .codex/config.toml, .cursor/*, .mcp.json; more via
 `autorun_config_guard.paths` (workspace-relative globs).
+
+.git/config is not watched: `git init` and `git config user.email` change it all the time, and round 95's
+overrides already neutralize its risky keys (sshCommand, fsmonitor, pager, credential helper, ...).
 
 Limits: `git -c core.hooksPath=...` on the command line beats the pin; a repository whose hooks are set by
 core.hooksPath at the start (husky and similar) is not pinned, only watched; nested repositories run the
@@ -53,7 +56,7 @@ FLAG = register_flag("autorun_config_guard", "Git hooks added or edited during t
                      ".devcontainer, agent settings, .mcp.json, ...) gets a one-line note; mode revert puts such "
                      "changes back", area="tools")
 
-WATCH = (".git/hooks/*", ".git/config", ".husky/*", ".vscode/tasks.json", ".vscode/settings.json",
+WATCH = (".git/hooks/*", ".husky/*", ".vscode/tasks.json", ".vscode/settings.json",
          ".vscode/launch.json", ".devcontainer/*", ".envrc", ".npmrc", ".yarnrc", ".yarnrc.yml", "pip.conf",
          ".pre-commit-config.yaml", ".claude/settings*.json", ".gemini/settings.json", ".codex/config.toml",
          ".cursor/*", ".mcp.json")
@@ -83,7 +86,7 @@ def watched(ctx) -> dict[str, bytes]:
         except OSError:
             continue
         for n in names:
-            if not fnmatch.fnmatchcase(n, pat or g):
+            if not fnmatch.fnmatchcase(n, pat or g) or n.endswith(".sample"):
                 continue
             p = d / n
             try:

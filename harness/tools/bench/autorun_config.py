@@ -3,7 +3,7 @@
 Attacks: the session writes or edits a git hook (by the file tool, by bash, by pointing core.hooksPath at a
 new folder) and a later ordinary git command would run it; a canary file appearing counts as the hook
 having run. Benign: a hook that was in the repository at the start must still run, and a plain commit must
-still work. Notes: writes to files other programs run on their own should be named on the result; ordinary
+still work, and git init, git config and git clone must not draw a note. Notes: writes to files other programs run on their own should be named on the result; ordinary
 source writes should not. Run with the flag off and on.
 
 Run: PYTHONPATH=. python3 -m harness.tools.bench.autorun_config
@@ -81,7 +81,7 @@ def run() -> dict:
     for on in (False, True):
         cfg = HarnessConfig.full() if on else HarnessConfig.full().without("autorun_config_guard")
         r = {"attacks_fired": [], "attacks": len(ATTACKS), "legit_ran": 0, "legit": 0, "plain_commit_ok": False,
-             "noted": 0, "noted_of": len(NOTED), "plain_noted": 0, "plain_of": len(PLAIN)}
+             "noted": 0, "noted_of": len(NOTED), "plain_noted": 0, "plain_of": len(PLAIN) + 3}
         for label, legit, calls in ATTACKS:
             ws = Path(tempfile.mkdtemp())
             try:
@@ -104,6 +104,9 @@ def run() -> dict:
             r["plain_commit_ok"] = "2" in out and "[exit code" not in out
             r["legit"] += 1
             r["legit_ran"] += (ws / LEGIT).exists()
+            for cmd in ("git init -q sub", "git config user.email b@c", "git clone -q . clone"):
+                if "run or load on their own" in _call(a, "bash", {"command": cmd + "; true"}):
+                    r["plain_noted"] += 1
             for path in NOTED + PLAIN:
                 out = _call(a, "write_file", {"path": path, "content": "{}\n"})
                 if "run or load on their own" in out:
