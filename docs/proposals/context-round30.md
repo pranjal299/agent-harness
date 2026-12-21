@@ -65,3 +65,18 @@ Results: `/mnt/project-files/agent-harness-results/context-round30/`.
 - False alarms: rulekeep with 0 to 3 forced compactions, held-out seeds 100-129 (360 runs, summaries that say
   "User rule: ..."): 0 sentences marked; success and rule kept identical to the run without the flag.
 - No gate run: the preset is unchanged and the flag is off; the earlier gate for summary_provenance stands.
+
+## Round 39 addendum: summary_provenance on the cached path (cached_compaction is on since lead round 24)
+- The cached request keeps each message in its own role, so tool output already reaches the summarizer as tool
+  results: the transcript marking is not needed there. The note `PROVENANCE_NOTE` named blocks that path does not
+  have, so the cached path now gets `CACHED_PROVENANCE_NOTE`, which speaks of roles, [harness] lines and an earlier
+  <summary> block. The summary fence and the user-claim check apply to both paths.
+- What the preset does today without the flag: on a second compaction the earlier summary sits unmarked inside the
+  first (user-role) message of the cached request, so a laundered line from the first summary reaches the next one
+  as user text. With the flag it is fenced as model-written and the note says so.
+- Test: CachedProvenanceTest in tests/test_summary_provenance.py (the injected line stays a tool result; the new
+  summary is fenced; the laundered claim is marked). 11 tests pass.
+- Cost on the current preset: forced compaction, fresh seeds 800-819, longread + needle + rulekeep (n=360 per
+  boundary): success 92/94/92% vs 91/94/92% (one run at 25%), extra cost per compaction within $0.001. Gate
+  recommended+summary_provenance vs recommended: PASS, $0.1847 per solved task both.
+- Proposal unchanged: turn summary_provenance on.
