@@ -188,6 +188,70 @@ def markdown(mp: dict, meta: dict) -> str:
     return "\n".join(lines) + "\n"
 
 
+COST_EPS = 0.005  # mean cost change under half a percent counts as none
+
+
+def cost_loo(mp: dict, families: list[str]) -> list[dict]:
+    """Cost-only leave-one-out of every default-on flag (the anti-pattern ablation): turning the flag off,
+    which families change an outcome, and the mean relative cost change over all families (families with no
+    cost change count as 0). `on_cost` is what keeping the flag on costs: positive means it adds cost."""
+    rows = []
+    for f, m in sorted(mp.items()):
+        if m.get("direction") != "-":
+            continue  # off in the base preset
+        costs = m.get("cost") or {}
+        mean_off = sum(costs.get(fam, 0.0) for fam in families) / max(1, len(families))
+        on_cost = -mean_off + 0.0  # no "-0.0"
+        outcome_fams = sorted(m.get("outcome") or {})
+        succ = m.get("success") or {}
+        if outcome_fams and succ and all(v >= 0 for v in succ.values()) and any(v > 0 for v in succ.values()):
+            kind = "success only rises when off"
+        elif outcome_fams:
+            kind = "changes an outcome"
+        elif on_cost > COST_EPS:
+            kind = "adds cost, no outcome change"
+        elif on_cost < -COST_EPS:
+            kind = "saves cost, no outcome change"
+        else:
+            kind = "no change"
+        rows.append({"flag": f, "kind": kind, "on_cost": round(on_cost, 4) + 0.0, "outcome": outcome_fams,
+                     "success": m.get("success") or {}})
+    return rows
+
+
+def cost_loo_markdown(rows: list[dict], meta: dict) -> str:
+    def pct(x: float) -> str:
+        return f"{x * 100:+.1f}%"
+
+    groups = {}
+    for r in rows:
+        groups.setdefault(r["kind"], []).append(r)
+    out = [f"# Cost-only leave-one-out of default-on flags (base `{meta.get('base')}`, {meta.get('episodes')} episodes)",
+           "", "Each default-on flag turned off alone. `cost when on` is the mean cost the flag adds per episode "
+           "across all families (negative: it saves cost). A flag that adds cost with no outcome change in the "
+           "suite needs its own bench to justify it. A flag whose success only rises when it is turned off is a "
+           "candidate to recheck on more seeds (the map runs 2 seeds per profile, so one episode is 17%). For "
+           "flags that change an outcome, cost is confounded with it (a run that ends early is cheaper).", ""]
+    for kind in ("adds cost, no outcome change", "success only rises when off", "changes an outcome", "saves cost, no outcome change", "no change"):
+        rs = sorted(groups.get(kind, []), key=lambda r: -r["on_cost"])
+        out.append(f"## {kind} ({len(rs)})")
+        out.append("")
+        if not rs:
+            out += ["none", ""]
+            continue
+        if kind == "no change":
+            out += [", ".join(r["flag"] for r in rs), ""]
+            continue
+        out += ["| flag | cost when on | families with an outcome change (success change when off) | measured by |",
+                "|---|---|---|---|"]
+        for r in rs:
+            fams = ", ".join(f"{fam} ({pct(r['success'][fam])})" if r["success"].get(fam) else fam for fam in r["outcome"]) or "none"
+            bench = "suite" if r["outcome"] else (", ".join(meta.get("bench", {}).get(r["flag"], [])) or "nothing found")
+            out.append(f"| {r['flag']} | {pct(r['on_cost'])} | {fams} | {bench} |")
+        out.append("")
+    return "\n".join(out)
+
+
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--base", default="recommended")
@@ -213,12 +277,15 @@ def main(argv=None) -> None:
     mp = build_map(eps, a.base)
     meta = {"base": a.base, "families": fams, "profiles": profs, "seeds": seeds, "episodes": len(eps),
             "bench": {f: bench_for(f) for k in ("blind", "touched_only", "tokens_only") for f in summary(mp)[k]}}
+    loo = cost_loo_markdown(cost_loo(mp, fams), {**meta, "bench": {f: bench_for(f) for f in mp}})
+    (a.out / "cost_loo.md").write_text(loo)
     (a.out / "map.json").write_text(json.dumps({"meta": meta, "flags": mp}, indent=1))
     (a.out / "map.md").write_text(markdown(mp, meta))
     if a.save:
         MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
         MAP_PATH.write_text(json.dumps({"meta": meta, "flags": mp}, indent=1, sort_keys=True) + "\n")
         MAP_PATH.with_suffix(".md").write_text(markdown(mp, meta))
+        (MAP_PATH.parent / "flag_cost_loo.md").write_text(loo)
     s = summary(mp)
     print(f"changed {len(s['changed'])}, touched only {len(s['touched_only'])}, blind {len(s['blind'])}",
           file=sys.stderr)

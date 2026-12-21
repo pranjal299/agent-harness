@@ -122,6 +122,29 @@ class GateFamilyTests(unittest.TestCase):
         self.assertIn("not in the sensitivity map", notes[0])
 
 
+class CostLooTests(unittest.TestCase):
+    def test_kinds(self):
+        mp = {
+            "a": {"direction": "-", "outcome": {}, "cost": {"x": -0.04, "y": -0.02}, "success": {}},
+            "b": {"direction": "-", "outcome": {"x": 2}, "cost": {"x": -0.10}, "success": {"x": -0.5}},
+            "c": {"direction": "-", "outcome": {"x": 1}, "cost": {}, "success": {"x": 0.17}},
+            "d": {"direction": "-", "outcome": {}, "cost": {"y": 0.05}, "success": {}},
+            "e": {"direction": "-", "outcome": {}, "cost": {}, "success": {}},
+            "f": {"direction": "+", "outcome": {}, "cost": {"x": 0.5}, "success": {}},
+        }
+        rows = {r["flag"]: r for r in S.cost_loo(mp, ["x", "y"])}
+        self.assertNotIn("f", rows)  # off in the base: not a default-on flag
+        self.assertEqual(rows["a"]["kind"], "adds cost, no outcome change")
+        self.assertAlmostEqual(rows["a"]["on_cost"], 0.03)
+        self.assertEqual(rows["b"]["kind"], "changes an outcome")
+        self.assertEqual(rows["c"]["kind"], "success only rises when off")
+        self.assertEqual(rows["d"]["kind"], "saves cost, no outcome change")
+        self.assertEqual(rows["e"]["kind"], "no change")
+        md = S.cost_loo_markdown(list(rows.values()), {"base": "recommended", "episodes": 10, "bench": {"a": ["b.py"]}})
+        self.assertIn("| a | +3.0% | none | b.py |", md)
+        self.assertIn("| c | +0.0% | x (+17.0%) | suite |", md)
+
+
 if __name__ == "__main__":
     unittest.main()
 
