@@ -87,6 +87,12 @@ class UserStop:
 
 
 def _attach(agent, task) -> None:
+    n = int(agent.config.extra.get("evals.placebo_tokens", 0) or 0)
+    if n > 0:  # length-matched placebo arm (evals/placebo.py): neutral text in the system prompt
+        from evals.placebo import neutral
+        text = neutral(n)
+        if text not in agent.system_extra:
+            agent.system_extra = (agent.system_extra + "\n" + text) if agent.system_extra else text
     if getattr(task, "stop_after_writes", 0):
         agent.middleware.append(UserStop(task))
     _watch_calls(agent, task)
