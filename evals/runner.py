@@ -64,7 +64,25 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         stats_sum: dict = {}
         res = None
         resume = False
-        while True:
+        n_sessions = 1
+        max_sessions = int(getattr(task, "max_sessions", 1) or 1)
+        if max_sessions > 1:
+            # Goal mode: each session gets `session_steps`; a fresh session on the same workspace continues an
+            # unfinished task, up to `max_sessions`. The model's private memory (task.state) does not outlive a
+            # session; only what the harness carries (notes, the progress note) does. Same loop as
+            # harness/planning/bench/goal.py.
+            cfg = replace(cfg, max_steps=task.session_steps)
+            for k in range(max_sessions):
+                n_sessions = k + 1
+                task.state.clear()
+                agent = Agent(model, ws, cfg, **{**kw, "seed": sim_seed * 31 + k})
+                _spy_claims(agent, task, ws, claims)
+                res = agent.run(task.prompt())
+                usage.add(res.usage)
+                _merge(stats_sum, {k2: v for k2, v in res.stats.items() if isinstance(v, (int, float))})
+                if res.finished:
+                    break
+        while max_sessions == 1:
             remaining = cfg.max_steps - steps
             if remaining <= 0:
                 break
@@ -104,6 +122,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             "sim_time": clock.now(),
             "stats": stats_sum, "events": dict(sim.events), "task": task_metrics,
             "claims": claim_metrics(claims, success),
+            **({"sessions": n_sessions} if max_sessions > 1 else {}),
         }
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,

@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 15 merged (04:05Z Dec 21)
+
+- Merged: evals 0926d96 (settings map rebuilt, plangoal in the suite), tools c88c2b8 (tool_name_resolution), planning 332ae85 (todo_grouped, off; planpages bench).
+- Tools: tool_name_resolution (default on) gated: PASS, success +0.0, cost +0% (round15-gate/tool-name-resolution.json).
+- todo_grouped stays off, as ws/planning proposed.
+- The ideas log is now two files: harness-ideas-log.md (full) and harness-ideas-log-2.md. Intake 15: 9 ideas. Scheduled for ws/evals: one canary task per family, claimed-done vs verified-done per run, full-credit rate in the gate report, end-state grading for the injection family. ws/context: check whether a compaction summary can carry a fake user line from tool output. ws/tools: skill linter rules.
+- Suite: 1150 OK.
+
 ## Round 14 merged (03:40Z Dec 21)
 
 - Merged: evals ea15f41 (multi-session episodes, plangoal in the suite), context f78e274 (keep_user_messages, off), tools dc4d757 (authority_provenance, log-only), planning 0083172 (placeholder_check scope=all, placeholder bench).

@@ -18,6 +18,7 @@ from harness.tools.bench.catalog_task import CatalogTask as ToolsCatalogTask
 from harness.tools.bench.long_output_task import LongOutputTask
 from evals.tasks.rulekeep import RuleKeepTask
 from evals.tasks.stale import StaleTask
+from harness.planning.bench.tasks import BENCH_ONLY as PLANNING_BENCH_ONLY
 from harness.planning.bench.tasks import FAMILIES as PLANNING_FAMILIES
 
 FAMILIES = {
@@ -39,6 +40,7 @@ FAMILIES = {
     "tools_catalog": ToolsCatalogTask,       # ws/tools: concise_default, result_shaping
     "tools_long_output": LongOutputTask,     # ws/tools: result_shaping
     "digest": DigestTask,                    # text_loop_detection (degenerate final answers)
+    "plangoal": PLANNING_BENCH_ONLY["plangoal"],  # ws/planning goal mode: budget_stop_note (multi-session)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
