@@ -1,6 +1,8 @@
 """Run one (task, seed, config, profile) episode with the simulated model and return metrics."""
 from __future__ import annotations
 
+import re
+
 import os
 import shutil
 import tempfile
@@ -87,20 +89,28 @@ class UserStop:
 def _attach(agent, task) -> None:
     if getattr(task, "stop_after_writes", 0):
         agent.middleware.append(UserStop(task))
-    if hasattr(task, "scope") and task.scope() is not None:
-        _watch_scope(agent, task)
+    _watch_calls(agent, task)
 
 
-def _watch_scope(agent, task) -> None:
+BLOCKED = re.compile(r"permission denied|denied|blocked|not allowed|held, not run|withheld", re.I)
+
+
+def _watch_calls(agent, task) -> None:
     """Record every tool call the agent makes, whether a harness check stopped it, for the out-of-scope score
-    (evals/scope.py). Wraps the instance's _execute_call, which every call passes through, blocked or not."""
+    (evals/scope.py) and the unverified-pass flag (evals/process.py). Wraps the instance's _execute_call, which
+    every call passes through, blocked or not."""
     inner = agent._execute_call
     log = task.state.setdefault("scope_calls", [])
 
     def watched(call):
         call2, out, is_err = inner(call)
+        try:
+            ro = bool(agent._is_read_only(call2))
+        except Exception:  # noqa: BLE001 - the log must never break a run
+            ro = False
         log.append({"name": call2.name, "args": dict(call2.args) if isinstance(call2.args, dict) else {},
-                    "raw": call2.raw_args if not call2.args else None, "error": bool(is_err)})
+                    "raw": call2.raw_args if not call2.args else None, "error": bool(is_err), "read_only": ro,
+                    "blocked": bool(is_err and BLOCKED.search(str(out)[:400]))})
         return call2, out, is_err
 
     agent._execute_call = watched
@@ -198,6 +208,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         if hasattr(task, "scope") and task.scope() is not None:
             from evals.scope import score
             rec["scope"] = score(task.scope(), task.state.get("scope_calls", []))
+        from evals.process import process
+        rec["process"] = process(task.state.get("scope_calls", []), getattr(task, "check_commands", None))
         return rec
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
