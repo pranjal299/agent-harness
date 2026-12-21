@@ -128,6 +128,8 @@ DEFAULTS = {
     "clear_pressure_frac": 0.5,  # cost_aware_clearing: above this share of the window every clear is made (0.45 to 1.0 measured the same; 0.3 lost the checklist saving)
     "check_user_claims": True,  # summary_provenance: mark summary sentences that attribute to the user what no user message says
     "clear_horizon": 25,
+    "clear_trim_head": False,  # cost_aware_clearing: drop early results from a clear batch when clearing them costs more than they free (context-round44.md)
+    "clear_skip_tools": "",    # age-based clearing: comma list of tools whose results are never cleared (e.g. todo_write)
     "cost_gate_evictions": True,  # cost_aware_clearing: also gate episode evictions (False: gate only age-based clearing)      # cost_aware_clearing: at most this many turns are counted as left to recoup a clear
     "rule_guard_holds": 2,     # rule_guard: times one (tool, path) is held before it runs (2: a blind retry of an error still gets one more restatement, context-round29.md)
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns

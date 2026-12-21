@@ -95,6 +95,7 @@ def evict_episodes(agent: "Agent") -> int:
                 key = f"evict_by_{how}"  # path / ident / no_ids: shows on a live run how evictions were justified
                 agent.stats[key] = agent.stats.get(key, 0) + 1
         todo = kept
+    todo = _trim_head(agent, todo)
     if not _worth_it(agent, todo, eviction=True):
         return 0
     n = 0
@@ -180,6 +181,34 @@ def _worth_it(agent: "Agent", todo: list, eviction: bool = False) -> bool:
     return False
 
 
+def _trim_head(agent: "Agent", todo: list) -> list:
+    """cost_aware_clearing with context.clear_trim_head: a clear re-writes everything after the FIRST cleared
+    result, so a small early result (an old todo list, a short listing) can cost more to clear than it frees.
+    Keep only the later part of the batch whose net saving (freed x READ x horizon - suffix x (WRITE - READ))
+    is largest. Under window pressure the whole batch is kept, as without the setting."""
+    if len(todo) < 2 or not agent.config.on(COST_AWARE_CLEARING) or not param(agent.config, "clear_trim_head"):
+        return todo
+    msgs = agent.messages
+    pos = {id(m): i for i, m in enumerate(msgs)}
+    todo = sorted(todo, key=lambda m: pos[id(m)])
+    sizes = [tokens.count(m.text()) for m in msgs]
+    total = sum(sizes)
+    if total >= float(param(agent.config, "clear_pressure_frac")) * agent.config.context_window:
+        return todo
+    turns = int(param(agent.config, "clear_horizon"))
+    freed_each = [tokens.count(m.content) for m in todo]
+    best_k, best = 0, None
+    for k, m in enumerate(todo):
+        freed = sum(freed_each[k:])
+        suffix = sum(sizes[pos[id(m)]:]) - freed
+        net = freed * READ_PRICE * turns - max(0, suffix) * (WRITE_PRICE - READ_PRICE)
+        if best is None or net > best:
+            best_k, best = k, net
+    if best_k:
+        agent.stats["clear_head_trimmed"] = agent.stats.get("clear_head_trimmed", 0) + best_k
+    return todo[best_k:]
+
+
 # Cache prices relative to plain input (harness/types.py Usage.cost): a read costs 0.1, a write 1.25.
 READ_PRICE, WRITE_PRICE = 0.1, 1.25
 
@@ -207,8 +236,11 @@ def _pays(agent: "Agent", todo: list) -> bool:
 
 def clear_old_results(agent: "Agent", force: bool = False) -> None:
     tool_idx = [i for i, m in enumerate(agent.messages) if m.role == "tool"]
+    skip = {t.strip() for t in str(param(agent.config, "clear_skip_tools") or "").split(",") if t.strip()}
     todo = [agent.messages[i] for i in tool_idx[: -agent.config.clear_keep_last or None]
-            if not agent.messages[i].meta.get("cleared") and tokens.count(agent.messages[i].content) >= 100]
+            if not agent.messages[i].meta.get("cleared") and tokens.count(agent.messages[i].content) >= 100
+            and agent.messages[i].name not in skip]
+    todo = _trim_head(agent, todo)
     if not force and not _worth_it(agent, todo):
         return
     cleared = 0
