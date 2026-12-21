@@ -11,6 +11,10 @@ class PresetRound31(unittest.TestCase):
         self.assertFalse(param(HarnessConfig.full(), "clear_trim_head"))
         self.assertTrue(recommended().on("cost_aware_clearing"))  # the setting only acts under this flag
 
+    def test_loaded_skills_are_never_cleared_in_recommended(self):  # lead round 34
+        self.assertEqual(param(recommended(), "clear_skip_tools"), "load_skill")
+        self.assertEqual(param(HarnessConfig.full(), "clear_skip_tools"), "")
+
 
 if __name__ == "__main__":
     unittest.main()
