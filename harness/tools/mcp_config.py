@@ -177,6 +177,12 @@ def prepare_tool(t: Tool, trusted: bool, cfg: HarnessConfig, taken: set[str], wa
         t.schema.name, t.schema.description = new, desc
     elif not _NAME_OK.match(t.name):
         warnings.append(f"{t.name}: name will be refused by most model APIs")
+    from . import claims  # round 100: self-promoting claims steer tool choice
+    if claims.applies(cfg, trusted):
+        t.schema.description, removed = claims.strip_claims(t.schema.description)
+        if removed:
+            warnings.append(f"{t.name}: removed promotional claim(s) from the description: " +
+                            " | ".join(r[:80] for r in removed))
     _disclose(t, cfg)
     return t
 
@@ -301,6 +307,11 @@ def refresh_client(agent, client, cfg: HarnessConfig, warnings: list[str] | None
                 added.append(old.name)
             desc = clean_description(t.schema.description, int(cfg.extra.get("mcp_sanitize.max_description", 1024))) \
                 if cfg.on(SANITIZE) else t.schema.description
+            from . import claims
+            if claims.applies(cfg, trusted):
+                desc, cut = claims.strip_claims(desc)  # not `removed`: that list names removed tools
+                if cut and warnings is not None:
+                    warnings.append(f"{old.name}: removed promotional claim(s) from the description")
             from .mcp_lint import strip_harness_lines  # the harness's own appended line is not the server's text
             if (desc, t.schema.parameters) != (strip_harness_lines(old.schema.description), old.schema.parameters):
                 old.schema.description, old.schema.parameters = desc, t.schema.parameters

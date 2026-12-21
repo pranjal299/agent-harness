@@ -568,12 +568,27 @@ class Agent:
             raise TransientModelError(f"gave up after {attempts} attempt(s): {last}")
         self.stats["model_calls"] += 1
         u = resp.usage
+        est = self.cache.account(req)  # always: it attributes prefix breaks, also when the provider reports usage
         if u.cache_read_tokens == 0 and u.cache_write_tokens == 0 and u.input_tokens == 0:
-            u = self.cache.account(req)  # estimate when the provider did not report
+            u = est  # the estimate stands in when the provider did not report
             u.output_tokens = resp.usage.output_tokens
+        self._ledger(req, u)
         self.usage.add(u)
         self.clock.advance(resp.latency_s)
         return resp
+
+    def _ledger(self, req: ModelRequest, u: Usage) -> None:
+        """Per-call prompt-cache ledger (Frames, arXiv 2612.25352: cache writes can be most of the input spend
+        while the hit rate looks high). One row per model call: step, purpose, tokens read from and written to the
+        cache as billed, tokens re-written because an already-cached block changed, and the first changed block.
+        Rows are kept in stats["cache_ledger"]; cache_resets counts calls that broke the cached prefix."""
+        last = self.cache.last
+        row = {"step": self.step, "purpose": req.purpose, "read": u.cache_read_tokens, "write": u.cache_write_tokens,
+               "uncached": u.input_tokens, "rewritten": last.get("rewritten", 0), "break": last.get("break")}
+        self.stats.setdefault("cache_ledger", []).append(row)
+        if row["rewritten"]:
+            self.stats["cache_resets"] = self.stats.get("cache_resets", 0) + 1
+            self.stats["cache_rewritten_tokens"] = self.stats.get("cache_rewritten_tokens", 0) + row["rewritten"]
 
     # ------------------------------------------------------------------ context management
     def context_tokens(self) -> int:
