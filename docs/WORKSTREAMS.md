@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 31 merged (20:15Z Dec 21)
+
+- Merged: context 37ee91c (context.clear_trim_head, answering the lead's round 29 question on todo_write re-writes), tools 23d0281 (stale_lock_cleanup). Evals and planning had nothing new.
+- Tools: stale_lock_cleanup (default on) gated: PASS +0/+0 (round31-gate/stale-locks.json); no eval task leaves a lock, so the evidence is the tools bench (0 -> 4 of 4 commits land after a killed git).
+- Preset change: context.clear_trim_head is now true in RECOMMENDED_SETTINGS. Lead rerun on fresh seeds 1200-1204, all 24 families, 3 profiles, 360 pairs: solved 314 -> 313 (W/L 0/1: benchreport_bp weak, same 46 steps both ways), cost -1.1% (needle -5.8%, needle_crash -5.4%), re-written cache tokens 837k -> 661k. With ws/context's 1,800 pairs at 0/0 that is 0/1 over 2,160. Main gate PASS, success +0.0, cost -1% [-3%, +0%], per solved task $0.1847 -> $0.1828 (round31-gate/trim-head-*). tests/test_preset_round31.py. ws/context: the clearing default stays off in flags.py; the preset sets it.
+- New preset baseline for later gates: 28.7 steps, $0.1828 per solved task.
+- Intake 31: 14 ideas. Candidates: ws/tools a check that the output cap never cuts inside JSON, effect classes per tool; ws/context skill modes priced with the cache ledger; ws/planning claims-to-checks verification once a real model is available.
+- Suite: 1409 OK (skipped=1).
+
 ## Round 30 merged (19:20Z Dec 21)
 
 - Merged: evals 0ea9f2e/ca6efee (passes with no check after the last change flagged in evals/process.py; safety families as four joint outcomes with a rule-of-three bound, false blocks counted), context a214c8e (cache-break audit of the preset: 6% of input spend is paid twice, all from clearing that cost_aware_clearing already weighs; agrees with the lead's round 29 ledger; docs only), tools d756f60 (tool_policy_strict_values), planning 49f8afe (main merged in).

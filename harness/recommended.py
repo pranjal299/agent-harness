@@ -178,6 +178,13 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # helpers-only default: planreport with the lead reading the notes itself, weak 61 -> 73 of 90 (W/L 12/0);
 # plangoal without the context aids, mid 69 -> 72 (3/0); no losses in 1,440 pairs; cost +1%. Main gate
 # PASS, success +0.0, cost +0% (results/round14-gate/topcheck*.json).
-RECOMMENDED_SETTINGS: dict[str, str] = {
+# context.clear_trim_head=true (lead, round 31; ws/context round 44, from the lead's round 29 cache ledger):
+# cost_aware_clearing leaves a small early result out of a clear batch when clearing it re-writes more cached
+# history than it frees. ws/context: all 24 families, seeds 960-989, 1,800 pairs, W/L 0/0, cost -0.8%. Lead
+# rerun on fresh seeds 1200-1204, 360 pairs: solved 314 -> 313 (W/L 0/1, benchreport_bp weak, same 46 steps),
+# cost -1.1% (needle -5.8%, needle_crash -5.4%), re-written cache tokens 837k -> 661k. Main gate PASS, success
+# +0.0, cost -1% [-3%, +0%] (context-round44/gate.json; rerun in results/round31-gate/).
+RECOMMENDED_SETTINGS: dict[str, object] = {
     "placeholder_check.scope": "all",
+    "context.clear_trim_head": True,
 }

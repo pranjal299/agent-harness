@@ -521,3 +521,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 101
 `tool_policy_strict_values` (policy.py): argument rules compare numbers exactly (2^53+1 no longer slips under a 2^53 limit), and values the rule and the tool could read differently (Unicode-normalized text, URLs with a backslash, whitespace or %-escape in the host) fail allow rules and hit forbid rules. Differential bench: 9/11 bypasses before, 0/11 now; held-out 3/3 to 0/3; 0 normal values blocked; evals unchanged.
+
+## Round 102
+`stale_lock_cleanup` (stalelock.py): git lock files that no running process holds open are removed before and after bash calls and at start, so a command killed by a timeout or a crash doesn't leave git refusing to run. Bench: commits after the fault 0/4 before, 4/4 now; held locks and project lock files untouched; evals unchanged.
