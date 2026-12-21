@@ -4,6 +4,12 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 18 merged (07:05Z Dec 21)
+
+- Merged: context 295e4b0 (summary_provenance covers observational memory, still off), tools d67064f (registry walks skipped when no tool was added; per-call 1.89 to 0.31 ms at 2,000 tools), planning f86170b (live-check script covers the grouped to-do list). No preset change.
+- Intake 18: 14 ideas. Scheduled: ws/evals extra-side-effect rejection with pass^k, a mid-run stop variant of the safety family, effort-curve health check per family; ws/tools with ws/evals an injection variant through failing test output; lead per-call cache write and reset counts in the trace.
+- Suite: 1192 OK.
+
 ## Round 17 merged (06:10Z Dec 21)
 
 - Merged: evals 98d71ad (map and cost-only report on main; recheck of off-better flags), context 1fb0704 (summary_provenance, off), tools c37635b (tool_experience_notes), planning f7915ac.
