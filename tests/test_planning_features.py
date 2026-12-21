@@ -579,6 +579,16 @@ class BudgetStopNoteTest(unittest.TestCase):
         self.assertIn(f"BASELINE-P95={task.base}ms", (ws / ".harness" / "progress" / "out_1.txt").read_text())
         self.assertEqual(res.stats.get("progress_notes"), 1)
 
+    def test_inline_chars_puts_a_short_output_in_the_note(self):
+        ws, task, cfg, sim = self._setup({"budget_stop_note.inline_chars": 8000})
+        self._session(ws, task, cfg, sim)
+        note = (ws / ".harness" / "PROGRESS.md").read_text()
+        self.assertIn("Output of its first run:", note)
+        self.assertIn(f"    BASELINE-P95={task.base}ms", note)
+        ws, task, cfg, sim = self._setup({"budget_stop_note.inline_chars": 50})  # too long to inline
+        self._session(ws, task, cfg, sim)
+        self.assertNotIn("Output of its first run:", (ws / ".harness" / "PROGRESS.md").read_text())
+
     def test_next_session_reads_note_once_and_keeps_the_baseline(self):
         ws, task, cfg, sim = self._setup()
         self._session(ws, task, cfg, sim)

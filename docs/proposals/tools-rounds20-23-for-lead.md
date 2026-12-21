@@ -433,3 +433,12 @@ that can act are named, not run; typos get 5 suggestions, never a run. Bench: 23
 reached on a held-out seed, 0/272 wrong tools run, 39/40 typo targets suggested; 0/232 without the flag.
 18-family evals identical (SimModel never misnames). Ask: a misname knob in SimModel for weak profiles.
 Details: docs/proposals/tools-round85.md.
+
+## Round 86
+
+`mcp_schema_pins`: MCP tools are remembered across runs (.harness/mcp-pins.json); a later run tells the
+model what changed (new or removed tools, parameters added, removed, renamed, retyped or made required,
+rewritten descriptions) once, and mode `hold` refuses changed tools until approved (rug-pull guard). Bench:
+13 of 13 kinds of drift caught 20/20, 0/60 no-op changes flagged, 0 untouched tools flagged. 18-family
+evals identical. Asks: a two-run drift eval family; hold mode in presets with third-party MCP servers.
+Details: docs/proposals/tools-round86.md.
