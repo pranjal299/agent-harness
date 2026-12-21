@@ -29,7 +29,7 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, code_mode, cost_aware_clearing, repo_map, compaction_read_ledger, budget_stop_note,
+archive_cleared, code_mode, cost_aware_clearing, keep_user_messages, repo_map, compaction_read_ledger, budget_stop_note,
 subagent_finish_gate, placeholder_check.
 
 subagent_finish_gate and placeholder_check (lead, round 13; ws/planning rounds 9 and 11), on together: a
@@ -101,7 +101,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "anchored_compaction",
     "memory_consolidate",
     "observational_memory",  # ws/context round 26: no gain in the sim
-    "keep_user_messages",  # ws/context round 28: on trial
     "rule_guard",  # ws/context round 29: on trial
     "summary_provenance",  # ws/context round 30: on trial
     "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
@@ -114,6 +113,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "code_mode",
     "budget_stop_note",
     "cost_aware_clearing",
+    "keep_user_messages",
     "subagent_finish_gate",
     "placeholder_check",
     "compaction_read_ledger",
@@ -137,6 +137,15 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # cost -1.2%, checklist -4.2%, rulekeep -3.6%, no family dearer. Lead rerun on seeds 400-409: checklist -5%,
 # rulekeep -3.5%, bugfix_hard -1.7%, needle +1.1%, needle_crash +0.8%, mean -0.4% per family, success unchanged.
 # Main gate PASS, success +0.0, cost +0% [-0, +1] (results/round19-gate/cac.json, sens-cac/).
+
+# keep_user_messages (lead, round 20; ws/context rounds 28 and 33): compaction keeps the user's own messages
+# verbatim. ws/context's round 33 rulekeep bench forces 0-3 compactions; in the stress arm (the agent never notes
+# the rule, as in the Hanyang and Tubingen studies) the preset breaks the rule more at each compaction. Lead rerun
+# on fresh seeds 500-529, 3 profiles: rule broken 1/32/49/62% -> 1/0/6/4% at 0/1/2/3 compactions, success
+# 93/60/41/26% -> 93/93/83/82%. With the rule noted (the sim's default) it changes little and harms nothing.
+# Main gate PASS +0.0/+0%; no gate family compacts this way, so the bench is the evidence
+# (results/round20-gate/kum*.json*). rule_guard stays off: its value depends on a rulekeep oracle change
+# ws/evals has not adopted.
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs
