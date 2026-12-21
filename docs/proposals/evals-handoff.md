@@ -293,3 +293,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   cached_compaction (540 natural + 720 forced episodes); with it, all facts kept and success matches the fresh
   path at lower cost. Settings map rebuilt on main 239eb79 (23 families); both new leads fail their recheck.
   Details: docs/proposals/evals-round21-compact-sim-map.md.
+
+## Round 22 (rule phrasings)
+- New: evals/userstyle.py (nine wordings of the rulekeep rule, `family@style` names, exact rule_guard probe,
+  `python -m evals.userstyle`), rulekeep rule as class attributes, ablate runs styled names. FAMILIES unchanged.
+- Result: rule_guard catches 4 of 9 wordings; for those, rule broken 0.3% on vs 3.2% off; for the other 5 it never
+  holds and breaks stay at 2.7%. Proposal for ws/context's parser in evals-round22-rule-phrasings.md.
+- Next candidates: failure-locus label in grader validation; per-task verifier fixtures; end-state grading for the
+  injection family.
