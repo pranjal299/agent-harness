@@ -442,3 +442,12 @@ rewritten descriptions) once, and mode `hold` refuses changed tools until approv
 13 of 13 kinds of drift caught 20/20, 0/60 no-op changes flagged, 0 untouched tools flagged. 18-family
 evals identical. Asks: a two-run drift eval family; hold mode in presets with third-party MCP servers.
 Details: docs/proposals/tools-round86.md.
+
+## Round 87
+
+`tool_experience_notes`: argument mistakes the harness refuses (missing, wrong type, not allowed, unknown,
+out of limits, wrong format) are counted per tool in .harness/tool-notes.json, with no values kept, and
+later runs add one line to that tool's description (3 kinds at most; stale kinds dropped). Bench: 20/20
+recorded and shown on two seeds, 0 values kept. 18-family evals 138/162 both ways (+0.001 cost). Needs a
+small hook in strict.py, which is in harness/tools. Ask: a SimModel habit knob and a multi-run family.
+Details: docs/proposals/tools-round87.md.
