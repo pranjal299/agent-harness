@@ -54,6 +54,13 @@ KEEP_USER_MESSAGES = register_flag(
     "survival, arXiv 2610.31778)",
     area="context", default=False)
 
+RULE_GUARD = register_flag(
+    "rule_guard",
+    "Restate a user's rule right before a step that would break it: a write, edit or delete of a path that a "
+    "\"never\" or \"do not\" sentence in a user message names is held once, with that sentence quoted, and runs "
+    "if the model makes the same call again (Hanyang rule placement: restated before the step 1.7% violations "
+    "vs 49.4% after one compaction)",
+    area="context", default=False)
 OBSERVATIONAL_MEMORY = register_flag(
     "observational_memory",
     "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "
@@ -94,6 +101,7 @@ DEFAULTS = {
     "reflect_tokens": 3_000,      # observational_memory: merge the log once it passes this
     "rule_keep_unused_chars": 8_000,  # rule_compaction: keep whole (up to this many chars, newest first) outputs no later action used (context-round27.md)
     "user_messages_chars": 6_000,  # keep_user_messages: budget for earlier user messages, newest kept whole first
+    "rule_guard_holds": 2,     # rule_guard: times one (tool, path) is held before it runs (2: a blind retry of an error still gets one more restatement, context-round29.md)
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
     "repo_map_live": True,     # repo_map: after each tool result, list where its symbols are defined
