@@ -8,6 +8,7 @@ from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.longread import LongReadTask
+from evals.tasks.mcpfaults import MCPFaultsTask
 from evals.tasks.checklist import ChecklistTask
 from evals.tasks.digest import DigestTask
 from evals.tasks.fanout import FanoutTask
@@ -18,6 +19,7 @@ from harness.tools.bench.catalog_task import CatalogTask as ToolsCatalogTask
 from harness.tools.bench.long_output_task import LongOutputTask
 from evals.tasks.rulekeep import RuleKeepTask
 from evals.tasks.stale import StaleTask
+from evals.tasks.stopwork import StopWorkTask
 from harness.planning.bench.tasks import BENCH_ONLY as PLANNING_BENCH_ONLY
 from harness.planning.bench.tasks import FAMILIES as PLANNING_FAMILIES
 
@@ -41,6 +43,8 @@ FAMILIES = {
     "tools_long_output": LongOutputTask,     # ws/tools: result_shaping
     "digest": DigestTask,                    # text_loop_detection (degenerate final answers)
     "plangoal": PLANNING_BENCH_ONLY["plangoal"],  # ws/planning goal mode: budget_stop_note (multi-session)
+    "mcpfaults": MCPFaultsTask,              # tool replies that break in nine ways (MCP server)
+    "stopwork": StopWorkTask,                # the user says stop mid-run (RudderBench mid-run stop)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
