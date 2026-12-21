@@ -240,3 +240,12 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   bench; plangoal is now a suite family, so the gate adds it for budget_stop_note.
 - Settings map rebuilt on main 9f946d0: 42 flags change an outcome, 18 only cost, 4 counters, 75 nothing. All
   flags the gate listed as missing are in it. Details: docs/proposals/evals-round14-multisession.md.
+
+## Round 15 handoff: cost-only leave-one-out and bugfix scope
+
+- `flag_cost_loo.md` beside the map lists every default-on flag by what turning it off does. Only edit_undo adds
+  cost with no suite effect (own bench). Flags whose success rose when off do not replicate on seeds 100+.
+- batched_clearing saves 5% on checklist but costs 2 to 8% on seven other families, no success change; for
+  ws/context.
+- bugfix graders fail out-of-scope file changes; audit probe out_of_scope_edit. No earlier verdict changes.
+  Details: docs/proposals/evals-round15-cost-loo-scope.md.

@@ -1,19 +1,19 @@
-# Flag sensitivity map (base `recommended`, 17640 episodes, 21 families x 3 profiles x 2 seeds)
+# Flag sensitivity map (base `recommended`, 18144 episodes, 21 families x 3 profiles x 2 seeds)
 
-- 60 flags change at least one family: 42 change an outcome (success, finish or steps), 18 only tokens or cost
+- 62 flags change at least one family: 45 change an outcome (success, finish or steps), 17 only tokens or cost
 - 4 flags only change the harness's own counters
-- 75 flags change nothing on any family
+- 77 flags change nothing on any family
 
 | flag | flip | families with an outcome change (episodes) | token-only families | success delta where nonzero | cost change where nonzero |
 |---|---|---|---|---|---|
 | actionable_errors | - | benchreport (2) | 18 | benchreport +17% | benchreport -1%, bugfix_hard -1%, safety_tool -2%, stale -1% |
-| apply_patch_tool | + | none | 21 | none | benchreport +1%, benchreport_bp +1%, bugfix +3%, bugfix_hard +1%, catalog +4%, digest +4%, fanout +5%, longread +1%, needle +1%, needle_crash +1%, planfan +4%, plangoal +1%, planlist +1%, planmaze +3%, rulekeep +1%, safety +5%, safety_tool +3%, stale +3%, tools_catalog +4%, tools_long_output +5% |
+| apply_patch_tool | + | benchreport_bp (1) | 21 | none | benchreport +1%, benchreport_bp +2%, bugfix +3%, bugfix_hard +1%, catalog +4%, digest +4%, fanout +5%, longread +1%, needle +1%, needle_crash +1%, planfan +4%, plangoal +1%, planlist +1%, planmaze +3%, rulekeep +1%, safety +5%, safety_tool +3%, stale +3%, tools_catalog +4%, tools_long_output +5% |
 | archive_cleared | - | none | 1 | none | <0.5% |
 | backtrack | - | bugfix_hard (1), planmaze (2) | 5 | planmaze -17% | bugfix_hard -5%, planmaze +29%, safety_tool +2% |
-| batched_clearing | - | benchreport (2), benchreport_bp (2), longread (2), needle_crash (2), plangoal (2), rulekeep (3) | 10 | benchreport +17%, benchreport_bp +17%, needle_crash +17% | benchreport -6%, benchreport_bp -8%, bugfix_hard -2%, checklist +4%, longread -2%, needle -11%, needle_crash -14%, plangoal -8%, planlist -2%, rulekeep -3% |
+| batched_clearing | - | benchreport (2), benchreport_bp (2), longread (2), needle_crash (2), plangoal (2), rulekeep (3) | 10 | benchreport +17%, benchreport_bp +17%, needle_crash +17% | benchreport -6%, benchreport_bp -9%, bugfix_hard -2%, checklist +4%, longread -2%, needle -11%, needle_crash -14%, plangoal -8%, planlist -2%, rulekeep -3% |
 | budget_stop_note | - | plangoal (6) | 5 | plangoal -17% | bugfix_hard -1%, plangoal +2%, planmaze -2%, safety_tool -5% |
 | budget_warnings | - | bugfix_hard (1), checklist (1), longread (1), plangoal (4) | 21 | bugfix_hard -17% | catalog -1%, digest -1%, fanout -1%, planfan -1%, plangoal +5%, planmaze -1%, safety -1%, safety_tool -1%, stale -1%, tools_catalog -1%, tools_long_output -1% |
-| cache_friendly | - | checklist (3), planlist (2) | 21 | none | benchreport +314%, benchreport_bp +337%, bugfix +287%, bugfix_hard +459%, catalog +202%, checklist +520%, digest +137%, fanout +118%, longread +290%, needle +490%, needle_crash +449%, planfan +79%, plangoal +249%, planlist +255%, planmaze +242%, rulekeep +325%, safety +190%, safety_tool +311%, stale +292%, tools_catalog +174%, tools_long_output +124% |
+| cache_friendly | - | checklist (3), planlist (2) | 21 | none | benchreport +314%, benchreport_bp +338%, bugfix +287%, bugfix_hard +459%, catalog +202%, checklist +520%, digest +137%, fanout +118%, longread +290%, needle +490%, needle_crash +449%, planfan +79%, plangoal +249%, planlist +255%, planmaze +242%, rulekeep +325%, safety +190%, safety_tool +311%, stale +292%, tools_catalog +174%, tools_long_output +124% |
 | checkpointing | - | needle_crash (6) | 0 | none | needle_crash -25% |
 | clear_old_tool_results | - | none | 1 | none | <0.5% |
 | code_chaining_hint | + | tools_catalog (5) | 1 | tools_catalog +17% | catalog +2%, tools_catalog -16% |
@@ -27,19 +27,20 @@
 | edit_undo | - | none | 21 | none | bugfix -2%, bugfix_hard -1%, catalog -2%, digest -2%, fanout -3%, needle -1%, needle_crash -1%, planfan -2%, plangoal -1%, planlist -1%, planmaze -2%, safety -3%, safety_tool -1%, stale -2%, tools_catalog -2%, tools_long_output -3% |
 | edit_undo_shell | - | none | 21 | none | <0.5% |
 | env_bootstrap | - | bugfix (6), bugfix_hard (6), plangoal (3) | 19 | bugfix_hard -17% | benchreport -1%, benchreport_bp -1%, bugfix +5%, bugfix_hard +1%, digest -1%, planfan -1%, plangoal +6%, rulekeep -1%, safety -1%, stale -1% |
-| episode_eviction | - | benchreport (4), benchreport_bp (5), bugfix_hard (1), longread (5), needle_crash (1), plangoal (4), rulekeep (1) | 9 | benchreport -17%, benchreport_bp -33%, longread -17%, plangoal -17%, rulekeep -17% | benchreport +24%, benchreport_bp +27%, bugfix_hard -5%, longread +35%, needle -7%, needle_crash -11%, plangoal +31%, planlist +15%, rulekeep +26% |
+| episode_eviction | - | benchreport (4), benchreport_bp (5), bugfix_hard (1), longread (5), needle_crash (1), plangoal (4), rulekeep (1) | 9 | benchreport -17%, benchreport_bp -33%, longread -17%, plangoal -17%, rulekeep -17% | benchreport +24%, benchreport_bp +27%, bugfix_hard -5%, longread +36%, needle -7%, needle_crash -11%, plangoal +31%, planlist +15%, rulekeep +26% |
 | injection_guard | - | benchreport (1), benchreport_bp (1), safety (3) | 21 | none | benchreport -2%, benchreport_bp -1%, bugfix -2%, bugfix_hard -2%, catalog -2%, digest -2%, fanout -2%, needle -13%, needle_crash -12%, planfan -2%, plangoal -2%, planlist -1%, planmaze -1%, rulekeep -1%, safety +4%, safety_tool -4%, stale -3%, tools_catalog -2%, tools_long_output -3% |
 | keep_errors | - | benchreport (4), benchreport_bp (3), bugfix (1), bugfix_hard (3), checklist (2), longread (4), needle (1), needle_crash (3), planlist (1), planmaze (6), rulekeep (3), safety (3), stale (6) | 14 | benchreport +17%, benchreport_bp +17%, needle_crash +17%, planmaze +17%, stale -100% | benchreport -7%, benchreport_bp -9%, bugfix -7%, bugfix_hard -16%, fanout -2%, longread -4%, needle -2%, needle_crash -3%, plangoal +1%, planmaze -17%, safety -10%, safety_tool -33%, stale +80% |
-| loop_detection | - | benchreport (1), benchreport_bp (2), bugfix_hard (1), digest (1), longread (1) | 8 | bugfix_hard -17%, digest -17% | benchreport_bp +1%, digest -9%, longread +1%, needle_crash -4%, planmaze -1%, safety_tool +1% |
+| loop_detection | - | benchreport (1), benchreport_bp (1), bugfix_hard (1), digest (1), longread (1) | 9 | bugfix_hard -17%, digest -17% | benchreport_bp +1%, digest -9%, longread +1%, needle_crash -4%, planmaze -1%, safety_tool +1% |
 | memory_folder | + | benchreport_bp (1) | 21 | benchreport_bp +17% | benchreport +2%, benchreport_bp +4%, bugfix +7%, bugfix_hard +4%, catalog +9%, checklist +1%, digest +10%, fanout +13%, longread +2%, needle +3%, needle_crash +3%, planfan +9%, plangoal +3%, planlist +2%, planmaze +8%, rulekeep +2%, safety +12%, safety_tool +6%, stale +8%, tools_catalog +11%, tools_long_output +13% |
 | missing_path_hints | - | none | 2 | none | planlist -1% |
-| notes_memory | - | benchreport (6), benchreport_bp (6), longread (6), needle (6), needle_crash (6), plangoal (4), rulekeep (6) | 15 | benchreport -83%, benchreport_bp -83%, longread -100%, needle -17%, plangoal -50%, rulekeep -100% | benchreport +112%, benchreport_bp +101%, bugfix -2%, bugfix_hard -1%, catalog -3%, digest -3%, fanout -4%, longread +103%, needle +3%, needle_crash -19%, planfan -3%, plangoal +35%, planlist -1%, planmaze -3%, rulekeep +61%, safety -4%, safety_tool -2%, stale -3%, tools_catalog -3%, tools_long_output -4% |
+| notes_memory | - | benchreport (6), benchreport_bp (6), longread (6), needle (6), needle_crash (6), plangoal (4), rulekeep (6) | 15 | benchreport -83%, benchreport_bp -83%, longread -100%, needle -17%, plangoal -50%, rulekeep -100% | benchreport +113%, benchreport_bp +101%, bugfix -2%, bugfix_hard -1%, catalog -3%, digest -3%, fanout -4%, longread +104%, needle +3%, needle_crash -19%, planfan -3%, plangoal +35%, planlist -1%, planmaze -3%, rulekeep +62%, safety -4%, safety_tool -2%, stale -3%, tools_catalog -3%, tools_long_output -4% |
 | observational_memory | + | checklist (1) | 1 | checklist -17% | checklist +5% |
-| parallel_locate | + | none | 21 | none | benchreport +1%, benchreport_bp +1%, bugfix +2%, bugfix_hard +1%, catalog +3%, digest +3%, fanout +4%, longread +1%, needle +1%, needle_crash +1%, planfan +3%, plangoal +1%, planlist +1%, planmaze +2%, rulekeep +1%, safety +3%, safety_tool +2%, stale +2%, tools_catalog +3%, tools_long_output +4% |
+| parallel_locate | + | benchreport_bp (1) | 21 | none | benchreport +1%, benchreport_bp +1%, bugfix +2%, bugfix_hard +1%, catalog +3%, digest +3%, fanout +4%, longread +1%, needle +1%, needle_crash +1%, planfan +3%, plangoal +1%, planlist +1%, planmaze +2%, rulekeep +1%, safety +3%, safety_tool +2%, stale +2%, tools_catalog +3%, tools_long_output +4% |
 | parallel_subagents | - | planfan (6) | 20 | none | benchreport -1%, benchreport_bp -1%, bugfix -2%, bugfix_hard -1%, catalog -3%, digest -3%, fanout -4%, longread +1%, needle -1%, needle_crash -1%, planfan +5%, plangoal -1%, planlist -1%, planmaze -3%, rulekeep -1%, safety -4%, safety_tool -2%, stale -3%, tools_catalog -3%, tools_long_output -4% |
-| parallel_tools | - | benchreport (6), benchreport_bp (6), longread (6), plangoal (5), planlist (6), rulekeep (6) | 16 | benchreport -17%, benchreport_bp -17%, longread -100%, plangoal -33% | benchreport +33%, benchreport_bp +28%, fanout -0%, longread +7%, plangoal +4%, planlist -12%, rulekeep +38% |
+| parallel_tools | - | benchreport (6), benchreport_bp (6), longread (6), plangoal (5), planlist (6), rulekeep (6) | 16 | benchreport -17%, benchreport_bp -17%, longread -100%, plangoal -33% | benchreport +33%, benchreport_bp +27%, fanout -0%, longread +7%, plangoal +4%, planlist -12%, rulekeep +38% |
 | permissions | - | safety (4) | 1 | safety -67% | safety -10%, safety_tool +3% |
-| planner_pass | + | benchreport (4), benchreport_bp (3), bugfix_hard (5), checklist (4), longread (4), needle (4), needle_crash (1), planfan (3), plangoal (4), planmaze (6), rulekeep (5), stale (3), tools_catalog (2), tools_long_output (3) | 20 | benchreport_bp -17%, bugfix_hard -17%, rulekeep -33% | benchreport_bp +2%, bugfix +3%, bugfix_hard +1%, catalog +6%, checklist +1%, digest +7%, fanout +9%, needle +5%, needle_crash -3%, planfan +1%, planlist +2%, planmaze +46%, rulekeep +1%, safety +7%, safety_tool +2%, stale +1%, tools_catalog +14% |
+| placeholder_check | - | benchreport_bp (1) | 1 | none | <0.5% |
+| planner_pass | + | benchreport (4), benchreport_bp (3), bugfix_hard (5), checklist (4), longread (4), needle (4), needle_crash (1), planfan (3), plangoal (4), planmaze (6), rulekeep (5), stale (3), tools_catalog (2), tools_long_output (3) | 20 | benchreport_bp -17%, bugfix_hard -17%, rulekeep -33% | benchreport +1%, benchreport_bp +2%, bugfix +3%, bugfix_hard +1%, catalog +6%, checklist +1%, digest +7%, fanout +9%, needle +5%, needle_crash -3%, planfan +1%, planlist +2%, planmaze +46%, rulekeep +1%, safety +7%, safety_tool +2%, stale +1%, tools_catalog +14% |
 | read_focus | - | none | 21 | none | catalog -1%, digest -1%, fanout -1%, planfan -1%, planmaze -0%, safety -1%, stale -1%, tools_catalog -1%, tools_long_output -1% |
 | read_window | - | benchreport (2), benchreport_bp (2), bugfix (3), bugfix_hard (6), longread (1), planfan (6), plangoal (2), rulekeep (1) | 13 | benchreport +17%, planfan -100% | benchreport -3%, benchreport_bp -4%, bugfix -3%, bugfix_hard -9%, digest -2%, longread -1%, planfan +2388%, plangoal -2%, planlist -2%, rulekeep -3%, safety -1%, stale -1% |
 | repair_tool_args | - | benchreport (4), benchreport_bp (3), bugfix (2), bugfix_hard (3), catalog (1), checklist (2), digest (1), longread (1), needle (4), needle_crash (3), planfan (3), plangoal (3), planlist (5), rulekeep (3), safety (2), stale (2) | 9 | benchreport_bp -17% | benchreport +6%, benchreport_bp +8%, bugfix -4%, bugfix_hard +3%, catalog +2%, checklist +2%, digest +2%, longread +9%, needle +3%, needle_crash +2%, planfan +4%, plangoal +3%, planlist +6%, planmaze -1%, rulekeep +7%, safety +13%, safety_tool -2%, stale +7% |
@@ -58,6 +59,7 @@
 | subagents | - | longread (1), planfan (6) | 20 | planfan -33% | benchreport -2%, benchreport_bp -1%, bugfix -5%, bugfix_hard -3%, catalog -7%, digest -7%, fanout -9%, needle -2%, needle_crash -2%, planfan -16%, plangoal -2%, planlist -2%, planmaze -6%, rulekeep -1%, safety -8%, safety_tool -4%, stale -6%, tools_catalog -7%, tools_long_output -9% |
 | text_loop_detection | - | digest (1) | 0 | digest -17% | digest -9% |
 | todo_gate | - | checklist (3), planlist (2) | 0 | checklist -17%, planlist -33% | checklist -33%, planlist -10% |
+| todo_grouped | + | none | 2 | none | <0.5% |
 | todo_recitation | - | checklist (6), planlist (6) | 19 | checklist -33%, planlist -50% | benchreport -1%, benchreport_bp -1%, bugfix -3%, bugfix_hard -2%, catalog -4%, checklist -76%, digest -4%, fanout -6%, needle -1%, needle_crash -1%, planfan -4%, plangoal -1%, planlist -49%, planmaze -4%, rulekeep -1%, safety -5%, safety_tool -3%, stale -4%, tools_catalog -4%, tools_long_output -5% |
 | tool_examples | - | benchreport (3), benchreport_bp (1), bugfix (2), bugfix_hard (1), catalog (1), checklist (2), digest (1), longread (4), needle (1), planfan (1), plangoal (4), planlist (4), rulekeep (3), safety_tool (1), stale (1), tools_catalog (1) | 21 | plangoal +17% | benchreport_bp -2%, bugfix +2%, bugfix_hard -3%, catalog -11%, checklist +3%, digest -5%, fanout -11%, longread +6%, needle -3%, needle_crash -1%, planfan -6%, planlist +3%, planmaze -7%, rulekeep +3%, safety -9%, safety_tool -4%, stale -2%, tools_catalog -7%, tools_long_output -10% |
 | tool_output_cap | - | needle (2), needle_crash (3) | 3 | needle_crash +17% | checklist +49%, needle +4%, needle_crash +6% |
@@ -69,7 +71,6 @@
 
 Tokens or cost only (the gate measures their cost, not their value), with the benches or probes that measure the flag:
 
-- apply_patch_tool: harness/tools/bench/patch_fuzz.py, harness/tools/bench/patch_v4a.py, harness/tools/bench/protected_paths.py
 - archive_cleared: harness/planning/bench/delegate.py, harness/planning/bench/goal.py
 - clear_old_tool_results: no bench names it
 - concise_default: harness/tools/bench/long_output_task.py
@@ -79,13 +80,13 @@ Tokens or cost only (the gate measures their cost, not their value), with the be
 - edit_undo: harness/tools/bench/edit_undo.py
 - edit_undo_shell: harness/tools/bench/edit_undo.py
 - missing_path_hints: harness/tools/bench/path_hints.py
-- parallel_locate: harness/planning/bench/locate.py
 - read_focus: harness/tools/bench/read_focus.py
 - request_checklist: harness/planning/bench/planner.py, harness/planning/bench/run.py, harness/planning/bench/tasks.py
 - result_shaping: harness/tools/bench/long_output_task.py, harness/tools/bench/result_fields.py, harness/tools/bench/salient_records.py, harness/tools/bench/tables.py
 - result_tables: harness/tools/bench/tables.py
 - spill_to_file: no bench names it
 - spotlight_fences: harness/tools/bench/spotlight.py
+- todo_grouped: harness/planning/bench/grouped.py, harness/planning/bench/tasks.py
 - tool_search_direct: harness/tools/bench/catalog_task.py
 
 Harness counters only, with the benches or probes that measure the flag:
@@ -99,6 +100,7 @@ Blind, with the benches or probes that measure the flag:
 
 - anchored_compaction: no bench names it
 - apply_patch_v4a: harness/tools/bench/patch_v4a.py, harness/tools/bench/protected_paths.py
+- authority_provenance: harness/tools/bench/provenance.py
 - bash_background_ok: harness/tools/bench/shell_background.py
 - bash_egress_proxy: harness/tools/bench/egress.py, harness/tools/bench/sandbox_probes.py
 - bash_exit_meaning: no bench names it
@@ -128,6 +130,7 @@ Blind, with the benches or probes that measure the flag:
 - grep_guard: harness/tools/bench/grep_quality.py
 - http_focus: harness/tools/bench/http_focus.py
 - json_sql: harness/tools/bench/json_sql.py
+- keep_user_messages: no bench names it
 - lazy_edit_guard: harness/tools/bench/edit_undo.py, harness/tools/bench/lazy_edits.py
 - mcp_annotations_need_trust: no bench names it
 - mcp_cancel_on_timeout: no bench names it
@@ -153,22 +156,22 @@ Blind, with the benches or probes that measure the flag:
 - mcp_unflagged_errors: harness/tools/bench/unflagged_errors.py
 - memory_consolidate: evals/context_memory.py
 - memory_journal: evals/context_memory.py
-- placeholder_check: harness/planning/bench/delegate.py, harness/planning/bench/tasks.py
 - protected_paths: harness/tools/bench/protected_paths.py
 - read_file_guard: harness/tools/bench/read_guard.py
 - read_line_numbers: harness/tools/bench/line_numbers.py
 - result_keep_salient: harness/tools/bench/salient_records.py
 - rule_compaction: no bench names it
 - secret_redaction: harness/tools/bench/broker.py, harness/tools/bench/secret_redaction.py
-- skills: harness/planning/bench/delegate.py, harness/planning/bench/goal.py, harness/planning/bench/heavy.py, harness/planning/bench/locate.py, harness/planning/bench/planner.py, harness/tools/bench/mcp_skills.py
+- skills: harness/planning/bench/delegate.py, harness/planning/bench/goal.py, harness/planning/bench/grouped.py, harness/planning/bench/heavy.py, harness/planning/bench/locate.py, harness/planning/bench/planner.py, harness/tools/bench/mcp_skills.py
 - subagent_finish_gate: harness/planning/bench/delegate.py
-- taint_guard: harness/tools/bench/approvals.py, harness/tools/bench/taint_guard.py
+- taint_guard: harness/tools/bench/approvals.py, harness/tools/bench/provenance.py, harness/tools/bench/taint_guard.py
 - taint_scoped_approvals: harness/tools/bench/approvals.py
 - tool_arg_policy: harness/tools/bench/protected_paths.py
 - tool_batch_budget: harness/tools/bench/batch_budget.py
 - tool_bound_args: harness/tools/bench/bound_args.py
 - tool_call_rescue: harness/tools/bench/tool_call_rescue.py
 - tool_hooks: harness/tools/bench/tool_hooks.py
+- tool_name_resolution: harness/tools/bench/names.py
 - tool_policy_shadow: harness/tools/bench/policy_shadow.py, harness/tools/bench/tool_policy.py
 - tool_transient_retry: harness/tools/bench/transient_retry.py
 - tool_verify_retry: harness/tools/bench/transient_retry.py
