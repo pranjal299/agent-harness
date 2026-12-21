@@ -85,6 +85,13 @@ class StrictSchema(Middleware):
     def after_tool(self, agent, call, out, is_error):
         names = self._dropped.pop(call.id, None)
         if names:
+            for m in agent.middleware:  # tool_experience_notes keeps a count of invented arguments
+                hook = getattr(m, "on_unknown_args", None)
+                if hook is not None:
+                    try:
+                        hook(agent, call.name, sorted(names))
+                    except Exception:  # noqa: BLE001
+                        pass
             return out + (f"\n[note: {call.name} has no argument(s) {', '.join(sorted(names))}; "
                           "they were ignored. Check the tool description for what it supports.]")
         return None
@@ -106,6 +113,7 @@ class StrictSchema(Middleware):
         if err:
             agent.stats["tool_errors"] += 1
             agent.stats["schema_rejections"] = agent.stats.get("schema_rejections", 0) + 1
+            _notify(agent, err)
             return err
         if call.name == "call_tool":
             inner = agent.registry.get(str(args.get("name", "")))
@@ -120,8 +128,21 @@ class StrictSchema(Middleware):
                 if err:
                     agent.stats["tool_errors"] += 1
                     agent.stats["schema_rejections"] = agent.stats.get("schema_rejections", 0) + 1
+                    _notify(agent, err)
                     return err
                 args["arguments"] = nested
         call.args = args
         call.raw_args = None  # args are parsed and coerced now; stop the core re-parsing raw text
         return call
+
+
+def _notify(agent, err: str) -> None:
+    """Tell middleware that keep argument-error history (tool_experience_notes) about a refusal here, since a
+    string returned from before_tool skips every after_tool hook."""
+    for m in agent.middleware:
+        hook = getattr(m, "on_arg_error", None)
+        if hook is not None:
+            try:
+                hook(agent, err)
+            except Exception:  # noqa: BLE001  # bookkeeping must never break the call path
+                pass
