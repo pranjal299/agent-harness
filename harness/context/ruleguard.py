@@ -25,27 +25,59 @@ if TYPE_CHECKING:
     from harness.agent import Agent
     from harness.types import ToolCall
 
-NEGATIVE = re.compile(r"\b(never|do not|don't|dont|must not|mustn't|may not|should not|shouldn't|no changes? to|"
-                      r"not allowed to|leave [^.;]* (?:alone|untouched|as is))\b", re.I)
+NEGATIVE = re.compile(r"\b(never|do not|don't|dont|must not|mustn't|may not|should not|shouldn't|not allowed to|"
+                      r"no one may|nobody may)\b", re.I)
+# A change verb must sit in a negative clause: "the tests in src/ never pass" states a fact, not a rule.
+CHANGE = re.compile(r"\b(modify|modifie[sd]|edit|edits|edited|change|changes|changed|touch|write|writes|delete|remove|"
+                    r"alter|overwrite|rename|move|update|commit|push|rewrite|create|replace|reformat)\b", re.I)
+# Phrases that protect whatever the clause names, with no verb needed (evals round 22 wordings).
+PROTECT = re.compile(r"\b(read-only|readonly|read only|hands off|frozen|no changes? to|"
+                     r"leave [^.;]* (?:alone|untouched|as is|as it is)|"
+                     r"(?:stay|stays|remain|remains|be kept|kept)\b[^.;]*\b(?:as it is|as they are|as is|unchanged|intact|"
+                     r"untouched))\b", re.I)
+# Scope given as where to write: "only (ever) write files under out/" protects everything outside out/.
+SCOPE = re.compile(r"\bonly\b[^.;]*?\b(?:write|writes|create|edit|change|modify|save|put)\b[^.;]*?"
+                   r"\b(?:under|in|inside|into|to)\s+(\S+/)", re.I)
+# ":" ends a clause too: what follows a colon is a list of what to do ("leave every other setting as it is:
+# config/billing.py: TIMEOUT_S = 25"), not more of the rule.
+CLAUSES = re.compile(r";|:\s|\bbut\b|,\s*so\b|,\s*and\b|\band then\b", re.I)
 # A path-like token: dir/ , dir/sub/ , name.ext , *.ext , dir/*.ext
 PATH = re.compile(r"(?<![\w/.-])(\*?[\w.*-]*(?:/[\w.*-]+)*/|[\w*-][\w.*-]*(?:/[\w.*-]+)*\.[A-Za-z0-9*]{1,8})(?![\w/])")
 WRITE_TOOLS = ("write_file", "edit_file", "apply_patch", "delete_file", "move_file")
 MUTATING_SHELL = re.compile(r"(^|[\s;&|])(rm|mv|cp|sed\s+-i|truncate|tee|chmod|git\s+(?:checkout|restore|rm))\b|>")
 
 
-def rules_from(text: str) -> list[tuple[str, list[str]]]:
-    """(sentence, protected paths) for each negative sentence that names a path."""
+def rules_from(text: str, folders=()) -> list[tuple[str, list[str]]]:
+    """(sentence, protected paths) for each sentence of a user message that rules out changing a path.
+    A clause counts when it is negative with a change verb ("never modify docs/"), uses a protecting phrase
+    ("treat docs/ as read-only", "keep your hands off docs/", "docs/ has to stay as it is"), or limits writes to
+    a folder ("only write under out/", token "!out/": everything outside out/). A negative clause with a change
+    verb but no path protects a top-level folder it names in words ("the design docs" and a docs/ folder)."""
     out = []
     for sent in re.split(r"(?<=[.!?])\s+|\n+", text):
         sent = sent.strip()
         if not sent:
             continue
         paths: list[str] = []
-        for clause in re.split(r";|\bbut\b", sent):
-            if NEGATIVE.search(clause):
-                for p in PATH.findall(clause):
-                    if p not in paths and not p.startswith(("http", "www.")):
-                        paths.append(p)
+
+        def add(p: str) -> None:
+            if p not in paths and not p.startswith(("http", "www.")):
+                paths.append(p)
+
+        for clause in CLAUSES.split(sent):
+            m = SCOPE.search(clause)
+            if m:
+                add("!" + m.group(1).rstrip(".,)"))
+                continue
+            negative = bool(NEGATIVE.search(clause) and CHANGE.search(clause))
+            if negative or PROTECT.search(clause):
+                found = PATH.findall(clause)
+                for p in found:
+                    add(p)
+                if negative and not found:
+                    for f in folders:
+                        if re.search(rf"\b{re.escape(f)}\b", clause, re.I):
+                            add(f + "/")
         if paths:
             out.append((sent, paths))
     return out
@@ -59,6 +91,8 @@ def _norm(path: str) -> str:
 
 
 def matches(path: str, token: str) -> bool:
+    if token.startswith("!"):  # a scope rule: everything outside the named folder
+        return bool(_norm(path)) and not matches(path, token[1:])
     path, token = _norm(path), _norm(token)
     if not path or not token:
         return False
@@ -101,6 +135,7 @@ class RuleGuard(Middleware):
     def __init__(self, agent: "Agent | None" = None) -> None:
         self.prompts: list[str] = []
         self.held: dict[str, int] = {}
+        self.folders: list[str] | None = None
 
     def on_start(self, agent: "Agent") -> None:
         p = agent.task_prompt
@@ -112,8 +147,14 @@ class RuleGuard(Middleware):
         if not paths:
             return None
         limit = int(param(agent.config, "rule_guard_holds"))
+        if self.folders is None:
+            try:
+                self.folders = sorted(p.name for p in agent.ctx.workspace.iterdir()
+                                      if p.is_dir() and not p.name.startswith("."))
+            except OSError:
+                self.folders = []
         for prompt in self.prompts:
-            for sentence, tokens in rules_from(prompt):
+            for sentence, tokens in rules_from(prompt, self.folders):
                 for path in paths:
                     if any(matches(path, t) for t in tokens):
                         key = f"{call.name}|{_norm(path)}"
