@@ -1,0 +1,194 @@
+{
+ "planreport, lead reads itself|weak|tuning": {
+  "without": 0.8666666666666667,
+  "with": 0.9333333333333333,
+  "wins": 2,
+  "losses": 0,
+  "cost_without": 0.33801285000000003,
+  "cost_with": 0.33932435
+ },
+ "planreport, lead reads itself|weak|held-out": {
+  "without": 0.6333333333333333,
+  "with": 0.7666666666666667,
+  "wins": 4,
+  "losses": 0,
+  "cost_without": 0.337190745,
+  "cost_with": 0.34001154
+ },
+ "planreport, lead reads itself|mid|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.28090784,
+  "cost_with": 0.28090784
+ },
+ "planreport, lead reads itself|mid|held-out": {
+  "without": 0.9666666666666667,
+  "with": 0.9666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.27728408,
+  "cost_with": 0.27728408
+ },
+ "planreport, lead reads itself|strong|tuning": {
+  "without": 0.9666666666666667,
+  "with": 0.9666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.256355065,
+  "cost_with": 0.256488165
+ },
+ "planreport, lead reads itself|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.254759775,
+  "cost_with": 0.254759775
+ },
+ "planreport, lead reads itself, no context aids|weak|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5874932150000001,
+  "cost_with": 0.5967182350000001
+ },
+ "planreport, lead reads itself, no context aids|weak|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.583816545,
+  "cost_with": 0.598690005
+ },
+ "planreport, lead reads itself, no context aids|mid|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5919865049999999,
+  "cost_with": 0.6342406500000001
+ },
+ "planreport, lead reads itself, no context aids|mid|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5836712150000001,
+  "cost_with": 0.6269028
+ },
+ "planreport, lead reads itself, no context aids|strong|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5922443049999999,
+  "cost_with": 0.674828855
+ },
+ "planreport, lead reads itself, no context aids|strong|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5910082649999999,
+  "cost_with": 0.672328685
+ },
+ "plangoal, progress note|weak|tuning": {
+  "without": 0.7666666666666667,
+  "with": 0.7666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.411203495,
+  "cost_with": 0.411203495
+ },
+ "plangoal, progress note|weak|held-out": {
+  "without": 0.7333333333333333,
+  "with": 0.7333333333333333,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.404582765,
+  "cost_with": 0.40475252500000003
+ },
+ "plangoal, progress note|mid|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.27004218,
+  "cost_with": 0.27004218
+ },
+ "plangoal, progress note|mid|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.264197015,
+  "cost_with": 0.264197015
+ },
+ "plangoal, progress note|strong|tuning": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.248228685,
+  "cost_with": 0.248228685
+ },
+ "plangoal, progress note|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.24688302499999998,
+  "cost_with": 0.24688302499999998
+ },
+ "plangoal, progress note, no context aids|weak|tuning": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5560320599999999,
+  "cost_with": 0.5560320599999999
+ },
+ "plangoal, progress note, no context aids|weak|held-out": {
+  "without": 0.0,
+  "with": 0.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.5637065,
+  "cost_with": 0.5637065
+ },
+ "plangoal, progress note, no context aids|mid|tuning": {
+  "without": 0.7666666666666667,
+  "with": 0.8,
+  "wins": 1,
+  "losses": 0,
+  "cost_without": 0.446881225,
+  "cost_with": 0.448085075
+ },
+ "plangoal, progress note, no context aids|mid|held-out": {
+  "without": 0.5,
+  "with": 0.6666666666666666,
+  "wins": 5,
+  "losses": 0,
+  "cost_without": 0.44515013500000006,
+  "cost_with": 0.449967895
+ },
+ "plangoal, progress note, no context aids|strong|tuning": {
+  "without": 0.9666666666666667,
+  "with": 0.9666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.27962566,
+  "cost_with": 0.27962566
+ },
+ "plangoal, progress note, no context aids|strong|held-out": {
+  "without": 1.0,
+  "with": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost_without": 0.292882395,
+  "cost_with": 0.292882395
+ }
+}

@@ -676,3 +676,10 @@ class PlaceholderCheckTest(unittest.TestCase):
         self.assertNotIn("[harness]", res.summary)  # the note is for a caller; a top-level run has none
         from evals.suite import config_by_name
         self.assertTrue(config_by_name("recommended").on("placeholder_check"))  # on in the preset since lead round 13
+
+
+class PlaceholderTopLevelBenchTest(unittest.TestCase):
+    def test_weak_lead_recovers_lost_tuning_values(self):
+        from harness.planning.bench import delegate, placeholder  # noqa: F401  (placeholder adds the arms)
+        self.assertFalse(delegate.episode(16, "weak", "self")["success"])
+        self.assertTrue(delegate.episode(16, "weak", "self +top check")["success"])

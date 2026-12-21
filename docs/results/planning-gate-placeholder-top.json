@@ -1,0 +1,168 @@
+{
+ "verdict": "PASS",
+ "success": "PASS",
+ "cost": "PASS",
+ "pairs": 72,
+ "success_delta": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cost_rel": [
+  1.3172909838974562e-05,
+  0.0,
+  5.269163935589825e-05
+ ],
+ "families_failed": [],
+ "per_family": {
+  "benchreport": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "bugfix": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "longread": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "planfan": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "planlist": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rulekeep": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "look": 2,
+ "baseline": "recommended",
+ "candidate": "recommended|+subagent_finish_gate|+placeholder_check|placeholder_check.scope=all",
+ "episodes": 144,
+ "looks": [
+  {
+   "verdict": "INCONCLUSIVE",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 36,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    2.6386333926329118e-05,
+    0.0,
+    0.00010554533570531647
+   ],
+   "families_failed": [],
+   "per_family": {
+    "benchreport": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bugfix": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "longread": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planfan": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planlist": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rulekeep": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "look": 1
+  },
+  {
+   "verdict": "PASS",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 72,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    1.3172909838974562e-05,
+    0.0,
+    5.269163935589825e-05
+   ],
+   "families_failed": [],
+   "per_family": {
+    "benchreport": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bugfix": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "longread": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planfan": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planlist": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rulekeep": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "look": 2
+  }
+ ],
+ "max_episodes": 360,
+ "margin": 0.05,
+ "cost_margin": 0.15,
+ "family_margin": 0.1,
+ "families": [
+  "planfan",
+  "planlist",
+  "bugfix",
+  "benchreport",
+  "longread",
+  "rulekeep"
+ ],
+ "notes": []
+}

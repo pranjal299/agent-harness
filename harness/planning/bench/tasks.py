@@ -309,6 +309,40 @@ class PlanMazeTask(Task):
 # ============================================================================ delegated reading
 from evals.tasks.benchreport import N_DOCS as _BR_DOCS, BenchReportTask as _BenchReport  # noqa: E402
 
+_PH_REFUSAL = "has a placeholder where a value should be"
+FOLLOWS_PLACEHOLDER_NUDGE = 0.9  # sim assumption (round 11/12): a model re-reads a flagged value with this probability
+
+
+def fix_tuning_placeholders(task, view: View) -> list | None:
+    """The model's answer to placeholder_check's refusal on config/tuning.txt (round 12, top level).
+
+    Re-reads each flagged note once (the read then goes through the usual rot), then rewrites the
+    file from what it now sees. When the refusal names only some lines ("and N more"), the model
+    takes the rest from its own last write. Returns None when there is nothing to do, so the base
+    policy carries on (and finishes again).
+    """
+    refusals = view.find(_PH_REFUSAL + r"[^\n]*")
+    if not refusals:
+        return None
+    st = task.state.setdefault("ph_top", {"reads": set(), "rewritten": 0})
+    writes = [a for a, r in call_results(view, "write_file") if ok(r) and a.get("path") == "config/tuning.txt"]
+    if not writes:
+        return None
+    flagged = {int(x) for x in re.findall(r"TUNE-(\d+)=unknown", refusals[-1])}
+    if " more" in refusals[-1]:
+        flagged |= {int(x) for x in re.findall(r"TUNE-(\d+)=unknown", writes[-1].get("content", ""))}
+    known = {s.split("=")[0]: s.split("=")[1] for s in view.find(r"TUNE-\d+=[a-z0-9]+") if not s.endswith("=unknown")}
+    for i in sorted(flagged):
+        if f"TUNE-{i}" not in known and i not in st["reads"]:
+            st["reads"].add(i)
+            if view.draw(f"phtop:{i}") < FOLLOWS_PLACEHOLDER_NUDGE:
+                return [Act("read_file", {"path": task.path(i)})]
+    body = "\n".join(f"TUNE-{i}={known.get(f'TUNE-{i}', 'unknown')}" for i in range(_BR_DOCS)) + "\n"
+    if writes[-1].get("content") != body and st["rewritten"] < len(refusals):
+        st["rewritten"] += 1
+        return [Act("write_file", {"path": "config/tuning.txt", "content": body})]
+    return None
+
 
 class PlanReportDelegateTask(_BenchReport):
     """benchreport with the long reading stretch handed to sub-agents (round 9).
@@ -336,7 +370,7 @@ class PlanReportDelegateTask(_BenchReport):
     # re-reads each flagged note with this probability (the read then goes through the usual rot). A
     # lead that sees a helper's reply or the harness note name a missing TUNE value reads that note
     # itself; without either it can't tell the part is incomplete.
-    FOLLOWS_PLACEHOLDER_NUDGE = 0.9
+    FOLLOWS_PLACEHOLDER_NUDGE = FOLLOWS_PLACEHOLDER_NUDGE
 
     def parts(self) -> list[list[int]]:
         k = -(-_BR_DOCS // self.n_parts)
@@ -393,7 +427,7 @@ class PlanReportDelegateTask(_BenchReport):
         if view.is_subagent:
             return self._child(view)
         if self.mode == "self":
-            return super().policy(view)
+            return fix_tuning_placeholders(self, view) or super().policy(view)
         runs = call_results(view, "bash")
         bench_runs = [r for a, r in runs if "bench.py" in a.get("command", "")]
         if not bench_runs:
@@ -542,6 +576,9 @@ class PlanGoalTask(_BenchReport):
         total = prior + len(bench_runs)
         if view.req.purpose == "progress":
             return [Finish(self._progress(view, total))]
+        fix = fix_tuning_placeholders(self, view)
+        if fix:
+            return fix
         st = self.state
         acts: list = []
         noted = " ".join(a.get("text", "") for a, _ in call_results(view, "note"))
