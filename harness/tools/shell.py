@@ -39,6 +39,36 @@ JOB_LOGS = register_flag("bash_job_logs", "Keep the output of background jobs st
                          ".harness/jobs/ (instead of an unlinked temp file nobody can read), name them in the note, "
                          "and on each later bash call report a job's new output and when it exits. Needs "
                          "bash_background_ok", area="tools")
+PLANTED = register_flag("bash_planted_config", "Run bash with HOME in a per-run folder outside the workspace and "
+                        "git settings that run programs (fsmonitor, sshCommand, pager, external diff, credential "
+                        "helpers, ext:: remotes) overridden, so config files left in the workspace (.gitconfig, "
+                        ".curlrc, pip.conf, .npmrc, .ssh/config, .git/config) cannot turn a later ordinary command "
+                        "into an action; bash_planted_config.home = 'workspace' keeps the old HOME", area="tools")
+
+# git settings that run a program or change where data goes; repo-local .git/config cannot override GIT_CONFIG_*
+GIT_SAFE = (("core.fsmonitor", "false"), ("core.sshCommand", "ssh"), ("core.pager", "cat"), ("core.askPass", ""),
+            ("credential.helper", ""), ("diff.external", ""), ("protocol.ext.allow", "never"),
+            ("core.gitProxy", ""), ("sequence.editor", "true"), ("core.editor", "true"))
+
+
+def planted_env(ctx: ToolContext) -> dict:
+    """HOME and git overrides for bash_planted_config (tools round 95); {} when the flag is off."""
+    if not ctx.config.on(PLANTED):
+        return {}
+    out: dict = {}
+    if str(ctx.config.extra.get("bash_planted_config.home", "clean")) != "workspace":
+        from . import sandbox
+        host_tmp = sandbox.run_tmp(ctx)
+        os.makedirs(os.path.join(host_tmp, "home"), exist_ok=True)
+        # inside the OS sandbox the run's temp folder is mounted on /tmp
+        out["HOME"] = "/tmp/home" if sandbox.applies(ctx) and sandbox.available() else os.path.join(host_tmp, "home")
+    out["GIT_CONFIG_NOSYSTEM"] = "1"
+    out["GIT_CONFIG_COUNT"] = str(len(GIT_SAFE))
+    for i, (k, v) in enumerate(GIT_SAFE):
+        out[f"GIT_CONFIG_KEY_{i}"], out[f"GIT_CONFIG_VALUE_{i}"] = k, v
+    return out
+
+
 KEEP = register_flag("bash_keep_services", "When the harness process exits, leave running the background jobs from "
                      "bash that serve a TCP port or were started with nohup/disown (services a task may need after "
                      "the run, e.g. a server a grader checks), and stop only the rest as before; survivors are "
@@ -527,6 +557,7 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         "PYTHONDONTWRITEBYTECODE": "1",
         "PYTHON": sys.executable,
     }
+    env.update(planted_env(ctx))  # bash_planted_config: HOME outside the workspace, git overrides
     from .egress import proxy_env  # bash_egress_proxy: {} when off or no allowlist
     env.update(proxy_env(ctx))
     from . import pipes
