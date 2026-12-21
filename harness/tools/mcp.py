@@ -787,6 +787,7 @@ def mcp_tool(client: MCPClient, spec: dict, prefix: bool = True, latency_s: floa
     t.external = True  # type: ignore[attr-defined]  # written by a third party: result_shaping fences it
     t.output_schema = out_schema  # type: ignore[attr-defined]  # read by result_fields (round 46)
     t.mcp_client, t.remote_name = client, remote  # type: ignore[attr-defined]
+    t.spec = {"description": spec.get("description", ""), "inputSchema": spec.get("inputSchema") or {}}  # type: ignore[attr-defined]  # as listed (mcp_schema_pins, round 86)
     t.annotations = dict(ann)  # type: ignore[attr-defined]  # as the server sent them (mcp_description_lint reads them)
     t.idempotent = bool(ann.get("idempotentHint", False))  # type: ignore[attr-defined]  # believed only from trusted servers
     t.open_world = ann.get("openWorldHint", True) is not False  # type: ignore[attr-defined]  # MCP default: true
