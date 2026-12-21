@@ -60,5 +60,25 @@ class GateTests(unittest.TestCase):
         self.assertEqual(d["verdict"], "FAIL")
 
 
+class EfficiencyTests(unittest.TestCase):
+    def test_steps_and_cost_per_solved(self):
+        from evals.gate import _fmt_eff, efficiency
+
+        eps = [{"config": "base", "success": True, "steps": 10, "cost": 0.2},
+               {"config": "base", "success": False, "steps": 30, "cost": 0.6},
+               {"config": "cand", "success": False, "steps": 5, "cost": 0.1}]
+        e = efficiency(eps, "base")
+        self.assertEqual((e["solved"], e["steps_per_solved"], e["cost_per_solved"]), (1, 40, 0.8))
+        self.assertAlmostEqual(e["failed_steps_share"], 0.75)
+        c = efficiency(eps, "cand")
+        self.assertIsNone(c["steps_per_solved"])
+        self.assertIn("steps 40.0 -> n/a", _fmt_eff({"baseline": e, "candidate": c}))
+
+    def test_gate_reports_efficiency_without_changing_the_verdict(self):
+        r = run_gate("base", "cand", FAMS, PROFS, runner=fake_runner(0.7, 0.7), batch_seeds=3)
+        self.assertIn("efficiency", r)
+        self.assertEqual(set(r["efficiency"]), {"baseline", "candidate"})
+
+
 if __name__ == "__main__":
     unittest.main()
