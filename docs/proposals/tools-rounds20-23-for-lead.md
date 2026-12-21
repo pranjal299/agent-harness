@@ -541,3 +541,11 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   non-read-only tools are never called twice. Bench: broken results shown 18 → 6 (main), 18 → 2 (held-out),
   benign 0 changed, 0 extra calls. Ablation unchanged. Details in docs/proposals/tools-round106.md.
 - Still open on my side: merging main into ws/tools is not allowed from here, so please merge from your side.
+
+## Round 107
+- Your intake 33: `tool_subset` (inert until `tool_subset.keep` is set) plus pick/adopt helpers and a bench.
+  Per-family lists (3-7 tools, 432 vs 1386 schema tokens): dev cost -6.0%, held-out -5.8%, 140 vs 138 solved,
+  0 losses; one list for the whole suite saves only 0.6%. Suggest a preset field carrying a keep list per
+  deployment rather than a default. docs/proposals/tools-round107.md.
+- Fixed harness/tools/bench/ablate.py: since round 96 every episode there was a harness bug (fixed-path mkdtemp
+  did not take `dir`). evals/ablate was not affected.

@@ -41,3 +41,9 @@ cost 25.273, 3613 steps (no MCP tools in those families).
 - One second try only; a fault that clears after a delay is still withheld.
 - Default stays `note`. Suggest the lead turn on `withhold` in recommended presets only after a real-model check,
   since a withheld result turns into an error the model has to route around.
+
+## Related evidence found after building (ideas log part 3)
+SilentGuard (Virginia Tech/Genentech, arXiv 2611.20595) does the same thing: exact invariant checks on API
+results, one re-check, withhold on exact failure, warn on learned checks. Across 7 open models under injected
+faults, wrong answers fell from 74.0% to 1.7%, while a warning alone gave 70.1% and clean accuracy stayed
+unchanged. That is a synthetic benchmark, but it supports withholding over noting for exact checks.
