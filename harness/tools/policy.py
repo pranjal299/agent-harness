@@ -270,10 +270,13 @@ class ToolArgPolicy(Middleware):
 
     def _wrap(self, name, orig, agent):
         def fn(ctx, args):
+            from .guards import run_check
             strict = agent.config.on(STRICT)
-            ok, reason = decide(self.enforced, name, args or {}, Path(ctx.workspace), strict)
+            ok, reason = run_check(agent, "tool policy", name, decide, self.enforced, name, args or {},
+                                   Path(ctx.workspace), strict)
             if ok and self.shadow:
-                would, why = decide(self.enforced + self.shadow, name, args or {}, Path(ctx.workspace), strict)
+                would, why = run_check(agent, "tool policy", name, decide, self.enforced + self.shadow, name,
+                                       args or {}, Path(ctx.workspace), strict)
                 if not would:
                     self._log_shadow(agent, ctx, name, args, why)
             if not ok:

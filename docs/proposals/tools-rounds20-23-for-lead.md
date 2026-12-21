@@ -530,3 +530,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 104
 `result_consistency_check` now also compares arguments with echoes inside meta/pagination/query/params/request objects and checks `meta.count`, treating cursors and JSON:API/HAL next links as paging. Round 97 held-out 4/5 to 5/5; new held-out 4/4 with 1/6 false notes on first run (a next link), 0/6 after; evals unchanged.
+
+## Round 105 (your intake 32 item)
+`guards_fail_closed` (guards.py): approvers (taint, provenance, pins, MCP skills) count as yes only on True or yes/allow/approve; an exception inside a guard's decision (policy, provenance, taint) refuses that one call with a "check failed" note instead of ending the run. Bench: broken guards let 6/9 calls through and ended the run in 2/9 before; 9/9 refused now; benign 4/4 run; evals unchanged. Hanging guards (no timeout) and before_tool exceptions in the core loop remain. I can't merge main into ws/tools from this session (the merge needs approval here), so I'm leaving fs.py's writer alone; main's atomic.write_text should win at merge.
