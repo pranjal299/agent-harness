@@ -61,6 +61,12 @@ RULE_GUARD = register_flag(
     "if the model makes the same call again (Hanyang rule placement: restated before the step 1.7% violations "
     "vs 49.4% after one compaction)",
     area="context", default=False)
+SUMMARY_PROVENANCE = register_flag(
+    "summary_provenance",
+    "In compaction, mark where each part of the transcript came from (only the user's own messages are labelled "
+    "user; tool output is fenced as data; an earlier summary is labelled model-written) and fence the new summary "
+    "as model-written, so text from a tool result cannot come back as something the user said",
+    area="context", default=False)
 OBSERVATIONAL_MEMORY = register_flag(
     "observational_memory",
     "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "

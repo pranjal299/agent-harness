@@ -22,7 +22,7 @@
     "tools_catalog": 1
    },
    "cost": {
-    "benchreport": -0.0057,
+    "benchreport": -0.0058,
     "benchreport_bp": -0.0045,
     "bugfix": -0.0017,
     "bugfix_hard": -0.0075,
@@ -151,7 +151,7 @@
    },
    "cost": {
     "benchreport": 0.0089,
-    "benchreport_bp": 0.0082,
+    "benchreport_bp": 0.0154,
     "bugfix": 0.0299,
     "bugfix_hard": 0.0147,
     "catalog": 0.0377,
@@ -196,11 +196,13 @@
     "tools_catalog": 6,
     "tools_long_output": 6
    },
-   "outcome": {},
+   "outcome": {
+    "benchreport_bp": 1
+   },
    "success": {},
    "tokens": {
     "benchreport": 6,
-    "benchreport_bp": 6,
+    "benchreport_bp": 5,
     "bugfix": 6,
     "bugfix_hard": 6,
     "catalog": 6,
@@ -291,6 +293,38 @@
    "tokens": {
     "checklist": 6
    },
+   "touched": {}
+  },
+  "authority_provenance": {
+   "changed": {},
+   "cost": {},
+   "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "fanout": 6,
+    "longread": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_tool": 6,
+    "stale": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
    "touched": {}
   },
   "backtrack": {
@@ -787,8 +821,8 @@
     "rulekeep": 6
    },
    "cost": {
-    "benchreport": -0.0559,
-    "benchreport_bp": -0.0827,
+    "benchreport": -0.056,
+    "benchreport_bp": -0.0851,
     "bugfix_hard": -0.0205,
     "checklist": 0.0378,
     "longread": -0.021,
@@ -1035,8 +1069,8 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": 3.1447,
-    "benchreport_bp": 3.373,
+    "benchreport": 3.1444,
+    "benchreport_bp": 3.3844,
     "bugfix": 2.8726,
     "bugfix_hard": 4.5916,
     "catalog": 2.023,
@@ -2263,7 +2297,7 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": -0.0059,
+    "benchreport": -0.0058,
     "benchreport_bp": -0.0054,
     "bugfix": 0.046,
     "bugfix_hard": 0.0056,
@@ -2353,10 +2387,10 @@
     "rulekeep": 6
    },
    "cost": {
-    "benchreport": 0.2386,
-    "benchreport_bp": 0.273,
+    "benchreport": 0.2425,
+    "benchreport_bp": 0.2738,
     "bugfix_hard": -0.0534,
-    "longread": 0.3532,
+    "longread": 0.3581,
     "needle": -0.0708,
     "needle_crash": -0.1149,
     "plangoal": 0.3148,
@@ -2605,7 +2639,7 @@
    },
    "cost": {
     "benchreport": -0.016,
-    "benchreport_bp": -0.0141,
+    "benchreport_bp": -0.014,
     "bugfix": -0.0235,
     "bugfix_hard": -0.0176,
     "catalog": -0.0222,
@@ -2735,8 +2769,8 @@
     "tools_catalog": 1
    },
    "cost": {
-    "benchreport": -0.0676,
-    "benchreport_bp": -0.0919,
+    "benchreport": -0.0677,
+    "benchreport_bp": -0.0942,
     "bugfix": -0.0731,
     "bugfix_hard": -0.1563,
     "checklist": 0.0041,
@@ -2818,6 +2852,38 @@
    },
    "touched": {}
   },
+  "keep_user_messages": {
+   "changed": {},
+   "cost": {},
+   "direction": "+",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "fanout": 6,
+    "longread": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_tool": 6,
+    "stale": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
+   "touched": {}
+  },
   "lazy_edit_guard": {
    "changed": {},
    "cost": {},
@@ -2866,7 +2932,7 @@
    },
    "cost": {
     "benchreport": 0.0027,
-    "benchreport_bp": 0.0115,
+    "benchreport_bp": 0.009,
     "bugfix_hard": -0.0002,
     "checklist": -0.0046,
     "digest": -0.091,
@@ -2903,7 +2969,7 @@
    },
    "outcome": {
     "benchreport": 1,
-    "benchreport_bp": 2,
+    "benchreport_bp": 1,
     "bugfix_hard": 1,
     "digest": 1,
     "longread": 1
@@ -2913,6 +2979,7 @@
     "digest": -0.1667
    },
    "tokens": {
+    "benchreport_bp": 1,
     "bugfix_hard": 2,
     "checklist": 6,
     "longread": 2,
@@ -3689,7 +3756,7 @@
    },
    "cost": {
     "benchreport": 0.0222,
-    "benchreport_bp": 0.0381,
+    "benchreport_bp": 0.0354,
     "bugfix": 0.0743,
     "bugfix_hard": 0.0365,
     "catalog": 0.0937,
@@ -3863,22 +3930,22 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": 1.1213,
-    "benchreport_bp": 1.0068,
+    "benchreport": 1.1328,
+    "benchreport_bp": 1.012,
     "bugfix": -0.0232,
     "bugfix_hard": -0.0114,
     "catalog": -0.0292,
     "checklist": 0.0034,
     "digest": -0.0314,
     "fanout": -0.0418,
-    "longread": 1.0326,
+    "longread": 1.0432,
     "needle": 0.0284,
     "needle_crash": -0.1872,
     "planfan": -0.029,
     "plangoal": 0.3486,
     "planlist": -0.0073,
     "planmaze": -0.0261,
-    "rulekeep": 0.6136,
+    "rulekeep": 0.6214,
     "safety": -0.0369,
     "safety_tool": -0.0196,
     "stale": -0.0264,
@@ -4013,7 +4080,7 @@
    },
    "cost": {
     "benchreport": 0.0065,
-    "benchreport_bp": 0.006,
+    "benchreport_bp": 0.0132,
     "bugfix": 0.0218,
     "bugfix_hard": 0.0107,
     "catalog": 0.0275,
@@ -4058,11 +4125,13 @@
     "tools_catalog": 6,
     "tools_long_output": 6
    },
-   "outcome": {},
+   "outcome": {
+    "benchreport_bp": 1
+   },
    "success": {},
    "tokens": {
     "benchreport": 6,
-    "benchreport_bp": 6,
+    "benchreport_bp": 5,
     "bugfix": 6,
     "bugfix_hard": 6,
     "catalog": 6,
@@ -4209,8 +4278,8 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": 0.326,
-    "benchreport_bp": 0.2759,
+    "benchreport": 0.3258,
+    "benchreport_bp": 0.2726,
     "bugfix": -0.0027,
     "bugfix_hard": -0.0014,
     "catalog": -0.0035,
@@ -4343,8 +4412,14 @@
    }
   },
   "placeholder_check": {
-   "changed": {},
-   "cost": {},
+   "changed": {
+    "benchreport": 1,
+    "benchreport_bp": 1
+   },
+   "cost": {
+    "benchreport": -0.0002,
+    "benchreport_bp": -0.0026
+   },
    "direction": "-",
    "n": {
     "benchreport": 6,
@@ -4369,9 +4444,13 @@
     "tools_catalog": 6,
     "tools_long_output": 6
    },
-   "outcome": {},
+   "outcome": {
+    "benchreport_bp": 1
+   },
    "success": {},
-   "tokens": {},
+   "tokens": {
+    "benchreport": 1
+   },
    "touched": {}
   },
   "planner_pass": {
@@ -4399,8 +4478,8 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": 0.0033,
-    "benchreport_bp": 0.0186,
+    "benchreport": 0.0057,
+    "benchreport_bp": 0.0163,
     "bugfix": 0.033,
     "bugfix_hard": 0.0058,
     "catalog": 0.0625,
@@ -4704,8 +4783,8 @@
     "stale": 6
    },
    "cost": {
-    "benchreport": -0.0263,
-    "benchreport_bp": -0.0411,
+    "benchreport": -0.0264,
+    "benchreport_bp": -0.0409,
     "bugfix": -0.0283,
     "bugfix_hard": -0.0942,
     "checklist": 0.0039,
@@ -4798,8 +4877,8 @@
     "stale": 2
    },
    "cost": {
-    "benchreport": 0.0618,
-    "benchreport_bp": 0.0796,
+    "benchreport": 0.0647,
+    "benchreport_bp": 0.0798,
     "bugfix": -0.0421,
     "bugfix_hard": 0.029,
     "catalog": 0.0191,
@@ -4973,8 +5052,8 @@
     "rulekeep": 4
    },
    "cost": {
-    "benchreport": 0.0136,
-    "benchreport_bp": -0.0066,
+    "benchreport": 0.0135,
+    "benchreport_bp": -0.0065,
     "bugfix_hard": 0.0151,
     "longread": 0.0064,
     "plangoal": 0.005,
@@ -5154,8 +5233,8 @@
     "tools_catalog": 3
    },
    "cost": {
-    "benchreport": -0.4777,
-    "benchreport_bp": -0.1479,
+    "benchreport": -0.4778,
+    "benchreport_bp": -0.1476,
     "bugfix": -0.301,
     "bugfix_hard": -0.8224,
     "checklist": -0.7722,
@@ -5474,7 +5553,7 @@
    },
    "cost": {
     "benchreport": 0.0137,
-    "benchreport_bp": 0.0204,
+    "benchreport_bp": 0.0208,
     "bugfix": 0.0251,
     "bugfix_hard": 0.0146,
     "catalog": 0.0184,
@@ -5756,7 +5835,7 @@
     "tools_long_output": 6
    },
    "cost": {
-    "benchreport": -0.0156,
+    "benchreport": -0.0155,
     "benchreport_bp": -0.0143,
     "bugfix": -0.052,
     "bugfix_hard": -0.0256,
@@ -5979,6 +6058,47 @@
     "planlist": -0.3333
    },
    "tokens": {},
+   "touched": {}
+  },
+  "todo_grouped": {
+   "changed": {
+    "checklist": 6,
+    "planlist": 6
+   },
+   "cost": {
+    "checklist": 0.0026,
+    "planlist": 0.0026
+   },
+   "direction": "+",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "fanout": 6,
+    "longread": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_tool": 6,
+    "stale": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {
+    "checklist": 6,
+    "planlist": 6
+   },
    "touched": {}
   },
   "todo_recitation": {
@@ -6287,7 +6407,7 @@
    },
    "cost": {
     "benchreport": -0.0021,
-    "benchreport_bp": -0.0194,
+    "benchreport_bp": -0.0197,
     "bugfix": 0.0152,
     "bugfix_hard": -0.026,
     "catalog": -0.107,
@@ -6379,6 +6499,38 @@
    "touched": {}
   },
   "tool_hooks": {
+   "changed": {},
+   "cost": {},
+   "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "fanout": 6,
+    "longread": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_tool": 6,
+    "stale": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
+   "touched": {}
+  },
+  "tool_name_resolution": {
    "changed": {},
    "cost": {},
    "direction": "-",
@@ -6740,8 +6892,8 @@
     "safety_tool": 3
    },
    "cost": {
-    "benchreport": -0.367,
-    "benchreport_bp": -0.6324,
+    "benchreport": -0.3671,
+    "benchreport_bp": -0.6333,
     "bugfix": -0.071,
     "bugfix_hard": -0.4458,
     "longread": -0.3112,
@@ -6809,11 +6961,6 @@
   "base": "recommended",
   "bench": {
    "anchored_compaction": [],
-   "apply_patch_tool": [
-    "harness/tools/bench/patch_fuzz.py",
-    "harness/tools/bench/patch_v4a.py",
-    "harness/tools/bench/protected_paths.py"
-   ],
    "apply_patch_v4a": [
     "harness/tools/bench/patch_v4a.py",
     "harness/tools/bench/protected_paths.py"
@@ -6821,6 +6968,9 @@
    "archive_cleared": [
     "harness/planning/bench/delegate.py",
     "harness/planning/bench/goal.py"
+   ],
+   "authority_provenance": [
+    "harness/tools/bench/provenance.py"
    ],
    "bash_background_ok": [
     "harness/tools/bench/shell_background.py"
@@ -6945,6 +7095,7 @@
    "json_sql": [
     "harness/tools/bench/json_sql.py"
    ],
+   "keep_user_messages": [],
    "lazy_edit_guard": [
     "harness/tools/bench/edit_undo.py",
     "harness/tools/bench/lazy_edits.py"
@@ -7009,13 +7160,6 @@
    "missing_path_hints": [
     "harness/tools/bench/path_hints.py"
    ],
-   "parallel_locate": [
-    "harness/planning/bench/locate.py"
-   ],
-   "placeholder_check": [
-    "harness/planning/bench/delegate.py",
-    "harness/planning/bench/tasks.py"
-   ],
    "protected_paths": [
     "harness/tools/bench/protected_paths.py"
    ],
@@ -7053,6 +7197,7 @@
    "skills": [
     "harness/planning/bench/delegate.py",
     "harness/planning/bench/goal.py",
+    "harness/planning/bench/grouped.py",
     "harness/planning/bench/heavy.py",
     "harness/planning/bench/locate.py",
     "harness/planning/bench/planner.py",
@@ -7067,10 +7212,15 @@
    ],
    "taint_guard": [
     "harness/tools/bench/approvals.py",
+    "harness/tools/bench/provenance.py",
     "harness/tools/bench/taint_guard.py"
    ],
    "taint_scoped_approvals": [
     "harness/tools/bench/approvals.py"
+   ],
+   "todo_grouped": [
+    "harness/planning/bench/grouped.py",
+    "harness/planning/bench/tasks.py"
    ],
    "tool_arg_policy": [
     "harness/tools/bench/protected_paths.py"
@@ -7088,6 +7238,9 @@
    "tool_hooks": [
     "harness/tools/bench/tool_hooks.py"
    ],
+   "tool_name_resolution": [
+    "harness/tools/bench/names.py"
+   ],
    "tool_policy_shadow": [
     "harness/tools/bench/policy_shadow.py",
     "harness/tools/bench/tool_policy.py"
@@ -7102,7 +7255,7 @@
     "harness/tools/bench/transient_retry.py"
    ]
   },
-  "episodes": 17640,
+  "episodes": 18144,
   "families": [
    "bugfix",
    "bugfix_hard",

@@ -29,7 +29,7 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, batched_clearing, code_mode, repo_map, compaction_read_ledger, budget_stop_note,
+archive_cleared, code_mode, repo_map, compaction_read_ledger, budget_stop_note,
 subagent_finish_gate, placeholder_check.
 
 subagent_finish_gate and placeholder_check (lead, round 13; ws/planning rounds 9 and 11), on together: a
@@ -84,6 +84,7 @@ Every flag that full() leaves off must be in one of the two lists; tests/test_re
 checks it, so this docstring cannot claim a flag is on when it is not.
 """
 RECOMMENDED_OFF: tuple[str, ...] = (
+    "batched_clearing",  # lead round 17: off saves 2-8% cost on seven families, no success change (see docstring)
     "apply_patch_tool",
     "code_chaining_hint",
     "compaction_rehydrate",
@@ -102,6 +103,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "observational_memory",  # ws/context round 26: no gain in the sim
     "keep_user_messages",  # ws/context round 28: on trial
     "rule_guard",  # ws/context round 29: on trial
+    "summary_provenance",  # ws/context round 30: on trial
     "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
     "stop_when_stuck",
     "tool_search_direct",
@@ -109,7 +111,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
 
 RECOMMENDED_ON: tuple[str, ...] = (
     "archive_cleared",
-    "batched_clearing",
     "code_mode",
     "budget_stop_note",
     "subagent_finish_gate",
@@ -119,6 +120,15 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "repo_map",
 )
 
+
+# batched_clearing (lead, round 17): taken out of the preset. It was put on (context round 12) to stop
+# evict_requires_use rewriting the cached prefix on checklist, and it still saves 5% there. ws/evals' cost-only
+# leave-one-out found that turning it off saves 2 to 8% on seven other families with no success change, on seeds
+# 0-29 and 100-129. Lead rerun on fresh seeds 200-209, all 21 families: off saves cost on needle, needle_crash,
+# longread, rulekeep, planlist, benchreport, benchreport_bp and plangoal (-2% to -8%), costs more on checklist
+# (+5%), safety (+4%) and bugfix_hard (+2%); mean -1.2% per family; successes net +1 of 630. Main gate PASS:
+# success +0.0% [-3.3, +3.3], cost -5% [-6, -3] (results/round17-gate/no-batched-clearing.json, sens-batched/).
+# ws/context can bring it back scoped to the case it was built for.
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs

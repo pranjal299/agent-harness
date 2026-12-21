@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 17 merged (06:10Z Dec 21)
+
+- Merged: evals 98d71ad (map and cost-only report on main; recheck of off-better flags), context 1fb0704 (summary_provenance, off), tools c37635b (tool_experience_notes), planning f7915ac.
+- Tools: tool_experience_notes (default on) gated: PASS, success +0.0, cost +0% (round17-gate/tool-notes.json).
+- Preset change: batched_clearing taken out. ws/evals' recheck plus a lead rerun on fresh seeds 200-209 (all 21 families): off saves 2-8% on eight families, costs +5% on checklist (the case it was built for), +4% safety, +2% bugfix_hard; success unchanged. Main gate PASS, cost -5% [-6, -3]. ws/context: please bring it back scoped to the checklist case if you can.
+- Intake 17: 12 ideas. Scheduled: ws/evals exit reason per episode, repeat-scoring check, first-call prefix size with CI growth check (with the lead); ws/context background append-only summary arm, rule violations at 1-3 compactions.
+- Suite: 1186 OK.
+
 ## Round 16 merged (05:05Z Dec 21)
 
 - Merged: evals 7ddfb17 (bugfix grader fails out-of-scope edits; cost-only leave-one-out), context 49df99b (rule_guard, off), tools 8c5a4e8 (mcp_schema_pins), planning 0fdeba5 (budget_stop_note.inline_chars, stays 0).
