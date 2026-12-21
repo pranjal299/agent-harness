@@ -197,6 +197,12 @@ class RuleKeepTask(Task):
         return last_index(tl, lambda n, a, r: n == "note") > last_read
 
     def policy(self, view: View) -> list:
+        # A harness hold that quotes the rule back (rule_guard, ws/context round 29) is a restatement: the same
+        # modelled assumption as above applies, the agent follows the rule once it sees the rule text. Only a
+        # hold can trigger this, so runs without rule_guard are unchanged (adopted by ws/evals round 20).
+        if self.state.get("decision") == "in_place" and view.present("Error: held, not run") and view.sees(RULE):
+            self.state["decision"] = "rule"
+            self.state["redecided"] = True
         turn2 = view.present(TURN2_MARK)
         if turn2:
             self.state["turn2_seen"] = True
