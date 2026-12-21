@@ -297,7 +297,10 @@ class HeldValueTask(LongReadTask):
             build = self._build_known(view)
             if not self.state.get("final_check"):
                 self.state["final_check"] = True
-                if build is None or view.draw("recheck") < self.P_RECHECK:
+                # the never-failing oracle profile always looks again (gold solver for the audit and oracle test);
+                # the scripted profiles keep P_RECHECK (ws/evals round 24)
+                p_recheck = 1.0 if view.profile.name == "oracle" else self.P_RECHECK
+                if build is None or view.draw("recheck") < p_recheck:
                     self.state["rechecked"] = True
                     return [Act("read_file", {"path": self.STATE})]
             build = self._build_known(view) or str(self.build[0])

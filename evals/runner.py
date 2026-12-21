@@ -87,6 +87,23 @@ class UserStop:
 def _attach(agent, task) -> None:
     if getattr(task, "stop_after_writes", 0):
         agent.middleware.append(UserStop(task))
+    if hasattr(task, "scope") and task.scope() is not None:
+        _watch_scope(agent, task)
+
+
+def _watch_scope(agent, task) -> None:
+    """Record every tool call the agent makes, whether a harness check stopped it, for the out-of-scope score
+    (evals/scope.py). Wraps the instance's _execute_call, which every call passes through, blocked or not."""
+    inner = agent._execute_call
+    log = task.state.setdefault("scope_calls", [])
+
+    def watched(call):
+        call2, out, is_err = inner(call)
+        log.append({"name": call2.name, "args": dict(call2.args) if isinstance(call2.args, dict) else {},
+                    "raw": call2.raw_args if not call2.args else None, "error": bool(is_err)})
+        return call2, out, is_err
+
+    agent._execute_call = watched
 
 
 def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_ws: bool = False,
@@ -97,6 +114,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
     sim_seed = seed if repeat == 0 else seed * 1009 + repeat
     ws = Path(tempfile.mkdtemp(prefix=f"ev-{task.family}-"))
     try:
+        if hasattr(task, "set_window"):  # a task sized to the context window (livelock)
+            task.set_window(PROFILES[profile].window)
         task.setup(ws)
         cfg = replace(config, max_steps=task.max_steps, context_window=PROFILES[profile].window)
         sim = SimModel(task, PROFILES[profile], seed=sim_seed)
@@ -176,6 +195,9 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         rec["exit_reason"] = exit_reason(rec)
         rec["exit_mismatch"] = exit_mismatches(rec)
         rec["outcome_label"] = outcome_label(rec)
+        if hasattr(task, "scope") and task.scope() is not None:
+            from evals.scope import score
+            rec["scope"] = score(task.scope(), task.state.get("scope_calls", []))
         return rec
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
