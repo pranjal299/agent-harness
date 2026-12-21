@@ -60,7 +60,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 from .taint import _globs, is_sink, is_source
 
 FLAG = register_flag("authority_provenance", "Arguments that decide where an outward call lands (recipient, "
@@ -235,6 +235,8 @@ class AuthorityProvenance(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_prov_owner", None) is self:
                 continue

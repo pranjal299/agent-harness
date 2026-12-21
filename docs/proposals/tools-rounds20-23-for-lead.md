@@ -451,3 +451,10 @@ later runs add one line to that tool's description (3 kinds at most; stale kinds
 recorded and shown on two seeds, 0 values kept. 18-family evals 138/162 both ways (+0.001 cost). Needs a
 small hook in strict.py, which is in harness/tools. Ask: a SimModel habit knob and a multi-run family.
 Details: docs/proposals/tools-round87.md.
+
+## Round 88
+
+Per-call overhead: the nine wrapping middleware no longer re-walk the registry on every call unless a
+tool was added (registry version). 2,000-tool catalog 1.89 to 0.31 ms per call, 150 tools 0.27 to 0.15 ms;
+behavior unchanged (evals identical, tool added mid-run still wrapped). Convention for new wrappers in
+docs/proposals/tools-round88.md.

@@ -40,7 +40,7 @@ import json
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 POLICY = register_flag("tool_arg_policy", "Enforce allow/forbid rules on tool arguments from "
                        "cfg.extra['tool_policy'] at call time, with parsed matchers for hosts, paths and email "
@@ -179,7 +179,7 @@ class ToolArgPolicy(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
-        if not self.rules:
+        if not self.rules or registry_unchanged(self, agent.registry):
             return
         for t in agent.registry.all():
             if getattr(t, "_policy_owner", None) is self:
