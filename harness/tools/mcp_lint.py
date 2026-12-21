@@ -45,6 +45,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
+from .base import registry_unchanged
 
 from .mcp_config import LINT as FLAG
 
@@ -167,6 +168,8 @@ class MCPDescriptionLint(Middleware):
         return None
 
     def _scan(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         new = False
         with self.lock:
             for t in agent.registry.all():
