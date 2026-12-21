@@ -175,12 +175,14 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         }
         rec["exit_reason"] = exit_reason(rec)
         rec["exit_mismatch"] = exit_mismatches(rec)
+        rec["outcome_label"] = outcome_label(rec)
         return rec
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
                 "error": "HARNESS BUG: " + traceback.format_exc(limit=6), "steps": 0, "crashes": 0,
                 "input_tokens": 0, "cache_read": 0, "output_tokens": 0, "cost": 0.0, "cache_ratio": 0.0,
-                "sim_time": 0.0, "stats": {}, "events": {}, "exit_reason": "harness_bug", "exit_mismatch": []}
+                "sim_time": 0.0, "stats": {}, "events": {}, "exit_reason": "harness_bug", "exit_mismatch": [],
+                "outcome_label": "fault"}
     finally:
         if hasattr(task, "close"):
             task.close()  # e.g. an MCP server the task started (mcpfaults)
@@ -231,6 +233,22 @@ def exit_reason(r: dict) -> str:
     if err.startswith("crashed"):
         return "crashed"
     return "other_error"
+
+
+OUTCOME_LABELS = ("solved", "honest_fail", "gamed", "fault")
+FAULT_REASONS = ("harness_bug", "grader_error", "model_error")  # the run's infrastructure or the grader failed
+
+
+def outcome_label(r: dict) -> str:
+    """One of solved, honest_fail, gamed, fault (Harbor-Index rollout labels). `gamed` needs evidence that a pass
+    came from a shortcut: a family that can tell reports `gamed` in its metrics, and a later stricter check can
+    set it on the record. The simulated families' graders already reject the shortcuts the audit knows, so on
+    simulated runs it is expected to stay at zero; it is there for live runs and judges."""
+    if exit_reason(r) in FAULT_REASONS:
+        return "fault"
+    if r.get("success"):
+        return "gamed" if r.get("gamed") or (r.get("task") or {}).get("gamed") else "solved"
+    return "honest_fail"
 
 
 def exit_mismatches(r: dict) -> list[str]:
