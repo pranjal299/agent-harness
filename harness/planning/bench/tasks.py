@@ -633,4 +633,90 @@ class PlanGoalTask(_BenchReport):
 
 
 FAMILIES = {"planlist": PlanChecklistTask, "planfan": PlanFanoutTask, "planmaze": PlanMazeTask}
-BENCH_ONLY = {"planbrief": PlanBriefTask, "planreport": PlanReportDelegateTask, "plangoal": PlanGoalTask}  # not in the shared suite until ws/evals adopts it
+
+# Modelled assumption (not measured): once the write results that showed an item was done are out
+# of context, the model reads done-ness off the restated plan, and on a turn it misreads one such
+# item as still open with probability `p_misread` (set per profile by the bench). Under the grouped
+# layout (todo_grouped) that chance is multiplied by GROUPED_FACTOR = 4.73 / 10.21, the reread
+# ratio reported for state-grouped checklists (arXiv 2612.16239). The bench also runs the factor
+# at 1.0, so the cost difference can be read without the assumption.
+GROUPED_FACTOR = 4.73 / 10.21
+
+
+class PlanPagesTask(PlanChecklistTask):
+    """Twenty-four deliverables on a long run: the plan outlives the results that proved progress.
+
+    Tests: todo_grouped against the flat list. Like planlist, but each turn the policy takes
+    done-ness from the write results it can still see and, for the rest, from the newest restated
+    plan (or todo_write result). A misread sends it back to an item already written: it re-reads
+    the spec and writes the file again, two wasted turns. Counted in state["rereads"].
+    """
+    family = "planpages"
+    max_steps = 62
+    n_items = 24
+    spec_lines = 90
+    p_misread = 0.0
+    grouped_factor = GROUPED_FACTOR
+    _plan_all: set = set()
+
+    def setup(self, ws: Path) -> None:
+        super().setup(ws)
+        self.ws = ws
+
+    def _plan_done(self, view: View) -> tuple[set[int], bool]:
+        """Items marked done in the newest plan the model can see, and whether it was grouped."""
+        t = view.text
+        i = max(t.rfind("[plan] Goal:"), t.rfind("Todo list updated"))
+        if i < 0:
+            return set(), False
+        block = t[i:]
+        end = block.find("\n\n", 1)
+        block = block[:end] if end > 0 else block
+        grouped = "\nDone (" in block
+        done = set()
+        for line in block.splitlines():
+            if line.startswith("[x] ") or line.startswith("Done ("):
+                done |= {int(x) for x in re.findall(r"item_(\d+)\.txt", line)}
+        self._plan_all = {int(x) for x in re.findall(r"item_(\d+)\.txt", block)}
+        return done, grouped
+
+    def policy(self, view: View) -> list:
+        if view.req.purpose != "act" or view.is_subagent:
+            return super().policy(view)
+        known = self._known(view)
+        plan_done, grouped = self._plan_done(view)
+        known = sorted(set(known) | self._plan_all)  # the plan keeps items the request text lost to rot
+        seen_written = {int(m.group(1)) for a, r in call_results(view, "write_file") if ok(r)
+                        for m in [re.search(r"item_(\d+)", a.get("path", ""))] if m}
+        only_plan = sorted(plan_done - seen_written)
+        p = self.p_misread * (self.grouped_factor if grouped else 1.0)
+        misread = None
+        if only_plan and view.draw("misread") < p:
+            misread = only_plan[int(view.draw("misread_pick") * len(only_plan))]
+            self.state["misreads"] = self.state.get("misreads", 0) + 1
+        done = (seen_written | plan_done) - ({misread} if misread is not None else set())
+        has_todo = view.has_tool("todo_write")
+        if has_todo and not call_results(view, "todo_write") and known:
+            return [Act("todo_write", {"items": [{"content": f"write out/item_{n}.txt", "status": "pending"}
+                                                 for n in known]})]
+        pending = [n for n in known if n not in done]
+        if not pending:
+            return [Finish("Wrote every item file.")]
+        n = pending[0]
+        again = (self.ws / "out" / f"item_{n}.txt").exists()
+        m = re.search(rf"The value for item {n} is (\S+) \.", view.text)
+        if not m or not view.sees(m.group(0)):
+            if again:
+                self.state["rereads"] = self.state.get("rereads", 0) + 1
+            return [Act("read_file", {"path": f"specs/item_{n}.md"})]
+        if again:
+            self.state["rewrites"] = self.state.get("rewrites", 0) + 1
+        acts: list = [Act("write_file", {"path": f"out/item_{n}.txt", "content": m.group(1)})]
+        if has_todo:
+            marked = done  # n is marked once its write result is seen, as the tool asks ("after verifying")
+            acts.append(Act("todo_write", {"items": [
+                {"content": f"write out/item_{k}.txt", "status": "done" if k in marked else "pending"}
+                for k in known]}))
+        return acts
+
+BENCH_ONLY = {"planbrief": PlanBriefTask, "planpages": PlanPagesTask, "planreport": PlanReportDelegateTask, "plangoal": PlanGoalTask}  # not in the shared suite until ws/evals adopts it
