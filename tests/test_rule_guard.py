@@ -85,10 +85,10 @@ class RuleGuardRunTest(unittest.TestCase):
                                     call("finish", summary="ok")])
         self.assertFalse(_tool_results(a)[1].content.startswith("Error"))
 
-    def test_off_by_default(self):
+    def test_off_in_full_on_in_recommended(self):
         from harness.config import HarnessConfig, recommended
         self.assertFalse(HarnessConfig.full().on("rule_guard"))
-        self.assertFalse(recommended().on("rule_guard"))
+        self.assertTrue(recommended().on("rule_guard"))  # lead round 23
 
 
 if __name__ == "__main__":

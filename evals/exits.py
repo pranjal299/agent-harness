@@ -10,7 +10,7 @@ import json
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from evals.runner import EXIT_REASONS, exit_mismatches, exit_reason
+from evals.runner import EXIT_REASONS, OUTCOME_LABELS, exit_mismatches, exit_reason, outcome_label
 
 
 def summarize(eps: list[dict]) -> dict:
@@ -23,18 +23,20 @@ def summarize(eps: list[dict]) -> dict:
         wrong = Counter(e["family"] for e in rows if (e.get("exit_reason") or exit_reason(e)) == "done_wrong")
         mism = Counter(m for e in rows for m in (e.get("exit_mismatch") if "exit_mismatch" in e else exit_mismatches(e)))
         finished = sum(1 for e in rows if e.get("finished"))
+        labels = Counter(e.get("outcome_label") or outcome_label(e) for e in rows)
         out[cfg] = {"episodes": len(rows), "reasons": {k: reasons.get(k, 0) for k in EXIT_REASONS if reasons.get(k)},
                     "done_wrong_by_family": dict(wrong.most_common()),
                     "claimed_done_but_wrong": (reasons.get("done_wrong", 0) / finished) if finished else 0.0,
-                    "mismatches": dict(mism)}
+                    "mismatches": dict(mism), "labels": {k: labels.get(k, 0) for k in OUTCOME_LABELS}}
     return out
 
 
 def markdown(s: dict) -> str:
-    lines = ["| config | episodes | " + " | ".join(EXIT_REASONS) + " | claimed done but wrong | mismatches |",
-             "|---|---|" + "---|" * len(EXIT_REASONS) + "---|---|"]
+    lines = ["| config | episodes | " + " | ".join(OUTCOME_LABELS) + " | " + " | ".join(EXIT_REASONS)
+             + " | claimed done but wrong | mismatches |",
+             "|---|---|" + "---|" * (len(OUTCOME_LABELS) + len(EXIT_REASONS)) + "---|---|"]
     for cfg, v in s.items():
-        cells = [str(v["reasons"].get(k, 0)) for k in EXIT_REASONS]
+        cells = [str(v["labels"].get(k, 0)) for k in OUTCOME_LABELS] + [str(v["reasons"].get(k, 0)) for k in EXIT_REASONS]
         mm = ", ".join(f"{k} {n}" for k, n in v["mismatches"].items()) or "none"
         lines.append(f"| {cfg} | {v['episodes']} | " + " | ".join(cells)
                      + f" | {v['claimed_done_but_wrong']:.0%} | {mm} |")

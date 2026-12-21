@@ -280,3 +280,9 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   worth +33 points when the tool declares a schema; without one nothing marks broken data (mcp_unflagged_errors
   +3). Suggest a shape-drift check for schema-less tools (ws/tools). Runner, audit and live runner support
   task-owned MCP catalogs. Details: docs/proposals/evals-round19-mcp-faults.md.
+
+## Round 20 handoff: rulekeep oracle change, outcome labels
+
+- Adopted ws/context's rulekeep oracle change (reconsider on a rule_guard hold). No change without rule_guard
+  (540 of 540 episodes identical); rule_guard +2.8% [+0.6, +5.6] on seeds 100-159.
+- Episodes carry outcome_label (solved, honest_fail, gamed, fault). Details: docs/proposals/evals-round20-rulekeep-labels.md.

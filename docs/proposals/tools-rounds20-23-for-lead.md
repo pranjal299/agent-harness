@@ -484,3 +484,11 @@ Decisions unchanged; about +91 ms per guarded call. Evals identical. Details: do
 (overwrite, delete, send, push) is withheld once with a note; sending it again runs it. Bench: 13/13
 risky fallbacks withheld across tuning and held-out, 0/13 normal next steps; 0 withholds in the 324
 eval episodes, evals identical. Ask: a failure-then-fallback eval family. Details: docs/proposals/tools-round92.md.
+
+## Round 93
+
+`harness_state_guard`: the files under .harness/ that the harness trusts later (checkpoint, effect ledger,
+MCP pins, experience notes, task ids, logs) are refused to file tools, read-only in sandboxed bash, and put
+back after unsandboxed bash. Also fixed a round 87 hole: note text is rebuilt from keys, so a planted
+sentence can't reach a tool description. Tampering 6/6 off, 0/6 on; benign writes 3/3. Evals identical.
+Ask: verify checkpoint.json on resume. Details: docs/proposals/tools-round93.md.

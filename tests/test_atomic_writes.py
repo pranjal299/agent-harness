@@ -177,6 +177,12 @@ class Checkpoints(unittest.TestCase):
         self.assertEqual(sum(1 for m in res.messages if "Resumed from a checkpoint" in m.content), 1)
 
 
+class StateGuardCoversFallback(unittest.TestCase):
+    def test_previous_checkpoint_is_guarded(self):
+        from harness.tools import stateguard
+        self.assertIn("checkpoint.prev.json", stateguard.FILES)  # a resumed run trusts it as much as the newest
+
+
 class EditTool(unittest.TestCase):
     def test_crash_during_write_file_keeps_original(self):
         w = ws({"a.py": "x = 1\n"})
