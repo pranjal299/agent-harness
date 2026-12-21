@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 30 merged (19:20Z Dec 21)
+
+- Merged: evals 0ea9f2e/ca6efee (passes with no check after the last change flagged in evals/process.py; safety families as four joint outcomes with a rule-of-three bound, false blocks counted), context a214c8e (cache-break audit of the preset: 6% of input spend is paid twice, all from clearing that cost_aware_clearing already weighs; agrees with the lead's round 29 ledger; docs only), tools d756f60 (tool_policy_strict_values), planning 49f8afe (main merged in).
+- Tools: tool_policy_strict_values (default on) gated with the safety families and fanout: PASS +0/+0 (round30-gate/strict-values.json); the evals configure no argument rules, so the evidence is the tools bench.
+- Lead (harness invariant cards, arXiv 2611.19960): every model call now goes through one retry layer, Agent.complete(). Before, compaction, observational memory and lessons consolidation called the provider directly with no retries: one passing provider error during a compaction ended the run, and one during consolidation raised out of run() after the result was built. harness/context/manager.py, observe.py and memory.py now call agent.complete() (ws/context: three one-line edits in your files; consolidation records consolidate_failed and leaves the lessons file alone). stats gains side_retries. Adapters still do not retry, so there is no second layer; a compaction that keeps failing ends the run once after retry_max attempts. tests/test_core_round30.py (4; all fail on the old core).
+- Evidence: forced-compaction probe on fresh seeds 1100-1119 (longread, needle, rulekeep, 3 profiles, 720 runs), same seeds before and after: runs ended by a provider error during compaction 18 -> 0, solved 677 -> 694; the success cost of a forced compaction at 25/50/75% of steps went from -4/-4/-7% (significant) to -1/-2/-3% (not significant). Main gate identical (round30-gate/one-retry-layer.json; probe in round30-gate/compaction-probe/).
+- Intake 30: 11 ideas. Scheduled: ws/evals a pass-rate band check and a shuffled-label control in the suite audit. Candidates: ws/tools a missed-search arm and leave-one-permission-out on the safety allow rules; ws/evals hardened variants for saturated families; ws/context the timing line for any model-called compaction arm, and summary growth over repeated compactions.
+- Suite: 1397 OK (skipped=1).
+
 ## Round 29 merged (18:15Z Dec 21)
 
 - Merged: context 40801ca (leave-one-out of the ten context settings that are on: none clashes, episode_eviction carries most of the value; docs only), tools a1d9c7a (mcp_description_claims), planning 85c6f67 (main merged in).

@@ -33,7 +33,7 @@ def _call(agent: "Agent", system: str, text: str) -> str:
     budget = int(agent.config.context_window * 0.9) * 4
     if len(text) > budget:
         req.messages = [Message("user", text[-budget:])]
-    resp = agent.model.complete(req)
+    resp = agent.complete(req)  # core retry layer
     u = agent.cache.account(req)
     u.output_tokens = resp.usage.output_tokens
     agent.usage.add(u)

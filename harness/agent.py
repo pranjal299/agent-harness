@@ -542,6 +542,26 @@ class Agent:
         return ModelRequest(system=system, messages=list(self.messages), tools=self._visible_tools(),
                             purpose=purpose, tool_examples=cfg.tool_examples, allow_parallel=cfg.parallel_tools)
 
+    def complete(self, req: ModelRequest) -> ModelResponse:
+        """The one retry layer for model calls (lead round 30): the agent's own turns, compaction and the other
+        summary calls all go through here, so each gets the same transient-error retries and none adds a second
+        layer on top (nested retries multiply requests; harness invariant cards, arXiv 2611.19960). Adapters do
+        not retry. Raises TransientModelError once every attempt has failed."""
+        attempts = self.config.retry_max if self.config.retry_backoff else 1
+        last: Exception | None = None
+        for i in range(attempts):
+            try:
+                return self.model.complete(req)
+            except TransientModelError as e:
+                last = e
+                self.stats["retries"] += 1
+                if req.purpose != "act":
+                    self.stats["side_retries"] = self.stats.get("side_retries", 0) + 1
+                if i + 1 < attempts:
+                    delay = self.config.retry_base_delay * (2 ** i) * (1 + 0.25 * self.rng.random())
+                    self.clock.sleep(delay)
+        raise TransientModelError(f"gave up after {attempts} attempt(s): {last}")
+
     def _call_model(self, req: ModelRequest) -> ModelResponse:
         n_tokens = cachemod.request_tokens(req)
         self.stats["peak_context"] = max(self.stats["peak_context"], n_tokens)
@@ -552,20 +572,7 @@ class Agent:
                 n_tokens = cachemod.request_tokens(req)
             if n_tokens > self.config.context_window:
                 raise ContextOverflowError(f"{n_tokens} tokens > window {self.config.context_window}")
-        attempts = self.config.retry_max if self.config.retry_backoff else 1
-        last: Exception | None = None
-        for i in range(attempts):
-            try:
-                resp = self.model.complete(req)
-                break
-            except TransientModelError as e:
-                last = e
-                self.stats["retries"] += 1
-                if i + 1 < attempts:
-                    delay = self.config.retry_base_delay * (2 ** i) * (1 + 0.25 * self.rng.random())
-                    self.clock.sleep(delay)
-        else:
-            raise TransientModelError(f"gave up after {attempts} attempt(s): {last}")
+        resp = self.complete(req)
         self.stats["model_calls"] += 1
         u = resp.usage
         est = self.cache.account(req)  # always: it attributes prefix breaks, also when the provider reports usage
