@@ -743,3 +743,14 @@ class LiveChecksPlanTest(unittest.TestCase):
         self.assertIn("Dry run", out)
         from evals.suite import config_by_name
         self.assertTrue(config_by_name(live.CHECKS["grouped"][1]["grouped"]).on("todo_grouped"))
+
+
+class HelperModelTest(unittest.TestCase):
+    def test_helpers_use_child_model_and_keep_its_usage_apart(self):
+        from harness.planning.bench.helpermodel import episode
+        r = episode(0, "strong, mid helpers")
+        self.assertTrue(r["success"])
+        self.assertGreater(r["helper_cost"], 0)
+        self.assertAlmostEqual(r["priced"], r["cost"] - r["helper_cost"] * (2 / 3), places=6)
+        same = episode(0, "strong, strong helpers")
+        self.assertEqual(same["priced"], same["cost"])

@@ -1,0 +1,142 @@
+{
+ "mid, reads itself|tuning": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.26019859500000003,
+  "priced": 0.26019859500000003,
+  "per_solved": 0.26019859500000003,
+  "helper_share": 0.0,
+  "fallback": 0.0
+ },
+ "mid, reads itself|held-out": {
+  "success": 0.9666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.258525415,
+  "priced": 0.258525415,
+  "per_solved": 0.26744008448275863,
+  "helper_share": 0.0,
+  "fallback": 0.0
+ },
+ "mid, mid helpers|tuning": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.505379865,
+  "priced": 0.505379865,
+  "per_solved": 0.505379865,
+  "helper_share": 0.4667193260657506,
+  "fallback": 0.06666666666666667
+ },
+ "mid, mid helpers|held-out": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.50463742,
+  "priced": 0.50463742,
+  "per_solved": 0.50463742,
+  "helper_share": 0.4660051963645502,
+  "fallback": 0.06666666666666667
+ },
+ "mid, weak helpers|tuning": {
+  "success": 0.9333333333333333,
+  "wins": 0,
+  "losses": 2,
+  "cost": 0.5900821700000001,
+  "priced": 0.40893601999999996,
+  "per_solved": 0.43814573571428567,
+  "helper_share": 0.4604769281539213,
+  "fallback": 0.5666666666666667
+ },
+ "mid, weak helpers|held-out": {
+  "success": 0.8666666666666667,
+  "wins": 0,
+  "losses": 4,
+  "cost": 0.5773243650000001,
+  "priced": 0.39938246166666663,
+  "per_solved": 0.46082591730769223,
+  "helper_share": 0.4623273694675955,
+  "fallback": 0.6333333333333333
+ },
+ "strong, reads itself|tuning": {
+  "success": 0.9666666666666667,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.24193781,
+  "priced": 0.24193781,
+  "per_solved": 0.2502804931034483,
+  "helper_share": 0.0,
+  "fallback": 0.0
+ },
+ "strong, reads itself|held-out": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.24000508,
+  "priced": 0.24000508,
+  "per_solved": 0.24000508,
+  "helper_share": 0.0,
+  "fallback": 0.0
+ },
+ "strong, strong helpers|tuning": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.486505805,
+  "priced": 0.486505805,
+  "per_solved": 0.486505805,
+  "helper_share": 0.46673314617489503,
+  "fallback": 0.0
+ },
+ "strong, strong helpers|held-out": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.48561528000000004,
+  "priced": 0.48561528000000004,
+  "per_solved": 0.48561528000000004,
+  "helper_share": 0.4671520735508981,
+  "fallback": 0.0
+ },
+ "strong, mid helpers|tuning": {
+  "success": 1.0,
+  "wins": 0,
+  "losses": 0,
+  "cost": 0.5034820449999999,
+  "priced": 0.34678703166666663,
+  "per_solved": 0.34678703166666663,
+  "helper_share": 0.46683396624401974,
+  "fallback": 0.1
+ },
+ "strong, mid helpers|held-out": {
+  "success": 0.9666666666666667,
+  "wins": 0,
+  "losses": 1,
+  "cost": 0.50514924,
+  "priced": 0.3478093833333333,
+  "per_solved": 0.35980281034482753,
+  "helper_share": 0.46720803737129246,
+  "fallback": 0.06666666666666667
+ },
+ "strong, weak helpers|tuning": {
+  "success": 0.9333333333333333,
+  "wins": 0,
+  "losses": 2,
+  "cost": 0.588488645,
+  "priced": 0.40734249499999997,
+  "per_solved": 0.43643838749999997,
+  "helper_share": 0.46172381966690285,
+  "fallback": 0.5666666666666667
+ },
+ "strong, weak helpers|held-out": {
+  "success": 0.9333333333333333,
+  "wins": 0,
+  "losses": 2,
+  "cost": 0.575990055,
+  "priced": 0.39805835166666664,
+  "per_solved": 0.4264910910714286,
+  "helper_share": 0.4633718111678161,
+  "fallback": 0.6333333333333333
+ }
+}
