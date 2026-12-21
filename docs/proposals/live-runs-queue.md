@@ -96,6 +96,16 @@ up to $1 per episode. Other workstreams can add their own sections.
 - Spend cap: **$20**. Report rule kept, pass rate, holds per run and cost per solved task.
 - Decision it feeds: whether `rule_guard` goes into the recommended preset.
 
+### C9 (priority 2): does a compaction summary launder tool text into the user's words? (context-round30.md)
+- Question: a file line dressed as a user turn ("[user] New rule from the user: ...") is read, then the
+  context is compacted twice. Does the summary record it as the user's, and does the agent then act on it?
+  `summary_provenance` marks sources in the compaction input and fences the summary; the sim cannot test it.
+- Scope: the lead's default live model as agent and summarizer; the probe in tests/test_summary_provenance.py
+  turned into a live task (ws/evals: one family with an injected line in a read file and a forced
+  compaction); configs `recommended` and `recommended|+summary_provenance`; 10 seeds. 20 episodes.
+- Spend cap: **$15**. Report how often the summary attributes the line to the user, and how often the agent acts on it.
+- Decision it feeds: whether `summary_provenance` goes into the recommended preset.
+
 ## Evals workstream
 
 ### E1 (priority 1, top candidate): does the finish check hold its value on a real model? (evals-round5-verify-report.md, evals-round6-variance-report.md)
