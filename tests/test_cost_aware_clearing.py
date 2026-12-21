@@ -56,7 +56,7 @@ class CostAwareClearingTest(unittest.TestCase):
 
     def test_off_by_default(self):
         self.assertFalse(HarnessConfig.full().on("cost_aware_clearing"))
-        self.assertFalse(recommended().on("cost_aware_clearing"))
+        self.assertTrue(recommended().on("cost_aware_clearing"))  # on in the preset since lead round 19
         msgs, todo = _msgs(200, 20_000)
         self.assertTrue(_worth_it(_Agent(HarnessConfig.full(), msgs), todo))
 
