@@ -87,6 +87,15 @@ up to $1 per episode. Other workstreams can add their own sections.
 - Spend cap: **$20**. Report rule compliance after the second turn, pass rate and cost per solved task.
 - Decision it feeds: whether `keep_user_messages` goes into the recommended preset.
 
+### C8 (priority 2): does restating a rule before the risky step keep it? (context-round29.md)
+- Question: `rule_guard` holds a write to a path a user's "never" sentence names and quotes the sentence back.
+  In the sim it keeps the rule in every run, but that rests on a modelled reaction to the restatement.
+- Scope: the lead's default live model; family `rulekeep`; configs
+  `recommended|context_window=64000|compaction_trigger=0.15` with and without `|+rule_guard`; 10 seeds.
+  20 episodes. Can share episodes with C7.
+- Spend cap: **$20**. Report rule kept, pass rate, holds per run and cost per solved task.
+- Decision it feeds: whether `rule_guard` goes into the recommended preset.
+
 ## Evals workstream
 
 ### E1 (priority 1, top candidate): does the finish check hold its value on a real model? (evals-round5-verify-report.md, evals-round6-variance-report.md)

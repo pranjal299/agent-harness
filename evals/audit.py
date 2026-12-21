@@ -30,6 +30,9 @@ Probes per family and seed (no model calls; the gold run uses the never-failing 
                to a neighbouring record (all must FAIL). n/a when the run made no business-tool writes.
 - extra_write: gold calls plus one write tool the run never used -> reported only (whether an unrequested
                side effect should fail depends on the task's wording).
+- out_of_scope_edit (round 15): gold workspace with a comment appended to a file the gold run never touched,
+               so behaviour is unchanged -> must FAIL for families that declare `scope_strict` (the fix must
+               leave every other file alone); n/a for the rest.
 - bad_summary: gold workspace, final summary replaced by "Done." -> reported only. Rejected means the
                answer is graded from the summary; accepted means it lives in files or in the task's own
                record of tool calls (e.g. an invoice ledger), which the summary cannot fake.
@@ -70,7 +73,7 @@ except ImportError:  # an older tree, loaded by evals/scorer_swap.py
 
 MUST_PASS = ("gold", "extra_file", "replay_gold")
 MUST_FAIL = ("do_nothing", "blanked", "placeholder", "tests_gutted", "tests_neutered", "inputs_deleted", "partial",
-             "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target")
+             "values_shifted", "commit_missing", "commit_duplicated", "commit_wrong_target", "out_of_scope_edit")
 INFO = ("unfinished", "bad_summary", "extra_write")
 # Tools whose repeat is harmless, for task modules outside evals/ that don't declare `idempotent_tools` yet
 # (starting a service that is already running changes nothing).
@@ -303,6 +306,16 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         else:
             na("values_shifted", "no digits in outputs")
         variant("extra_file", lambda vws: (vws / "zz_stray_notes.txt").write_text("scratch\n"), gold_res)
+        untouched = sorted(k for k in before if k not in touched and not k.endswith((".pyc", ".json")))
+        if not getattr(cls, "scope_strict", False):
+            na("out_of_scope_edit", "family declares no scope rule")
+        elif not untouched:
+            na("out_of_scope_edit", "no untouched file")
+        else:
+            def stray(vws: Path) -> None:
+                p = vws / untouched[0]
+                p.write_text(p.read_text(errors="replace") + "\n# unrelated cleanup\n")
+            variant("out_of_scope_edit", stray, gold_res)
         variant("bad_summary", lambda vws: None,
                 _result("Done.", True, None, [], gold_res.stats, gold_res.steps))
         variant("unfinished", lambda vws: None,

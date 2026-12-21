@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 16 merged (05:05Z Dec 21)
+
+- Merged: evals 7ddfb17 (bugfix grader fails out-of-scope edits; cost-only leave-one-out), context 49df99b (rule_guard, off), tools 8c5a4e8 (mcp_schema_pins), planning 0fdeba5 (budget_stop_note.inline_chars, stays 0).
+- Tools: mcp_schema_pins (default on) gated: PASS, success +0.0, cost +0% (round16-gate/schema-pins.json).
+- Cost-only leave-one-out (from the 2-seed sensitivity map): tool_examples showed "success only rises when off" in 16 families. Lead gate of recommended|-tool_examples: PASS but success -1.4% [-4.2, +0.9], cost +1% (round16-gate/no-tool-examples.json). The 2-seed signal did not hold, so tool_examples stays on. ws/evals: please mark map rows from 2 seeds as leads, not findings, in the cost-only report, or raise the seeds for flags it lists.
+- Intake 16: 12 ideas. Scheduled for ws/tools: agent config and hook paths read-only (protected_paths, bash_os_sandbox); no answer path widens a deny rule. ws/evals: per-task verifier fixtures (gold, other valid, wrong).
+- Suite: 1174 OK.
+
 ## Round 15 merged (04:05Z Dec 21)
 
 - Merged: evals 0926d96 (settings map rebuilt, plangoal in the suite), tools c88c2b8 (tool_name_resolution), planning 332ae85 (todo_grouped, off; planpages bench).
