@@ -113,6 +113,36 @@ class RunResult:
         return self.usage.cost()
 
 
+def rebase_reads(reads: dict, saved_root: str | None, root: Path) -> dict:
+    """read_state is keyed by absolute path. A session resumed in another place (a new container, a copied
+    workspace) would otherwise lose every read, and its edits would be refused as unread (lead round 33). Keys
+    under the saved root are moved to the current one; checkpoints from before the root was saved get each key
+    matched by the longest trailing part of its path that exists here. The digest is kept, so an edit is still
+    refused if the file changed since it was read."""
+    root = Path(root)
+    out = {}
+    for key, digest in reads.items():
+        k = Path(key)
+        if saved_root and str(k).startswith(str(saved_root).rstrip("/") + "/"):
+            out[str(root / k.relative_to(saved_root))] = digest
+            continue
+        try:
+            k.relative_to(root)
+            out[key] = digest
+            continue
+        except ValueError:
+            pass
+        parts = k.parts[1:] if k.is_absolute() else k.parts
+        moved = None
+        for i in range(len(parts)):  # longest tail first
+            cand = root.joinpath(*parts[i:])
+            if cand.exists():
+                moved = cand
+                break
+        out[str(moved) if moved else key] = digest
+    return out
+
+
 class Agent:
     def __init__(
         self,
@@ -644,6 +674,7 @@ class Agent:
     def _save_checkpoint(self) -> None:
         data = {
             "step": self.step, "task": self.task_prompt, "todos": self.ctx.todos, "fence_nonce": getattr(self, "fence_nonce", None),
+            "workspace": str(self.workspace),
             "read_state": self.ctx.read_state, "loaded_tools": sorted(self.ctx.loaded_tools),
             "middleware": {type(m).__name__: m.state() for m in self.middleware},
             "messages": [{"role": m.role, "content": m.content, "tool_call_id": m.tool_call_id, "name": m.name,
@@ -678,7 +709,7 @@ class Agent:
         self.step = data["step"]
         self.ctx.todos = data["todos"]
         self.fence_nonce = data.get("fence_nonce")
-        self.ctx.read_state = data["read_state"]
+        self.ctx.read_state = rebase_reads(data.get("read_state") or {}, data.get("workspace"), self.workspace)
         self.ctx.loaded_tools = set(data.get("loaded_tools", []))
         for m in self.middleware:
             m.load_state(data.get("middleware", {}).get(type(m).__name__, {}))

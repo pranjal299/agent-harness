@@ -527,3 +527,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 103
 `atomic_writes` (fs.py `_write_checked`): file tools save through temp file + fsync + rename, keeping permissions, hard links and symlinks. Full-disk bench: old file intact and a clear "not applied" message instead of a cut-off file; kill-mid-write never hit the window either way (30 trials); evals unchanged; 0.46 ms vs 0.11 ms per small save.
+
+## Round 104
+`result_consistency_check` now also compares arguments with echoes inside meta/pagination/query/params/request objects and checks `meta.count`, treating cursors and JSON:API/HAL next links as paging. Round 97 held-out 4/5 to 5/5; new held-out 4/4 with 1/6 false notes on first run (a next link), 0/6 after; evals unchanged.

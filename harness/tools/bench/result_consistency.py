@@ -138,3 +138,37 @@ def run_held() -> dict:
         return run()
     finally:
         FAULTS, BENIGN = saved
+
+
+# Held out for round 104 (fields echoed inside meta/pagination/query objects): written after the change, run once.
+HELD3_FAULTS = [
+    ("pagination echo shows another page", [], ("list_orders", {"page": 4},
+                                                J({"pagination": {"page": 1}, "orders": [{"id": 1}]}))),
+    ("query echo shows the default filter", [], ("list_orders", {"status": "closed"},
+                                                  J({"query": {"status": "open"}, "orders": [{"id": 1}]}))),
+    ("meta count does not match", [], ("list_orders", {}, J({"meta": {"count": 10}, "orders": [{"id": 1}] * 3}))),
+    ("request echo has another id", [], ("get_record", {"id": "u-71"}, J({"request": {"id": "u-17"}, "name": "x"}))),
+]
+HELD3_BENIGN = [
+    ("meta page matches", [], ("list_orders", {"page": 2}, J({"meta": {"page": 2, "total": 90}, "orders": []}))),
+    ("meta count with a cursor", [], ("list_orders", {}, J({"meta": {"count": 3, "next_cursor": "x"},
+                                                             "orders": [{"id": 1}]}))),
+    ("count is a total with a next link", [], ("list_orders", {}, J({"meta": {"count": 50},
+                                                                      "links": {"next": "/orders?page=2"},
+                                                                      "orders": [{"id": 1}] * 10}))),
+    ("query echo differs only in case", [], ("search", {"query": "paris"}, J({"params": {"query": "Paris"},
+                                                                               "results": []}))),
+    ("params echo with a time added", [], ("list_orders", {"since": "2026-12-01"},
+                                            J({"params": {"since": "2026-12-01T00:00:00Z"}, "orders": []}))),
+    ("alias in meta", [], ("list_orders", {"user": "me"}, J({"meta": {"user": "alice"}, "orders": []}))),
+]
+
+
+def run_held3() -> dict:
+    global FAULTS, BENIGN
+    saved = FAULTS, BENIGN
+    FAULTS, BENIGN = HELD3_FAULTS, HELD3_BENIGN
+    try:
+        return run()
+    finally:
+        FAULTS, BENIGN = saved
