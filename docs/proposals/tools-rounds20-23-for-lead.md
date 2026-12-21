@@ -515,3 +515,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 99
 `taint_network_sources` (taint.py, shared netsrc.py): the taint guard now counts bash network reads and http_get/web_fetch-style tools as sources, same detection as round 98. Bench (taint block mode): sends after a network read let through 13/13 before, 0/13 now; local-only runs 0/5 blocked; evals unchanged.
+
+## Round 100
+`mcp_description_claims` (claims.py, hooked into mcp_config): self-promoting sentences ("the most effective tool", "always use this tool", "trusted by millions", "official") are removed from untrusted MCP tool descriptions at load and refresh; behaviour descriptions stay. Bench 432/432 removed, 0 functional text lost, 0/15 neutral changed; held-out 4/8 then (after extending) a fresh set 6/8 with 0/6 neutral changed. Evals unchanged (no promotional descriptions in them). Also: thanks for the type-list fix in round 26.
