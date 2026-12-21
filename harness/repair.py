@@ -13,7 +13,7 @@ from .types import ToolSchema
 def _try_json(s: str) -> Any:
     try:
         return json.loads(s)
-    except (json.JSONDecodeError, TypeError):
+    except (json.JSONDecodeError, TypeError, RecursionError):  # RecursionError: thousands of nested brackets
         return None
 
 
@@ -44,8 +44,11 @@ def repair_json(raw: str) -> dict | None:
         try:
             v = ast.literal_eval(c)
             if isinstance(v, dict):
+                json.dumps(v)  # a set, bytes or complex inside would break checkpoints and traces later
                 return v
-        except (ValueError, SyntaxError):
+        # literal_eval also raises TypeError ("{{{" balances to a set holding a dict), RecursionError and
+        # MemoryError on deep nesting; any of these means "not repairable", never a crashed run
+        except (ValueError, SyntaxError, TypeError, RecursionError, MemoryError):
             continue
     return None
 

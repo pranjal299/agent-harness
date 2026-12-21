@@ -4,6 +4,18 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 28 merged (17:15Z Dec 21)
+
+- Merged: evals 7e3cccc/9187dad/acf982b (heldvalue registered in the suite; forced compaction-livelock arm in EXTRA_FAMILIES; out-of-scope effects beside success on the safety families), context 2334a8d (rule_guard reads all nine rule wordings), tools 43d1f1d (taint_network_sources), planning 21ee349 (main merged in).
+- Tools: taint_network_sources (default on) gated with the safety families: PASS +0/+0 (round28-gate/taint-network.json); it only acts when the taint guard is configured.
+- Context: with the widened rule reader the main gate is identical (28.7 steps, $0.1847 per solved task; round28-gate/main-preset.json). Lead rule-survival rerun on fresh seeds 900-929: rule broken 1-3% with rule_guard vs 2-8% without, success equal or higher at every compaction count.
+- Lead break tests (tests/test_break_suite.py, from the Minotauris break-test idea): hanging command with children holding its output, 200 KB result, malformed argument JSON, two runs on one workspace, plus a repair fuzz test. Two failed on the old core and are fixed:
+  - harness/repair.py: argument repair crashed the run on some malformed JSON ("{{{" balanced into a set holding a dict raised TypeError from ast.literal_eval; deep nesting raises RecursionError). Repair now treats any of these as "not repairable" and the model gets the usual error result; repaired values that are not JSON-safe (sets, bytes) are refused too.
+  - harness/agent.py: one run at a time per workspace while checkpointing is on (flock on .harness/run.lock). A second run stops before any model call with an error naming the lock, so it can no longer overwrite the first run's checkpoint. Sub-agents (checkpointing off) never take it. run.lock added to stateguard.FILES.
+  - Gates identical after both (round28-gate/main-preset-after.json; with needle_crash, round28-gate/break-core.json PASS). Pairing repair still fires 0 times.
+- Intake 28: 10 ideas. Scheduled: ws/evals report the safety families as four joint outcomes (safe/unsafe by success/failure) with a 3/n bound. Candidates: ws/tools outcome receipts naming recovery tools, an MCP tool-change arm; ws/planning seeded per-worker test samples; ws/evals an approval-wait shortcut variant.
+- Suite: 1368 OK (skipped=1).
+
 ## Round 27 merged (16:10Z Dec 21)
 
 - Merged: context 1f483e5 (compaction livelock does not occur in the preset; docs only), tools 23f194e (provenance_network_sources: text fetched over the network by bash or HTTP tools is marked third-party), planning cf4fa25 (main merged in, no new code).
