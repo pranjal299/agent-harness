@@ -49,7 +49,7 @@ def run_one(model, task_cls, seed: int, cfg) -> dict:
     try:
         task.setup(ws)
         cfg = replace(cfg, max_steps=task.max_steps * 2)  # real models get slack over the oracle budget
-        agent = Agent(model, ws, cfg, verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
+        agent = Agent(model, ws, cfg, verifier=task.verifier(ws), catalog=task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog(), skills=task.skills(),
                       task_hooks=task.hooks(ws), seed=seed)
         claims: list = []
         _spy_claims(agent, task, ws, claims)  # grade every "done" claim, as the simulated runner does
@@ -69,6 +69,8 @@ def run_one(model, task_cls, seed: int, cfg) -> dict:
                 "output_tokens": u.output_tokens, "cost": u.cost(), "wall_s": time.time() - t0,
                 "stats": {k: v for k, v in res.stats.items() if isinstance(v, (int, float))}}
     finally:
+        if hasattr(task, "close"):
+            task.close()
         shutil.rmtree(ws, ignore_errors=True)
 
 

@@ -67,12 +67,12 @@ FLAG = register_flag("bash_os_sandbox", "Run bash commands in an OS sandbox (uns
 SECRET_NAMES = (".ssh", ".aws", ".azure", ".gnupg", ".docker", ".kube", ".netrc", ".git-credentials", ".npmrc",
                 ".pypirc", ".ccr", ".anthropic", ".config/gcloud", ".config/gh", ".config/anthropic")
 
-# $1 workspace, $2 run tmp, $3 network mode, $4 python, $5 command, then paths to hide
+# $1 workspace, $2 run tmp, $3 network mode, $4 python, $5 command, $6 workspace mode (rw|ro), then paths to hide
 _SETUP = r'''
-ws=$1; rt=$2; net=$3; py=$4; cmd=$5; shift 5
+ws=$1; rt=$2; net=$3; py=$4; cmd=$5; wsmode=$6; shift 6
 fail() { echo "[harness sandbox] setup failed: $1" >&2; exit 125; }
 exec 9<"$ws" || fail "cannot open the workspace"
-exec 8<"$rt" || fail "cannot open the run temp folder"
+if [ "$rt" != - ]; then exec 8<"$rt" || fail "cannot open the run temp folder"; fi
 mount --rbind / / || fail "bind of / failed"
 awk '{print $5}' /proc/self/mountinfo | sort -u | while read -r mp; do
   case "$mp" in /proc|/proc/*|/dev|/dev/pts) continue;; esac
@@ -83,11 +83,17 @@ for h in "$@"; do
   if [ -d "$h" ]; then mount -t tmpfs -o mode=0700,size=1m tmpfs "$h" || fail "cannot hide $h"
   elif [ -e "$h" ]; then mount --bind /dev/null "$h" || fail "cannot hide $h"; fi
 done
-mount --no-canonicalize --bind /proc/self/fd/8 /tmp || fail "cannot mount /tmp"
-mount -o remount,bind,rw /tmp 2>/dev/null
+if [ "$rt" != - ]; then
+  mount --no-canonicalize --bind /proc/self/fd/8 /tmp || fail "cannot mount /tmp"
+  mount -o remount,bind,rw /tmp 2>/dev/null
+fi
 mkdir -p "$ws" 2>/dev/null
 mount --no-canonicalize --bind /proc/self/fd/9 "$ws" || fail "cannot mount the workspace"
-mount -o remount,bind,rw "$ws" || fail "cannot make the workspace writable"
+if [ "$wsmode" = ro ]; then
+  mount -o remount,bind,ro "$ws" || fail "cannot make the workspace read-only"
+else
+  mount -o remount,bind,rw "$ws" || fail "cannot make the workspace writable"
+fi
 exec 8<&- 9<&-
 if [ "$net" = none ]; then
   "$py" -I -c 'import socket,fcntl,struct
@@ -202,9 +208,23 @@ def wrap(ctx, cmd: str, env: dict) -> str:
     stats["sandbox_calls"] = stats.get("sandbox_calls", 0) + 1
     ws = str(Path(ctx.workspace).resolve())
     argv = ["unshare", "-r", "-m"] + (["-n"] if net == "none" else []) + [
-        "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, run_tmp(ctx), net, sys.executable, cmd]
+        "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, run_tmp(ctx), net, sys.executable, cmd, "rw"]
     argv += hidden_paths(ctx.config)
     return "exec " + " ".join(shlex.quote(a) for a in argv)
+
+
+def confine_argv(argv: list[str], workspace: str, cfg, tmp: str, ws_mode: str = "ro", net: str = "none") -> list[str]:
+    """argv wrapped to run inside the same sandbox as bash, for operator hook commands (tools round 91):
+    file system read-only (the host's /tmp included), the workspace read-only (ws_mode "ro") or writable
+    ("rw"), scratch space on a fresh /dev/shm (TMPDIR), secrets of the real home hidden, and by default no
+    network. `tmp` is unused and kept for call compatibility."""
+    ws = str(Path(workspace).resolve())
+    # the host's /tmp stays visible (read-only, like the rest), since hook scripts often live there; scratch
+    # space is the fresh tmpfs on /dev/shm
+    cmd = "TMPDIR=/dev/shm; export TMPDIR; exec " + " ".join(shlex.quote(a) for a in argv)
+    out = ["unshare", "-r", "-m"] + (["-n"] if net == "none" else []) + [
+        "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, "-", net, sys.executable, cmd, ws_mode]
+    return out + hidden_paths(cfg)
 
 
 def _stats(ctx) -> dict:

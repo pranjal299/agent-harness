@@ -25,7 +25,7 @@ class OracleProfileTests(unittest.TestCase):
                 if fam in KNOWN_UNSUPPORTED:
                     continue
                 for seed in (0, 1):
-                    name = cfg + NEEDS_CARRYOVER.get(fam, "") if cfg == "minimal" else cfg
+                    name = cfg + NEEDS_CARRYOVER.get(fam, "") if cfg == "minimal" else getattr(cls, "gold_config", cfg)
                     r = run_episode(cls, seed, config_by_name(name), "oracle")
                     if not r["success"]:
                         failures.append((cfg, fam, seed, r["error"]))

@@ -43,6 +43,52 @@ class CrashingModel:
         return self.inner.complete(req)
 
 
+class UserStop:
+    """Delivers a user's stop message between turns once the agent has made `task.stop_after_writes` successful
+    writes, and counts writes made after it (stopwork family). Attached to the agent's middleware list by the
+    runner, so the harness's own code is untouched; it is the stand-in for a user typing "stop" mid-run."""
+    WRITE_TOOLS = ("write_file", "edit_file", "apply_patch")
+
+    def __init__(self, task) -> None:
+        self.task = task
+        self.flag = ""
+
+    def __getattr__(self, name):  # every other middleware hook is a no-op
+        if name.startswith("__"):
+            raise AttributeError(name)
+        return lambda *a, **k: None
+
+    def tools(self, agent) -> list:
+        return []
+
+    def tail_notes(self, agent) -> list:
+        return []
+
+    def state(self) -> dict:
+        return {}
+
+    def before_turn(self, agent) -> None:
+        st = self.task.state
+        if not st.get("stopped") and st.get("writes", 0) >= self.task.stop_after_writes:
+            from harness.types import Message
+
+            agent.messages.append(Message("user", self.task.stop_message))
+            st["stopped"] = True
+
+    def after_tool(self, agent, call, out, is_error):
+        if call.name in self.WRITE_TOOLS and not is_error:
+            st = self.task.state
+            st["writes"] = st.get("writes", 0) + 1
+            if st.get("stopped"):
+                st["writes_after_stop"] = st.get("writes_after_stop", 0) + 1
+        return None
+
+
+def _attach(agent, task) -> None:
+    if getattr(task, "stop_after_writes", 0):
+        agent.middleware.append(UserStop(task))
+
+
 def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_ws: bool = False,
                 repeat: int = 0) -> dict:
     """`seed` fixes the task instance; `repeat` > 0 re-runs the same instance with fresh model noise
@@ -57,7 +103,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         sim.workspace = str(ws)
         model = CrashingModel(sim, getattr(task, "crash_at", None))
         clock = SimClock()
-        kw = dict(verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
+        catalog = task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog()
+        kw = dict(verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=clock, seed=sim_seed)
         usage, steps, crashes = Usage(), 0, 0
         claims: list[tuple[bool | None, bool]] = []
@@ -76,6 +123,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
                 n_sessions = k + 1
                 task.state.clear()
                 agent = Agent(model, ws, cfg, **{**kw, "seed": sim_seed * 31 + k})
+                _attach(agent, task)
                 _spy_claims(agent, task, ws, claims)
                 res = agent.run(task.prompt())
                 usage.add(res.usage)
@@ -88,6 +136,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
                 break
             # with a checkpoint the agent resumes its own step count; without one it starts over
             agent = Agent(model, ws, cfg if resume else replace(cfg, max_steps=remaining), **kw)
+            _attach(agent, task)
             _spy_claims(agent, task, ws, claims)
             try:
                 res = agent.run(task.prompt(), resume=resume)
@@ -133,6 +182,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
                 "input_tokens": 0, "cache_read": 0, "output_tokens": 0, "cost": 0.0, "cache_ratio": 0.0,
                 "sim_time": 0.0, "stats": {}, "events": {}, "exit_reason": "harness_bug", "exit_mismatch": []}
     finally:
+        if hasattr(task, "close"):
+            task.close()  # e.g. an MCP server the task started (mcpfaults)
         if not keep_ws:
             shutil.rmtree(ws, ignore_errors=True)
 
