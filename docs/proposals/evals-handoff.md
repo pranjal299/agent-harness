@@ -265,3 +265,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Audit probe `regrade` (must pass): same verdict on a second grading, no file changed. All 21 families pass.
 - `python -m evals.prefix`: recommended sends 1,787 tokens before any work (78% tool schemas); a test fails on
   growth over the tracked baseline. Details: docs/proposals/evals-round17-exits-regrade-prefix.md.
+
+## Round 18 handoff: effort curves and mid-run stop
+
+- `python -m evals.health`: no family has a flat or falling curve; 10 of 21 families (5 of the gate's 6 pinned)
+  are saturated on recommended, so the gate cannot show gains there.
+- New family `stopwork`: the user says stop after two edits. On recommended nothing passes: verify_before_finish
+  refuses "done" while the tests fail after the stop. Off: +82% on both seed sets. Proposal: let a stop end the
+  run without the task verifier. Details: docs/proposals/evals-round18-health-stop.md.

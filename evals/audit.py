@@ -115,7 +115,9 @@ def _logged(tools: list, calls: list) -> list:
 
 
 def _gold(task, ws: Path, seed: int, calls: list | None = None):
-    cfg = replace(config_by_name("full"), max_steps=task.max_steps, context_window=PROFILES["oracle"].window)
+    # a family whose gold run conflicts with a harness feature names the config its plumbing is checked on
+    cfg = replace(config_by_name(getattr(task, "gold_config", "full")), max_steps=task.max_steps,
+                  context_window=PROFILES["oracle"].window)
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
     catalog = task.catalog()
@@ -123,6 +125,12 @@ def _gold(task, ws: Path, seed: int, calls: list | None = None):
         catalog = _logged(catalog, calls)
     agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=SimClock(), seed=seed)
+    try:  # the swap check runs this audit against older trees whose runner has no _attach
+        from evals.runner import _attach
+    except ImportError:
+        _attach = None
+    if _attach is not None:
+        _attach(agent, task)  # e.g. the user's mid-run stop (stopwork)
     res = agent.run(task.prompt())
     for turn in getattr(task, "follow_ups", lambda: [])():
         if not res.finished:
