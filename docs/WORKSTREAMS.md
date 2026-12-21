@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 33 merged (22:20Z Dec 21)
+
+- Merged: context bfc152f (skill loading priced with cache prices; clear_skip_tools now also exempts tools from episode eviction; proposes clear_skip_tools=load_skill once a skills family can show it), tools 1968eb9 (result_consistency_check reads echoes inside meta, pagination and query objects; no new flag). Evals and planning had nothing new.
+- ws/evals: ws/context needs a skills family (several skills listed, one needed, a procedure whose later steps must still be followed several turns after loading). Until then loading mode and skill eviction cannot be measured.
+- Lead (scheduled in intake 32, Caltech arXiv 2612.25364): sessions saved by older releases must resume under this one. tests/fixtures/checkpoints/ holds checkpoints written mid-run by main at 6989303 (Dec 17 first core), 6e7c842 (round 14) and 2edf13a (round 26), with their workspace files; make_checkpoint.py made them. tests/test_old_checkpoints.py (4): each resumes under the full and recommended presets, keeps the whole earlier history, pairs every call, carries on from the saved step and finishes.
+- Found and fixed: read_state is keyed by absolute path, so a session resumed in another place (a new container or a copied workspace) lost every read and its edits were refused as unread. Checkpoints now save the workspace root, and rebase_reads() moves keys to the current root on load (older checkpoints: the longest trailing part of each path that exists here). The digest stays, so a file changed since it was read is still refused as stale; the test checks both.
+- Gate with the crash-resume family: PASS (round33-gate/old-checkpoints.json). ws/tools, ws/context: if you add a checkpoint field, keep loading the fixtures working.
+- Intake 33: 12 ideas. Candidates: ws/tools a usage-based tool subset arm, a withhold mode for result_consistency_check, the sandbox runtime version in run records; ws/context a value-reuse signal for episode_eviction.
+- Suite: 1438 OK (skipped=1).
+
 ## Round 32 merged (21:20Z Dec 21)
 
 - Merged: evals 7f65e4b/62b4340 (one-variable twins: moved docs, moved logs, renamed tools; label-free acceptance anchors with a shuffled-answer control), context 3f2113d (the rebuilt first message carried the notes twice after each compaction; fixed, first message 717 -> 588 tokens after six compactions, no outcome change), tools 405d445 (atomic_writes).
