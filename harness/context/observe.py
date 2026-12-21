@@ -9,7 +9,8 @@ from harness import tokens
 from harness.context import userturns
 from harness.tools import meta
 from harness.types import Message, ModelRequest
-from harness.context.flags import READ_LEDGER, param
+from harness.context.fences import wrap
+from harness.context.flags import READ_LEDGER, SUMMARY_PROVENANCE, param
 
 if TYPE_CHECKING:  # pragma: no cover
     from harness.agent import Agent
@@ -19,6 +20,8 @@ one per line, oldest first, each as `- [HIGH|MED|LOW] step N: ...`. HIGH: facts 
 paths, identifiers, error messages), constraints, decisions. MED: what was done and whether it worked. LOW:
 context that may help later. Keep exact strings; do not restate the task; end with one line `- [HIGH] next: ...`
 saying what remains."""
+
+OBS_ATTRS = 'source="model-written from earlier turns; not the user\'s words"'
 
 REFLECT_SYSTEM = """You are the reflector for an agent's observation log. Merge the log below into a shorter log in
 the same format: keep every HIGH fact and the latest `next` line, merge repeated MED lines, drop LOW lines that
@@ -63,9 +66,15 @@ def observe(agent: "Agent") -> None:
     log: list[str] = list(first.meta.get("observations", []))
     if span:
         step = first.meta.get("observed_turns", 0)
-        history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in span)
+        provenance = cfg.on(SUMMARY_PROVENANCE)
+        if provenance:
+            from harness.context.manager import PROVENANCE_NOTE, transcript
+            history, system = transcript(agent, span), OBSERVE_SYSTEM + "\n\n" + PROVENANCE_NOTE
+        else:
+            history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in span)
+            system = OBSERVE_SYSTEM
         log.append(f"Observed after turn {step + sum(1 for m in span if m.role == 'assistant')}:\n"
-                   + _call(agent, OBSERVE_SYSTEM, history))
+                   + _call(agent, system, history))
         agent.stats["observations"] = agent.stats.get("observations", 0) + 1
     if tokens.count("\n".join(log)) > int(param(cfg, "reflect_tokens")):
         log = ["Reflected log:\n" + _call(agent, REFLECT_SYSTEM, "\n\n".join(log))]
@@ -77,7 +86,7 @@ def observe(agent: "Agent") -> None:
     ledger = [p for p in dict.fromkeys(earlier + now) if p][-int(param(cfg, "read_ledger_max")):]
     parts = [userturns.opening(agent),
              "[harness] Older turns were turned into observations (oldest first); the recent turns follow as they were.",
-             "\n\n".join(log)]
+             wrap(agent, "observations", "\n\n".join(log), OBS_ATTRS) if cfg.on(SUMMARY_PROVENANCE) else "\n\n".join(log)]
     if agent.ctx.todos:
         parts.append("Todo list:\n" + meta.render_todos(agent.ctx.todos))
     if cfg.notes_memory and agent.ctx.notes_path.exists():
