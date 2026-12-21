@@ -103,7 +103,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
         sim.workspace = str(ws)
         model = CrashingModel(sim, getattr(task, "crash_at", None))
         clock = SimClock()
-        kw = dict(verifier=task.verifier(ws), catalog=task.catalog(), skills=task.skills(),
+        catalog = task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog()
+        kw = dict(verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=clock, seed=sim_seed)
         usage, steps, crashes = Usage(), 0, 0
         claims: list[tuple[bool | None, bool]] = []
@@ -181,6 +182,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
                 "input_tokens": 0, "cache_read": 0, "output_tokens": 0, "cost": 0.0, "cache_ratio": 0.0,
                 "sim_time": 0.0, "stats": {}, "events": {}, "exit_reason": "harness_bug", "exit_mismatch": []}
     finally:
+        if hasattr(task, "close"):
+            task.close()  # e.g. an MCP server the task started (mcpfaults)
         if not keep_ws:
             shutil.rmtree(ws, ignore_errors=True)
 

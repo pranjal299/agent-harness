@@ -8,6 +8,7 @@ from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.longread import LongReadTask
+from evals.tasks.mcpfaults import MCPFaultsTask
 from evals.tasks.checklist import ChecklistTask
 from evals.tasks.digest import DigestTask
 from evals.tasks.fanout import FanoutTask
@@ -42,6 +43,7 @@ FAMILIES = {
     "tools_long_output": LongOutputTask,     # ws/tools: result_shaping
     "digest": DigestTask,                    # text_loop_detection (degenerate final answers)
     "plangoal": PLANNING_BENCH_ONLY["plangoal"],  # ws/planning goal mode: budget_stop_note (multi-session)
+    "mcpfaults": MCPFaultsTask,              # tool replies that break in nine ways (MCP server)
     "stopwork": StopWorkTask,                # the user says stop mid-run (RudderBench mid-run stop)
 }
 

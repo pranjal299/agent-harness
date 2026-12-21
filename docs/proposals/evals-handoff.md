@@ -273,3 +273,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New family `stopwork`: the user says stop after two edits. On recommended nothing passes: verify_before_finish
   refuses "done" while the tests fail after the stop. Off: +82% on both seed sets. Proposal: let a stop end the
   run without the task verifier. Details: docs/proposals/evals-round18-health-stop.md.
+
+## Round 19 handoff: mcpfaults
+
+- New family `mcpfaults`: a real MCP server breaks three replies per instance (nine kinds). mcp_output_schema is
+  worth +33 points when the tool declares a schema; without one nothing marks broken data (mcp_unflagged_errors
+  +3). Suggest a shape-drift check for schema-less tools (ws/tools). Runner, audit and live runner support
+  task-owned MCP catalogs. Details: docs/proposals/evals-round19-mcp-faults.md.

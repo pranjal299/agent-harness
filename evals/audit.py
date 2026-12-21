@@ -120,7 +120,7 @@ def _gold(task, ws: Path, seed: int, calls: list | None = None):
                   context_window=PROFILES["oracle"].window)
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
-    catalog = task.catalog()
+    catalog = task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog()
     if calls is not None and catalog:
         catalog = _logged(catalog, calls)
     agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
@@ -131,7 +131,11 @@ def _gold(task, ws: Path, seed: int, calls: list | None = None):
         _attach = None
     if _attach is not None:
         _attach(agent, task)  # e.g. the user's mid-run stop (stopwork)
-    res = agent.run(task.prompt())
+    try:
+        res = agent.run(task.prompt())
+    finally:
+        if hasattr(task, "close"):
+            task.close()  # an MCP server the task started (mcpfaults); follow-ups below need no tools of its own
     for turn in getattr(task, "follow_ups", lambda: [])():
         if not res.finished:
             break
