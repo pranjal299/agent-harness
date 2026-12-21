@@ -301,3 +301,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   holds and breaks stay at 2.7%. Proposal for ws/context's parser in evals-round22-rule-phrasings.md.
 - Next candidates: failure-locus label in grader validation; per-task verifier fixtures; end-state grading for the
   injection family.
+
+## Round 23 (off-target fault arms)
+- New: mcpfaults arms (`mcpfaults@<kind>`, `@none`, `@crash`) via `mcpfaults_arm`; evals/faultarms.py (targets per
+  mechanism, analysis, verdicts, CLI). FAMILIES unchanged.
+- Result: 7 recovery mechanisms, no off-target harm on seeds 0-29 or 100-129; each gains on its own arm where it has
+  one. tool_transient_retry skips timeouts by design; mcp_circuit_breaker, effect_ledger, tool_verify_retry have no
+  target arm here. Write-up: evals-round23-fault-arms.md.

@@ -158,3 +158,26 @@ class MCPFaultsTask(Task):
         if not answers:
             return [Act("write_file", {"path": "answer.txt", "content": f"{total}\n"})]
         return [Finish(f"The paid orders total {total} cents; written to answer.txt.")]
+
+
+_ARMS: dict[str, type] = {}
+CRASH_AT = 9  # model call to crash before in the crash arm: mid-way through the lookups
+
+
+def mcpfaults_arm(arm: str) -> type:
+    """MCPFaultsTask with one fault kind on all three faulted orders (arm = a KINDS entry), no faults ("none"), or no
+    faults and a crash of the agent process mid-run ("crash", resumed only when checkpointing is on). Orders, faulted
+    order ids, schema declaration and the task id match the mixed family for the same seed, so arms pair by seed
+    (evals/faultarms.py)."""
+    if arm not in KINDS and arm not in ("none", "crash"):
+        raise KeyError(arm)
+    if arm not in _ARMS:
+        def __init__(self, seed: int, _arm=arm) -> None:
+            MCPFaultsTask.__init__(self, seed)
+            self.id = f"mcpfaults-{seed}"
+            self.faults = {} if _arm in ("none", "crash") else {i: _arm for i in self.faults}
+        attrs = {"family": f"mcpfaults@{arm}", "__init__": __init__, "__module__": __name__}
+        if arm == "crash":
+            attrs["crash_at"] = CRASH_AT
+        _ARMS[arm] = type(f"MCPFaults_{arm}", (MCPFaultsTask,), attrs)
+    return _ARMS[arm]

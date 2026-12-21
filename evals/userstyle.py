@@ -52,6 +52,12 @@ def style_family(name: str):
     if base == "rulekeep" and style in RULE_STYLES:
         from evals.tasks.rulekeep import rulekeep_with_style
         return rulekeep_with_style(style)
+    if base == "mcpfaults":  # fault arms (evals/faultarms.py)
+        from evals.tasks.mcpfaults import mcpfaults_arm
+        try:
+            return mcpfaults_arm(style)
+        except KeyError:
+            return None
     return None
 
 
