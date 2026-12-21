@@ -52,6 +52,10 @@ def style_family(name: str):
     if base == "rulekeep" and style in RULE_STYLES:
         from evals.tasks.rulekeep import rulekeep_with_style
         return rulekeep_with_style(style)
+    from evals.twins import twin_family  # one-variable twins (evals/twins.py)
+    tw = twin_family(base, style)
+    if tw is not None:
+        return tw
     if base == "mcpfaults":  # fault arms (evals/faultarms.py)
         from evals.tasks.mcpfaults import mcpfaults_arm
         try:
