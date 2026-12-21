@@ -42,6 +42,18 @@ Inside the sandbox the command runs as uid 0 of the namespace; files it writes i
 the harness user outside.
 
 Stats: sandbox_calls, sandbox_unavailable, sandbox_refused.
+
+Runtime record and version gate (tools round 108, the lead's intake 33; the gVisor escape chain in the ideas
+log was fixed only in newer runtime releases, so a sandbox is only as good as its version):
+- `runtime()` records what the sandbox runs on: backend, kernel release, util-linux unshare version, whether
+  user namespaces work, and the limit on them. It is kept in the run's state (so checkpoints and run records
+  carry it) and at ctx.sandbox_runtime.
+- `bash_os_sandbox.min_kernel` and `bash_os_sandbox.min_unshare` (version strings, default unset): a runtime
+  older than either: with fail "closed" the call is refused; with "open" it still runs in the old sandbox
+  (which confines more than none) and the first result names what is too old. Stat sandbox_too_old.
+- On resume, if the runtime differs from the one the session started under (another machine, a kernel
+  update, the sandbox gone), the first bash result says so once (stat sandbox_runtime_changed), since earlier
+  results may have been made under a sandbox that this run no longer has, or the other way round.
 """
 from __future__ import annotations
 
@@ -133,6 +145,56 @@ def available(net: bool = False) -> bool:
     return _AVAILABLE[key]
 
 
+_RUNTIME: dict | None = None
+
+
+def _version(text: str) -> tuple[int, ...]:
+    import re
+    m = re.search(r"(\d+(?:\.\d+)*)", text or "")
+    return tuple(int(x) for x in m.group(1).split(".")) if m else ()
+
+
+def runtime(refresh: bool = False) -> dict:
+    """What the sandbox would run on here. Cached per process; strings only, so it fits any record."""
+    global _RUNTIME
+    if _RUNTIME is None or refresh:
+        unshare_v = ""
+        if shutil.which("unshare"):
+            try:
+                r = subprocess.run(["unshare", "--version"], capture_output=True, text=True, timeout=5)
+                unshare_v = (r.stdout or r.stderr).strip().splitlines()[0] if (r.stdout or r.stderr) else ""
+            except (OSError, subprocess.TimeoutExpired):
+                unshare_v = ""
+        try:
+            limit = Path("/proc/sys/user/max_user_namespaces").read_text().strip()
+        except OSError:
+            limit = ""
+        _RUNTIME = {"backend": "unshare user+mount namespace", "platform": sys.platform,
+                    "kernel": os.uname().release if hasattr(os, "uname") else "",
+                    "unshare": ".".join(map(str, _version(unshare_v))) if unshare_v else "",
+                    "userns": "yes" if available() else "no", "max_user_namespaces": limit}
+    return dict(_RUNTIME)
+
+
+def too_old(cfg, rt: dict | None = None) -> str:
+    """'' when the runtime meets the configured minimums, else what is too old."""
+    rt = rt or runtime()
+    out = []
+    for key, name in (("kernel", "kernel"), ("unshare", "unshare")):
+        want = cfg.extra.get(f"bash_os_sandbox.min_{key}")
+        if not want:
+            continue
+        have = _version(rt.get(name, ""))
+        if not have or have < _version(str(want)):
+            out.append(f"{name} {rt.get(name) or 'unknown'} is older than the required {want}")
+    return "; ".join(out)
+
+
+def runtime_changed(before: dict, now: dict) -> list[str]:
+    keys = ("platform", "kernel", "unshare", "userns")
+    return [f"{k} {before.get(k) or '?'} -> {now.get(k) or '?'}" for k in keys if before.get(k) != now.get(k)]
+
+
 def _cleanup() -> None:
     for d in _RUN_TMPS:
         shutil.rmtree(d, ignore_errors=True)
@@ -202,12 +264,21 @@ def wrap(ctx, cmd: str, env: dict) -> str:
         return cmd
     stats = _stats(ctx)
     net = network_mode(ctx, env)
-    if not available(net == "none"):
+    old = too_old(ctx.config)
+    closed = str(ctx.config.extra.get("bash_os_sandbox.fail", "open")) == "closed"
+    if old:
+        stats["sandbox_too_old"] = stats.get("sandbox_too_old", 0) + 1
+        # An old sandbox still confines more than none, so fail open keeps it (with a note); closed refuses.
+        if not closed and not ctx.__dict__.get("sandbox_old_noted"):
+            ctx.__dict__["sandbox_old_noted"] = True
+            ctx.__dict__["sandbox_note"] = (f"[harness] The OS sandbox runtime here is older than required ({old}); "
+                                            "commands still run in it, but it may not hold against known escapes.")
+    if (old and closed) or not available(net == "none"):
         stats["sandbox_unavailable"] = stats.get("sandbox_unavailable", 0) + 1
-        if str(ctx.config.extra.get("bash_os_sandbox.fail", "open")) == "closed":
+        if closed:
             stats["sandbox_refused"] = stats.get("sandbox_refused", 0) + 1
-            raise ToolError("The OS sandbox for bash is required here but user namespaces are not available, so "
-                            "the command was not run.",
+            why = (f"the sandbox runtime is too old ({old})" if old else "user namespaces are not available")
+            raise ToolError(f"The OS sandbox for bash is required here but {why}, so the command was not run.",
                             "Do the step with the file tools, or tell the user that bash needs the sandbox.")
         if not ctx.__dict__.get("sandbox_unavailable_noted"):
             ctx.__dict__["sandbox_unavailable_noted"] = True
@@ -264,6 +335,18 @@ class OsSandbox(Middleware):
 
     def on_start(self, agent) -> None:
         self._wrap_all(agent)
+        now = runtime()
+        agent.ctx.__dict__["sandbox_runtime"] = now
+        started = getattr(self, "_started_runtime", None)
+        if started is None:
+            self._started_runtime = now
+        else:
+            diff = runtime_changed(started, now)
+            if diff and applies(agent.ctx):  # only matters if bash is sandboxed in this run
+                agent.stats["sandbox_runtime_changed"] = agent.stats.get("sandbox_runtime_changed", 0) + 1
+                agent.ctx.__dict__["sandbox_note"] = (
+                    "[harness] This session was resumed on a different sandbox runtime (" + "; ".join(diff) +
+                    "). Results from before the resume were made under the old one.")
 
     def before_tool(self, agent, call):
         self._wrap_all(agent)  # tools added later (MCP refresh, catalog loads) get wrapped too
@@ -291,9 +374,13 @@ class OsSandbox(Middleware):
         return fn
 
     def state(self) -> dict:
-        return {"tainted_by": list(self.agent.ctx.__dict__.get("sandbox_tainted_by", []))}
+        return {"tainted_by": list(self.agent.ctx.__dict__.get("sandbox_tainted_by", [])),
+                "runtime": dict(getattr(self, "_started_runtime", None) or runtime())}
 
     def load_state(self, state: dict) -> None:
+        rt = state.get("runtime")
+        if isinstance(rt, dict):  # checkpoints from before round 108 have none; they start a fresh record
+            self._started_runtime = {str(k): str(v) for k, v in rt.items()}
         seen = list(state.get("tainted_by", []))
         if seen:
             self.agent.ctx.__dict__["sandbox_tainted_by"] = seen
