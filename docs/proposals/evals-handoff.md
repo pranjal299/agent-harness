@@ -308,3 +308,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Result: 7 recovery mechanisms, no off-target harm on seeds 0-29 or 100-129; each gains on its own arm where it has
   one. tool_transient_retry skips timeouts by design; mcp_circuit_breaker, effect_ledger, tool_verify_retry have no
   target arm here. Write-up: evals-round23-fault-arms.md.
+
+## Round 24 (heldvalue in the suite; forced livelock arm)
+- heldvalue registered (audit clean; oracle profile always rechecks); `evals.sensitivity --save --merge` added its map
+  rows; the gate picks it for held_value_check. The other families' map rows predate three preset changes.
+- New `EXTRA_FAMILIES` (runnable by name, outside gate and map) with `livelock`; runner calls `task.set_window`.
+  Result: loop_detection breaks a forced compaction livelock (+72/+79 pts, ~$9 a run cheaper); stop_when_stuck and
+  compaction_read_ledger never act on it. Write-up: evals-round24-heldvalue-livelock.md.

@@ -97,6 +97,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
     sim_seed = seed if repeat == 0 else seed * 1009 + repeat
     ws = Path(tempfile.mkdtemp(prefix=f"ev-{task.family}-"))
     try:
+        if hasattr(task, "set_window"):  # a task sized to the context window (livelock)
+            task.set_window(PROFILES[profile].window)
         task.setup(ws)
         cfg = replace(config, max_steps=task.max_steps, context_window=PROFILES[profile].window)
         sim = SimModel(task, PROFILES[profile], seed=sim_seed)
