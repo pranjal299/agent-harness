@@ -170,7 +170,11 @@ class TaintGuard(Middleware):
 
     def _wrap(self, name, orig, agent, src: bool, sink: bool, idem: bool = False, net: bool = False):
         def fn(ctx, args):
-            key = self._check(agent, name, args) if sink and self.tainted_by else None
+            if sink and self.tainted_by:
+                from .guards import run_check
+                key = run_check(agent, "taint guard", name, self._check, agent, name, args)
+            else:
+                key = None
             dyn, mark = False, 0
             if net:
                 from .netsrc import network_call
@@ -233,7 +237,8 @@ class TaintGuard(Middleware):
                 self.approved.pop(key, None)
             self._bump(agent, "taint_asks")
             try:
-                ok = bool(self.approve(name, args, sources))
+                from .guards import approved
+                ok = approved(agent.config, self.approve(name, args, sources))
             except Exception:  # noqa: BLE001  # a broken approver must fail closed
                 ok = False
             if ok:

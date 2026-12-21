@@ -184,7 +184,15 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # rerun on fresh seeds 1200-1204, 360 pairs: solved 314 -> 313 (W/L 0/1, benchreport_bp weak, same 46 steps),
 # cost -1.1% (needle -5.8%, needle_crash -5.4%), re-written cache tokens 837k -> 661k. Main gate PASS, success
 # +0.0, cost -1% [-3%, +0%] (context-round44/gate.json; rerun in results/round31-gate/).
+# context.clear_skip_tools=load_skill (lead, round 34; ws/context rounds 46-47): a loaded skill is instructions for
+# the rest of the task, not exploration used up by one action, so clearing and episode eviction leave its result
+# alone. ws/context's skillproc task (five skills, one needed, 14 services to migrate with its parameters):
+# held out 1500-1529, 15 -> 84 of 90. Lead rerun on fresh seeds 1600-1629, 3 profiles: 24 -> 81 of 90 (W/L 57/0;
+# weak 5 -> 25, mid 9 -> 28, strong 10 -> 28), cost per solved task $1.31 -> $0.37, cost per run -4%. No suite
+# family loads skills, so the main gate is identical (results/round34-gate/). The size of the gain rests on the
+# simulated model writing from memory, with the offset wrong, when the skill is gone; a live run should check it.
 RECOMMENDED_SETTINGS: dict[str, object] = {
     "placeholder_check.scope": "all",
     "context.clear_trim_head": True,
+    "context.clear_skip_tools": "load_skill",
 }

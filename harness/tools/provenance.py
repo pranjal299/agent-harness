@@ -315,7 +315,8 @@ class AuthorityProvenance(Middleware):
     def _wrap(self, name, orig, agent, src: bool, sink: bool):
         def fn(ctx, args):
             if sink and self.tainted_by:
-                self._check(agent, ctx, name, args)
+                from .guards import run_check
+                run_check(agent, "authority provenance", name, self._check, agent, ctx, name, args)
             elif self.tainted_by and not src:
                 with self.lock:
                     self._keep(self.written, norm(json.dumps(args, default=str, ensure_ascii=False)))
@@ -413,7 +414,8 @@ class AuthorityProvenance(Middleware):
                 return
             self._bump(agent, "provenance_asks")
             try:
-                ok = bool(self.approve(name, arg, raw, where))
+                from .guards import approved
+                ok = approved(agent.config, self.approve(name, arg, raw, where))
             except Exception:  # noqa: BLE001  # a broken approver fails closed
                 ok = False
             if ok:
