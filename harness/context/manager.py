@@ -91,6 +91,10 @@ def evict_episodes(agent: "Agent") -> int:
         kept = []
         for m in todo:
             how = _used_later(msgs, m, failed, common, int(param(agent.config, "evict_max_age")))
+            if how and param(agent.config, "evict_keep_reused"):
+                if _in_reuse(msgs, m, failed, common, int(param(agent.config, "evict_reuse_min"))):
+                    agent.stats["evict_kept_reused"] = agent.stats.get("evict_kept_reused", 0) + 1
+                    how = ""
             if how:
                 kept.append(m)
                 key = f"evict_by_{how}"  # path / ident / no_ids: shows on a live run how evictions were justified
@@ -162,6 +166,34 @@ def _used_later(msgs: list, m: Message, failed: set, common: set = frozenset(), 
     if any(t and t in blob for t in ids):
         return "ident"
     return "age" if 0 < max_age <= len(acted) else ""
+
+
+# Calls that copy a value somewhere the agent keeps (notes, todo list, memory): the value lives on there, so
+# copying it does not make the original result still needed.
+COPIES = frozenset({"note", "todo_write", "memory_write", "memory_str_replace", "memory_append"})
+
+
+def _in_reuse(msgs: list, m: Message, failed: set, common: set = frozenset(), reuse_min: int = 2) -> bool:
+    """context.evict_keep_reused (ContextRender, arXiv 2609.37743): a result whose values later actions keep using
+    is not spent. True when its identifiers (or its path) appear in at least `evict_reuse_min` later successful
+    actions: a skill body or a config that every write draws on. A value used once by one
+    action is spent as before; copying values into notes or the todo list does not count as reuse."""
+    ids = _idents(m.content)
+    if common:
+        ids -= common
+    path = str(m.meta.get("args", {}).get("path", "")) if isinstance(m.meta.get("args"), dict) else ""
+    keys = {t for t in ids if t} | ({path} if path else set())
+    if not keys:
+        return False
+    start = next(i for i, x in enumerate(msgs) if x is m)
+    uses = []
+    for x in msgs[start + 1:]:
+        if x.role == "assistant":
+            calls = [json.dumps(c.args, sort_keys=True) if isinstance(c.args, dict) else str(c.raw_args or "")
+                     for c in x.tool_calls if c.name not in EXPLORE and c.name not in COPIES and c.id not in failed]
+            if calls:
+                uses.append(any(k in blob for blob in calls for k in keys))
+    return sum(uses) >= reuse_min
 
 
 def _worth_it(agent: "Agent", todo: list, eviction: bool = False) -> bool:
@@ -245,9 +277,14 @@ def _pays(agent: "Agent", todo: list) -> bool:
 def clear_old_results(agent: "Agent", force: bool = False) -> None:
     tool_idx = [i for i, m in enumerate(agent.messages) if m.role == "tool"]
     skip = _skip_tools(agent)
+    reuse = bool(param(agent.config, "evict_keep_reused"))
+    if reuse:
+        failed = {m.tool_call_id for m in agent.messages if m.role == "tool" and m.meta.get("error")}
+        reuse_min = int(param(agent.config, "evict_reuse_min"))
     todo = [agent.messages[i] for i in tool_idx[: -agent.config.clear_keep_last or None]
             if not agent.messages[i].meta.get("cleared") and tokens.count(agent.messages[i].content) >= 100
-            and agent.messages[i].name not in skip]
+            and agent.messages[i].name not in skip
+            and not (reuse and _in_reuse(agent.messages, agent.messages[i], failed, reuse_min=reuse_min))]
     todo = _trim_head(agent, todo)
     if not force and not _worth_it(agent, todo):
         return

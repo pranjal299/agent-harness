@@ -128,6 +128,8 @@ DEFAULTS = {
     "clear_pressure_frac": 0.5,  # cost_aware_clearing: above this share of the window every clear is made (0.45 to 1.0 measured the same; 0.3 lost the checklist saving)
     "check_user_claims": True,  # summary_provenance: mark summary sentences that attribute to the user what no user message says
     "clear_horizon": 25,
+    "evict_keep_reused": False,  # eviction and clearing: keep a result whose values the newest action or several later actions used (context-round48.md)
+    "evict_reuse_min": 2,        # evict_keep_reused: later actions using it that mark it as in reuse
     "clear_trim_head": False,  # cost_aware_clearing: drop early results from a clear batch when clearing them costs more than they free (context-round44.md)
     "clear_skip_tools": "",    # clearing and eviction: tools whose results are never cleared, comma or semicolon separated (e.g. load_skill; context-round46.md)
     "cost_gate_evictions": True,  # cost_aware_clearing: also gate episode evictions (False: gate only age-based clearing)      # cost_aware_clearing: at most this many turns are counted as left to recoup a clear
