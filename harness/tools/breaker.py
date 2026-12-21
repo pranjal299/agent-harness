@@ -34,7 +34,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 from .retry import is_transient
 
 FLAG = register_flag("mcp_circuit_breaker", "After an MCP server's calls fail temporarily 3 times in a row "
@@ -78,6 +78,8 @@ class CircuitBreaker(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_breaker_owner", None) is self or getattr(t, "mcp_client", None) is None:
                 continue

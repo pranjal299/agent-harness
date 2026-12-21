@@ -57,7 +57,7 @@ import threading
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 VERIFY = register_flag("tool_verify_retry", "When a write tool fails temporarily or its outcome is unknown, run the "
                        "read-only check configured for it; report that it took effect, or resend it once if the check "
@@ -137,6 +137,8 @@ class TransientRetry(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_retry_owner", None) is self:
                 continue
