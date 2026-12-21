@@ -51,10 +51,10 @@ class CachedCompactionTest(unittest.TestCase):
         if res.stats["compactions"]:
             self.assertGreaterEqual(res.stats.get("cached_compaction_fallback", 0), 1)
 
-    def test_off_by_default(self):
+    def test_off_in_full_on_in_recommended(self):
         from harness.config import HarnessConfig, recommended
         self.assertFalse(HarnessConfig.full().on("cached_compaction"))
-        self.assertFalse(recommended().on("cached_compaction"))
+        self.assertTrue(recommended().on("cached_compaction"))  # lead round 24
 
 
 if __name__ == "__main__":

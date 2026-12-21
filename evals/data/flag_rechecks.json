@@ -299,6 +299,51 @@
    ]
   }
  },
+ "cost_aware_clearing": {
+  "families": {
+   "needle_crash": {
+    "cost": "no",
+    "held_out": {
+     "cost": 0.0001,
+     "cost_ci": [
+      -0.0082,
+      0.009
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.0077,
+     "cost_ci": [
+      0.0011,
+      0.0144
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      0.0,
+      0.0556
+     ]
+    }
+   }
+  },
+  "flip": "recommended-cost_aware_clearing",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
  "edit_undo": {
   "families": {
    "fanout": {
@@ -433,6 +478,36 @@
      "success_ci": [
       0.0111,
       0.0889
+     ]
+    }
+   },
+   "plangoal": {
+    "cost": "no",
+    "held_out": {
+     "cost": 0.0024,
+     "cost_ci": [
+      -0.0029,
+      0.0083
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      -0.0333,
+      0.0333
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.0032,
+     "cost_ci": [
+      -0.005,
+      0.0111
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      0.0,
+      0.0556
      ]
     }
    }

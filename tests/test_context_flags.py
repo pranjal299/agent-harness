@@ -129,6 +129,24 @@ class ArchiveClearedTest(unittest.TestCase):
         self.assertIn("MARKER-0", (a.workspace / first.meta["archive"]).read_text())
         self.assertEqual(res.stats.get("archived"), 1)
 
+    def test_archive_is_crash_safe_and_never_overwrites(self):
+        from harness.atomic import TMP_SUFFIX
+        cfg = dataclasses.replace(_cfg().with_("archive_cleared"), clear_trigger_tokens=1_500, clear_keep_last=1)
+        ws = _workspace()
+        arch = ws / ".harness" / "archive"
+        arch.mkdir(parents=True)
+        (arch / "bash_2.txt").write_text("OLDER ARCHIVE")
+        (arch / (".bash_9.txt" + TMP_SUFFIX)).write_text("left by a crash")  # not counted
+        script = [call("bash", command="cat f0.txt"), call("read_file", path="f1.txt"),
+                  call("bash", command="cat f2.txt"), call("finish", summary="done")]
+        a = Agent(ScriptedModel(script), ws, cfg, clock=SimClock())
+        a.run("run")
+        first = [m for m in a.messages if m.role == "tool" and m.name == "bash"][0]
+        self.assertEqual((arch / "bash_2.txt").read_text(), "OLDER ARCHIVE")
+        self.assertIn("MARKER-0", (a.workspace / first.meta["archive"]).read_text())
+        self.assertNotEqual(first.meta["archive"], ".harness/archive/bash_2.txt")
+        self.assertFalse([x for x in arch.iterdir() if x.name.startswith(".") and x.name != ".bash_9.txt" + TMP_SUFFIX])
+
     def test_exploration_output_is_not_archived(self):
         a, _ = self._run(_cfg().with_("archive_cleared"))
         read = [m for m in a.messages if m.role == "tool" and m.name == "read_file"][0]

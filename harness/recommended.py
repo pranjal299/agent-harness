@@ -102,7 +102,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "memory_consolidate",
     "observational_memory",  # ws/context round 26: no gain in the sim
     "summary_provenance",  # ws/context round 30: on trial
-    "cached_compaction",  # ws/context round 34: on trial
     "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
     "stop_when_stuck",
     "tool_search_direct",
@@ -115,6 +114,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "cost_aware_clearing",
     "keep_user_messages",
     "rule_guard",
+    "cached_compaction",
     "subagent_finish_gate",
     "placeholder_check",
     "compaction_read_ledger",
@@ -153,6 +153,14 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # compactions: stress arm rule broken 11/7/7/4% -> 0/1/0/0%, success 86/79/84/83% -> 94/86/91/86%; rule noted
 # 8/3/3/1% -> 0/1/0/0%, success 88/92/82/80% -> 94/94/86/79%. Sensitivity on seeds 600-609, all 23 families:
 # rulekeep +6.7% success, -0.6% cost, no other family changed (results/round23-gate/rule-guard-*).
+
+# cached_compaction (lead, round 24; ws/context round 34): the summary request reuses the agent's own cached
+# request plus an instruction instead of a fresh one holding the whole history. ws/evals round 21 fixed the sim's
+# summarizer to read every message (no change without the flag: 540 natural and 720 forced episodes identical).
+# Lead rerun on fresh seeds 700-719, longread + needle + rulekeep, 3 profiles, one forced compaction: success
+# and facts kept identical at 25/50/75% (93/93/94%, 100%); extra cost of the compaction $0.011/$0.012/$0.054 ->
+# $0.000/-$0.003/$0.031. Natural runs here never compact, so the main gate shows no change
+# (results/round24-gate/cached-compaction*).
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs

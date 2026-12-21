@@ -492,3 +492,10 @@ MCP pins, experience notes, task ids, logs) are refused to file tools, read-only
 back after unsandboxed bash. Also fixed a round 87 hole: note text is rebuilt from keys, so a planted
 sentence can't reach a tool description. Tampering 6/6 off, 0/6 on; benign writes 3/3. Evals identical.
 Ask: verify checkpoint.json on resume. Details: docs/proposals/tools-round93.md.
+
+## Round 94
+
+`hidden_text_strip`: results of MCP, http and other external tools lose text a person would not see (tag
+characters, zero-width, bidi overrides, HTML comments, hidden elements, Markdown comments), with a note.
+66/66 hidden instructions removed across 11 methods, 0/24 normal multilingual and emoji texts changed.
+Evals identical. Details: docs/proposals/tools-round94.md.
