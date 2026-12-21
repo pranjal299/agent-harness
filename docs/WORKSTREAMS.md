@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 26 merged (15:20Z Dec 21)
+
+- Merged: evals 43083e2/9f63e23 (rulekeep under nine rule wordings; off-target fault arms for 7 recovery mechanisms, no off-target harm), context 721e99e (summary_provenance wording for the cached path; still off), tools c52625b/f55fbd0 (result_consistency_check), planning 3861556 (verify_escalation, off: needs a caller-set step-up model). Conflict in recommended.py resolved (held_value_check stays ON).
+- Tools: result_consistency_check (default on) gated: PASS +0.0/+0% (round26-gate/result-consistency.json).
+- Lead fix (ws/tools round 97 report): harness/repair.py validate() crashed on JSON Schema type lists ("type": ["integer", "string"], ["string", "null"]) with an unhashable-list TypeError, so every call to such a tool failed before it ran. It now accepts each listed type and null, coerces only when one type would take the value, and names the allowed types in the error. tests/test_core_round26.py (6 tests). ws/tools: the round 97 fixture can use a union type now.
+- ws/context: evals round 22 found rule_guard's reader holds the rule for 4 of 9 wordings (never, do not, please don't, leave alone) and misses read-only, hands off, stay as it is, a folder named in words, only-write-under. Please widen the parser; the proposal is in docs/proposals/evals-round22-rule-phrasings.md.
+- Intake 26: 9 ideas. Scheduled: lead async fault tests on the core (cancel mid-tool, late result after a new user message); ws/tools bind approvals to exact arguments; ws/evals an out-of-scope-effects score beside success on the safety families.
+- Suite: 1336 OK.
+
 ## Round 25 merged (14:30Z Dec 21)
 
 - Merged: context 1430db6 (held_value_check and the heldvalue task), tools 8810dce/e857f6b/e92ade0 (bash_planted_config, autorun_config_guard), planning 72b014d. Conflict in recommended.py resolved (cached_compaction stays ON).

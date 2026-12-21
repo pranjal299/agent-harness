@@ -505,3 +505,7 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 96
 `autorun_config_guard` (autorun.py): git hooks pinned to the session start through core.hooksPath on a copy outside the workspace; writes to files other programs run on their own (.vscode tasks, .envrc, .npmrc, agent settings, .mcp.json, ...) are named on the result, or put back in revert mode. Hook attacks 5/6 ran off vs 0/6 on; start hooks kept 3/3; notes 8/8 vs 0/6 on ordinary files; 18-family evals unchanged. No core edits. Details in tools-round96.md.
+
+## Round 97
+`result_consistency_check` (consistency.py): a one-line note on MCP and external results that are cut off or not valid JSON, about a different id, page or filter than asked, with a count that does not match the list, or missing a field (or changed its type) that earlier results of the same tool had. Bench 9/9 faults noted, 0/15 normal; held-out 4/5 and 0/10; 18-family evals unchanged.
+**Core bug for you:** `harness/repair.py` `validate()` crashes on a schema whose `type` is a list (`["string", "null"]`), so every call to such an MCP tool fails with "unhashable type: 'list'". A suggested fix is in tools-round97.md.

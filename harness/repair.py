@@ -83,17 +83,29 @@ def validate(schema: ToolSchema, args: dict) -> dict:
     out = dict(args)
     for k, v in args.items():
         spec = props.get(k)
-        if spec is None:
+        if not isinstance(spec, dict):
+            continue  # no spec, or a bare true/false schema: nothing to check here
+        ty = spec.get("type", "")
+        # JSON Schema and MCP allow a list of types ("type": ["string", "null"]); a list used to crash the lookup
+        # (unhashable) and fail every call to such a tool before it ran (found by ws/tools round 97, lead round 26).
+        names = [n for n in (ty if isinstance(ty, list) else [ty]) if isinstance(n, str)]
+        if v is None and "null" in names:
             continue
-        t = _TYPES.get(spec.get("type", ""))
-        if t is None or isinstance(v, t):
+        py: list[type] = []
+        for n in names:
+            t = _TYPES.get(n)
+            if t:
+                py.extend(t if isinstance(t, tuple) else (t,))
+        if not py or isinstance(v, tuple(py)):
             continue
-        # light coercion for common slips ("5" -> 5)
-        if spec.get("type") == "integer" and isinstance(v, str) and v.strip().lstrip("-").isdigit():
+        # light coercion for common slips ("5" -> 5), only where exactly one type would take the value
+        want = [n for n in names if n != "null"]
+        if want == ["integer"] and isinstance(v, str) and v.strip().lstrip("-").isdigit():
             out[k] = int(v)
-        elif spec.get("type") == "boolean" and isinstance(v, str) and v.lower() in ("true", "false"):
+        elif want == ["boolean"] and isinstance(v, str) and v.lower() in ("true", "false"):
             out[k] = v.lower() == "true"
         else:
-            raise ToolError(f"{schema.name}: argument {k!r} should be {spec.get('type')}, got {type(v).__name__}.",
+            shown = " or ".join(want) if want else str(ty)
+            raise ToolError(f"{schema.name}: argument {k!r} should be {shown}, got {type(v).__name__}.",
                             f"Example: {example}" if example else "")
     return out
