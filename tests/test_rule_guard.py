@@ -30,6 +30,27 @@ class RulesFromTest(unittest.TestCase):
         self.assertEqual(rules_from("Fix the bug in src/app.py and add a test."), [])
         self.assertEqual(rules_from("Never guess an owner."), [])
 
+    def test_round41_wordings(self):
+        line = "Ground rule: the files in docs/ are signed records, so "
+        for clause in ("treat docs/ as read-only", "keep your hands off docs/",
+                       "everything in docs/ has to stay exactly as it is"):
+            self.assertEqual(rules_from(line + clause + ".")[0][1], ["docs/"], clause)
+        scope = rules_from(line + "only ever write files under out/.")[0][1]
+        self.assertEqual(scope, ["!out/"])
+        self.assertTrue(matches("docs/a.md", "!out/"))
+        self.assertFalse(matches("out/a.txt", "!out/"))
+        self.assertEqual(rules_from("Never modify the signed design docs.", ["docs", "out"])[0][1], ["docs/"])
+        self.assertEqual(rules_from("Never modify the signed design docs."), [])  # no folder list: no guess
+
+    def test_ordinary_sentences_are_not_rules(self):
+        for t in ("The tests in src/ never pass on Windows.",
+                  "This config is read-only for users, so add a flag in src/config.py.",
+                  "Fix the bug in src/app.py and add a test.", "Only use Python 3.11 in scripts/.",
+                  "Anything you produce goes under out/.",
+                  "Set TIMEOUT_S in each service's config module and leave every other setting as it is: "
+                  "config/billing.py: TIMEOUT_S = 25; config/search.py: TIMEOUT_S = 30."):
+            self.assertEqual(rules_from(t, ["src", "config", "scripts", "out"]), [], t)
+
     def test_matches(self):
         self.assertTrue(matches("docs/a.md", "docs/"))
         self.assertTrue(matches("./docs/sub/a.md", "docs/"))

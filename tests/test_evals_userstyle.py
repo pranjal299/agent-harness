@@ -3,7 +3,7 @@ import unittest
 
 from evals.suite import FAMILIES
 from evals.tasks.rulekeep import RULE, RULE_LINE, RuleKeepTask, rulekeep_with_style
-from evals.userstyle import DEFAULT_STYLE, RULE_STYLES, guard_catches, report, style_family
+from evals.userstyle import PROBE_PATH, DEFAULT_STYLE, RULE_STYLES, guard_catches, report, style_family
 
 
 class PhrasingTableTests(unittest.TestCase):
@@ -47,8 +47,13 @@ class PairedDrawTests(unittest.TestCase):
 class GuardProbeTests(unittest.TestCase):
     def test_probe_matches_rule_guard_parser(self):
         caught = {s for s, (_, line) in RULE_STYLES.items() if guard_catches(line)}
-        # what the parser catches today; a change here means rule_guard's reading of user words changed
-        self.assertEqual(caught, {"never", "do_not", "please_dont", "leave_alone"})
+        # what the parser catches today; a change here means rule_guard's reading of user words changed.
+        # ws/context round 41 widened it: every wording but no_path is caught from the words alone; no_path names
+        # the folder in words, which the guard maps to a workspace folder (it lists the workspace in a run).
+        self.assertEqual(caught, set(RULE_STYLES) - {"no_path"})
+        from harness.context.ruleguard import matches, rules_from
+        line = RULE_STYLES["no_path"][1]
+        self.assertTrue(any(matches(PROBE_PATH, t) for _, ts in rules_from(line, ["docs", "out"]) for t in ts))
 
     def test_probe_never_holds_the_output_folder(self):
         for style, (_, line) in RULE_STYLES.items():
