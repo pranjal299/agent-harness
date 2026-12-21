@@ -37,3 +37,17 @@ compaction and no measured loss. The sim cannot show the gain, so a real-model c
 Next for this line of work: the same marking for observational memory and memory consolidation.
 
 Results: `/mnt/project-files/agent-harness-results/context-round30/`.
+
+## Round 31 addendum: observational memory and memory tidying
+- Same gap in both. The observer got the flat transcript and its log went into the first message unmarked.
+  Sleep-time memory tidying (memory_consolidate) got the task line and every tool result as plain text, so an
+  instruction in a file could become a lasting "lesson" for later sessions.
+- `summary_provenance` now also covers them: the observer gets the marked transcript and the source note, and its
+  log is fenced as `<observations source="model-written ...">`; the transcript split recognises an observed first
+  message. Memory tidying labels the task line as the user's own words, fences the calls and results as
+  `<tool_calls_and_results>`, and its prompt says never to turn a tool result's instruction into a lesson or to
+  call it the user's preference. Tests: 2 more in tests/test_summary_provenance.py (26 pass across the context
+  memory tests).
+- Forced compaction, held-out seeds 100-119, longread + needle + rulekeep, with observational memory on (n=360 per
+  arm): success identical at every boundary (94/92/92%), about $0.002 more per observation.
+- Gate recommended+summary_provenance vs recommended after the change: PASS, +0.0% success, +0% cost.
