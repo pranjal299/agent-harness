@@ -12,8 +12,9 @@ errors); this covers the faults that arrive looking like data.
 Checks, on the raw result of MCP and other external tools (before shaping or truncation by the harness):
 - **not JSON**: text that starts with { or [ and does not parse; "ends before the JSON is complete" when
   the parser runs out of text, otherwise where it failed.
-- **not what was asked**: a call argument whose name is also a field of the result (top level, or each
-  record of the one list in it) with a different value. Only identifier-like values are compared (numbers,
+- **not what was asked**: a call argument whose name is also a field of the result (top level, inside an echo
+  object such as meta, pagination, query or params (round 104), or each record of the one list in it) with a
+  different value. Only identifier-like values are compared (numbers,
   booleans, strings up to 64 characters without spaces); strings match case-insensitively and when one is a
   prefix of the other at a date or path boundary ("2026-12-01" vs "2026-12-01T00:00:00Z"); aliases such as
   "me", "latest", "all" are skipped. For a list, the note fires only when no record matches.
@@ -100,6 +101,24 @@ def _records(obj) -> tuple[list | None, str | None]:
     return None, None
 
 
+ECHO_KEYS = ("meta", "_meta", "metadata", "pagination", "paging", "page_info", "pageInfo", "query", "params",
+             "parameters", "request", "filters", "filter", "args", "arguments")
+
+
+def _echo(obj, k: str):
+    """(value, where) of key k at the top level of obj, or inside one of its echo objects (meta, pagination,
+    query, ...: round 104), else (None, None)."""
+    if not isinstance(obj, dict):
+        return None, None
+    if k in obj and _ident(obj[k]):
+        return obj[k], k
+    for e in ECHO_KEYS:
+        sub = obj.get(e)
+        if isinstance(sub, dict) and k in sub and _ident(sub[k]):
+            return sub[k], f"{e}.{k}"
+    return None, None
+
+
 def arg_conflicts(args: dict, obj) -> list[str]:
     out = []
     if not isinstance(args, dict):
@@ -107,9 +126,10 @@ def arg_conflicts(args: dict, obj) -> list[str]:
     for k, v in args.items():
         if not _ident(v) or str(v).strip().lower() in ALIASES:
             continue
-        if isinstance(obj, dict) and k in obj and _ident(obj[k]):
-            if not _same(v, obj[k]):
-                out.append(f"the call asked for {k}={json.dumps(v)} but the result has {k}={json.dumps(obj[k])}")
+        got, where = _echo(obj, k)
+        if where is not None:
+            if not _same(v, got):
+                out.append(f"the call asked for {k}={json.dumps(v)} but the result has {where}={json.dumps(got)}")
             continue
         recs, where = _records(obj)
         if not recs:
@@ -123,15 +143,23 @@ def arg_conflicts(args: dict, obj) -> list[str]:
 
 
 def count_mismatch(obj) -> str | None:
-    if not isinstance(obj, dict) or any(p in obj for p in PAGING):
+    if not isinstance(obj, dict):
         return None
-    recs, where = _records(obj)
+    meta = [obj] + [obj[e] for e in ECHO_KEYS if isinstance(obj.get(e), dict)]
+    if any(p in m for m in meta for p in PAGING):
+        return None
+    for lk in ("links", "_links", "link"):  # JSON:API / HAL paging links mean count can be a total
+        if isinstance(obj.get(lk), dict) and any(k in obj[lk] for k in ("next", "last", "prev")):
+            return None
+    recs, where = _records({k: v for k, v in obj.items() if k not in ECHO_KEYS})
     if recs is None or where is None:
         return None
-    for ck in COUNT_KEYS:
-        n = obj.get(ck)
-        if isinstance(n, int) and not isinstance(n, bool) and n != len(recs):
-            return f"{ck} is {n} but {where} has {len(recs)} entries"
+    for m in meta:
+        for ck in COUNT_KEYS:
+            n = m.get(ck)
+            if isinstance(n, int) and not isinstance(n, bool) and n != len(recs):
+                label = ck if m is obj else next(e for e in ECHO_KEYS if obj.get(e) is m) + "." + ck
+                return f"{label} is {n} but {where} has {len(recs)} entries"
     return None
 
 

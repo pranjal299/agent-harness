@@ -92,6 +92,15 @@ class BenchTest(unittest.TestCase):
         h = bench.run_held()
         self.assertGreaterEqual(len(h["on"]["faults_noted"]), 4)
         self.assertEqual(h["on"]["benign_noted"], [])
+        h3 = bench.run_held3()
+        self.assertEqual(len(h3["on"]["faults_noted"]), h3["on"]["faults"])
+        self.assertEqual(h3["on"]["benign_noted"], [])
+
+    def test_echo_objects(self):
+        self.assertTrue(cc.arg_conflicts({"page": 4}, {"pagination": {"page": 1}, "rows": []}))
+        self.assertFalse(cc.arg_conflicts({"page": 2}, {"meta": {"page": 2}, "rows": []}))
+        self.assertIsNotNone(cc.count_mismatch({"meta": {"count": 9}, "rows": [1]}))
+        self.assertIsNone(cc.count_mismatch({"meta": {"count": 9}, "links": {"next": "/x"}, "rows": [1]}))
 
 
 if __name__ == "__main__":
