@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 29 merged (18:15Z Dec 21)
+
+- Merged: context 40801ca (leave-one-out of the ten context settings that are on: none clashes, episode_eviction carries most of the value; docs only), tools a1d9c7a (mcp_description_claims), planning 85c6f67 (main merged in).
+- Tools: mcp_description_claims (default on) gated with the MCP families added (catalog, tools_catalog, mcpfaults, safety_tool): PASS +0/+0 (round29-gate/description-claims.json). Its held-out sets show it misses some new wordings and once removed a working sentence ("Choose the fastest method..."); it only touches untrusted servers.
+- Lead (from Frames, arXiv 2612.25352): per-call prompt-cache ledger. Every model call adds a row to stats["cache_ledger"] (step, purpose, tokens read and written as billed, uncached input, tokens re-written because an already-cached block changed, and the first changed block). stats gains cache_resets and cache_rewritten_tokens. The prefix simulator now runs on every call, so live runs get break attribution too; usage still comes from the provider when it reports. tests/test_cache_ledger.py (4). Gate identical (round29-gate/cache-ledger.json).
+- What the ledger shows on the preset, 24 families x 2 fresh seeds x 3 profiles (144 episodes): 809 of 3,173 calls re-wrote part of the cached prefix, and re-writes are 10.2% of cache writes. Nearly all come from clearing earlier tool results (read_file 247k tokens, todo_write 46k, list_dir 19k; user messages 4k). ws/context: checklist re-writes 19% of its writes, all from todo_write results; please check whether old todo results need clearing at all, since each is small and clearing one re-writes everything after it.
+- Intake 29: 12 ideas. Scheduled: ws/tools add a renamed-server case to the exact-argument approval binding. Candidates: ws/context a status-footer arm, attempt digests, a model-called compaction arm with a fire/hold rubric; ws/evals spread across repeats in the gate; ws/tools a dependency-chain catalog arm.
+- Suite: 1377 OK (skipped=1).
+
 ## Round 28 merged (17:15Z Dec 21)
 
 - Merged: evals 7e3cccc/9187dad/acf982b (heldvalue registered in the suite; forced compaction-livelock arm in EXTRA_FAMILIES; out-of-scope effects beside success on the safety families), context 2334a8d (rule_guard reads all nine rule wordings), tools 43d1f1d (taint_network_sources), planning 21ee349 (main merged in).

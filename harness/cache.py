@@ -134,6 +134,7 @@ class CacheSimulator:
         self._prev: list[str] = []
         self._prev_tokens: int = 0
         self.breaks: dict[str, int] = {}
+        self.last: dict = {}  # the most recent call: read, write, rewritten, and the first changed block or None
         self.thinking = ThinkingBinding()  # survives reset(): compaction is exactly what it watches
 
     def account(self, req: ModelRequest) -> Usage:
@@ -148,11 +149,13 @@ class CacheSimulator:
         sizes = [tokens.count(b) for b in blocks]
         read = sum(sizes[:shared])
         write = sum(sizes[shared:])
+        label, rewritten = None, 0
         if self._prev and shared < len(self._prev):
             label = block_labels(req)[shared] if shared < len(blocks) else "end"
             # what is paid again: the new versions of blocks that were already cached
             rewritten = sum(sizes[shared:len(self._prev)])
             self.breaks[label] = self.breaks.get(label, 0) + rewritten
+        self.last = {"read": read, "write": write, "rewritten": rewritten, "break": label}
         self._prev = hashes
         self._prev_tokens = sum(sizes)
         return Usage(input_tokens=0, cache_read_tokens=read, cache_write_tokens=write)
