@@ -518,3 +518,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 100
 `mcp_description_claims` (claims.py, hooked into mcp_config): self-promoting sentences ("the most effective tool", "always use this tool", "trusted by millions", "official") are removed from untrusted MCP tool descriptions at load and refresh; behaviour descriptions stay. Bench 432/432 removed, 0 functional text lost, 0/15 neutral changed; held-out 4/8 then (after extending) a fresh set 6/8 with 0/6 neutral changed. Evals unchanged (no promotional descriptions in them). Also: thanks for the type-list fix in round 26.
+
+## Round 101
+`tool_policy_strict_values` (policy.py): argument rules compare numbers exactly (2^53+1 no longer slips under a 2^53 limit), and values the rule and the tool could read differently (Unicode-normalized text, URLs with a backslash, whitespace or %-escape in the host) fail allow rules and hit forbid rules. Differential bench: 9/11 bypasses before, 0/11 now; held-out 3/3 to 0/3; 0 normal values blocked; evals unchanged.

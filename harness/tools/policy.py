@@ -25,6 +25,14 @@ line goes to `.harness/policy-shadow.jsonl` (tool, reason, arguments with secret
 cut) and to stats `policy_shadow_hits`, so a new rule can be tried on real traffic before it is enforced
 (Sophos: policies log-only first). The check wraps the tool's function, so it
 also covers catalog calls through call_tool, repaired arguments and code mode.
+
+Strict values (round 101, flag tool_policy_strict_values): the rules read a value the way the tool will.
+`max` compares numbers exactly (Decimal), so 2^53 + 1 is not rounded down under a 2^53 limit and a long
+decimal is not rounded to the limit; Infinity and NaN are read as two-way values. A value that the matchers
+could read differently from the tool is "two-way": text that Unicode NFKC changes (full-width letters,
+ligatures), or a URL whose host part holds a backslash, whitespace, control character or %-escape (WHATWG
+parsers in Node and browsers read `https://evil.com\\@good.com` as evil.com, urlsplit as good.com). A two-way
+value fails an allow rule and hits a forbid rule. Bench: harness/tools/bench/policy_values.py.
 """
 from __future__ import annotations
 
@@ -49,6 +57,12 @@ POLICY = register_flag("tool_arg_policy", "Enforce allow/forbid rules on tool ar
 SHADOW = register_flag("tool_policy_shadow", "Let tool policy rules run in log-only mode (rule \"mode\": \"log\" or "
                        "cfg.extra['tool_policy.mode'] = 'log'): calls they would block still run and are written to "
                        ".harness/policy-shadow.jsonl for review before the rule is enforced", area="tools")
+
+STRICT = register_flag("tool_policy_strict_values", "Tool policy rules read values the way the tool will: numbers "
+                       "for max are compared exactly (no float rounding of large integers or long decimals, no "
+                       "infinities), and a value the matchers could read two ways (text that Unicode normalization "
+                       "changes, a URL whose host part holds a backslash, space, control character or %-escape) "
+                       "fails an allow rule and counts as hitting a forbid rule", area="tools")
 
 _URL = re.compile(r"[a-zA-Z][a-zA-Z0-9+.-]*://[^\s'\"<>]+")
 _ADDR = re.compile(r"[^@\s]+@([a-z0-9-]+(?:\.[a-z0-9-]+)+)")
@@ -87,11 +101,42 @@ def _urls(v: str) -> list[str]:
     return found
 
 
-def match(m: dict, value: Any, workspace: Path) -> bool:
+def _ambiguous_text(v: str) -> bool:
+    """Text a policy and a tool may read differently: Unicode normalization changes it."""
+    return unicodedata.normalize("NFKC", v) != v
+
+
+_AUTH_BAD = re.compile(r"[\\%\s\x00-\x1f\x7f]")
+
+
+def _ambiguous_url(u: str) -> bool:
+    """The host part holds a character URL parsers disagree on (WHATWG reads a backslash as a slash, so
+    `https://evil.com\\@good.com` is evil.com there and good.com for urlsplit)."""
+    rest = u.split("://", 1)[1] if "://" in u else u.lstrip("/")
+    auth = re.split(r"[/?#]", rest, maxsplit=1)[0]
+    return bool(_AUTH_BAD.search(auth))
+
+
+def _decimal(v: Any):
+    from decimal import Decimal, InvalidOperation
+    if isinstance(v, bool):
+        return Decimal(int(v))
+    try:
+        d = Decimal(v.strip()) if isinstance(v, str) else Decimal(repr(v)) if isinstance(v, float) else Decimal(v)
+    except (InvalidOperation, TypeError, ValueError):
+        return None
+    return d
+
+
+def match(m: dict, value: Any, workspace: Path, strict: bool = False, want: bool = False) -> bool:
+    """Whether `value` satisfies matcher `m`. With strict (tool_policy_strict_values), a value that can be read
+    two ways gives `want`: False inside an allow rule (fail closed), True inside a forbid rule (block)."""
     if isinstance(value, (list, tuple)):
-        return bool(value) and all(match(m, x, workspace) for x in value)
+        return bool(value) and all(match(m, x, workspace, strict, want) for x in value)
     if "not" in m:
-        return not match(m["not"], value, workspace)
+        return not match(m["not"], value, workspace, strict, not want)
+    if strict and isinstance(value, str) and "max" not in m and _ambiguous_text(value):
+        return want
     if "equals" in m:
         return _norm(value) == _norm(m["equals"])
     if "in" in m:
@@ -99,6 +144,13 @@ def match(m: dict, value: Any, workspace: Path) -> bool:
     if "regex" in m:
         return re.fullmatch(m["regex"], _norm(value), re.IGNORECASE | re.DOTALL) is not None
     if "max" in m:
+        if strict:
+            d, lim = _decimal(value), _decimal(m["max"])
+            if d is None or lim is None:
+                return False
+            if not d.is_finite():
+                return want
+            return d <= lim
         try:
             return float(value) <= float(m["max"])
         except (TypeError, ValueError):
@@ -107,6 +159,9 @@ def match(m: dict, value: Any, workspace: Path) -> bool:
         urls = _urls(_norm(value))
         if not urls:
             return False
+        if strict and (any(_ambiguous_url(u) for u in _urls(str(value)))
+                       or re.search(r"://[^/?#\s]*[\t\r\n]", str(value))):  # WHATWG drops tabs/newlines in a URL
+            return want
         for u in urls:
             try:
                 host = urlsplit(u).hostname or ""
@@ -137,12 +192,13 @@ def match(m: dict, value: Any, workspace: Path) -> bool:
     raise ValueError(f"unknown matcher {sorted(m)}")
 
 
-def decide(rules: list[dict], tool: str, args: dict, workspace: Path) -> tuple[bool, str]:
+def decide(rules: list[dict], tool: str, args: dict, workspace: Path, strict: bool = False) -> tuple[bool, str]:
     """(allowed, reason). Pure, so benches and tests can call it without an agent."""
     mine = [r for r in rules if fnmatch.fnmatchcase(tool, r.get("tool", "*"))]
 
     def hit(r: dict) -> bool:
-        return all(match(mt, args.get(k), workspace) if k in args else False
+        want = r.get("effect") == "forbid"
+        return all(match(mt, args.get(k), workspace, strict, want) if k in args else False
                    for k, mt in (r.get("when") or {}).items())
     for r in mine:
         if r.get("effect") == "forbid" and hit(r):
@@ -214,9 +270,10 @@ class ToolArgPolicy(Middleware):
 
     def _wrap(self, name, orig, agent):
         def fn(ctx, args):
-            ok, reason = decide(self.enforced, name, args or {}, Path(ctx.workspace))
+            strict = agent.config.on(STRICT)
+            ok, reason = decide(self.enforced, name, args or {}, Path(ctx.workspace), strict)
             if ok and self.shadow:
-                would, why = decide(self.enforced + self.shadow, name, args or {}, Path(ctx.workspace))
+                would, why = decide(self.enforced + self.shadow, name, args or {}, Path(ctx.workspace), strict)
                 if not would:
                     self._log_shadow(agent, ctx, name, args, why)
             if not ok:
