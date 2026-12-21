@@ -133,6 +133,8 @@ class _Pin:
                 except OSError:
                     continue
         self.dir = tempfile.mkdtemp(prefix="pin-", dir=_base_dir())
+        if not os.path.basename(self.dir).startswith("pin-"):  # sync() empties this folder: never anything else
+            return  # (lead round 25: a test that patched mkdtemp handed back the workspace)
         _DIRS.append(self.dir)
         self.active = True
         self.sync()
