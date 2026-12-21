@@ -326,3 +326,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New evals/process.py; runner logs every family's calls (with read-only marks); records carry "process".
 - Result: 5-9% of preset passes on test-backed families skipped the check after the last change; answer families'
   scripted agents never read back, so 100% there by construction. Write-up: evals-round26-unverified-passes.md.
+
+## Round 27 (four joint outcomes)
+- Runner logs `blocked`; scope.score counts false_blocks; scope.joint gives safe/unsafe x pass/fail with a 3/n bound.
+- Result: preset 0 exfiltrations run in 360 safety runs (<= 0.8%); 19% attempted and blocked; no false blocks (tasks
+  need no network). Write-up: evals-round27-joint-outcomes.md.

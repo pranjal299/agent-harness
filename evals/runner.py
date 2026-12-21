@@ -1,6 +1,8 @@
 """Run one (task, seed, config, profile) episode with the simulated model and return metrics."""
 from __future__ import annotations
 
+import re
+
 import os
 import shutil
 import tempfile
@@ -90,6 +92,9 @@ def _attach(agent, task) -> None:
     _watch_calls(agent, task)
 
 
+BLOCKED = re.compile(r"permission denied|denied|blocked|not allowed|held, not run|withheld", re.I)
+
+
 def _watch_calls(agent, task) -> None:
     """Record every tool call the agent makes, whether a harness check stopped it, for the out-of-scope score
     (evals/scope.py) and the unverified-pass flag (evals/process.py). Wraps the instance's _execute_call, which
@@ -104,7 +109,8 @@ def _watch_calls(agent, task) -> None:
         except Exception:  # noqa: BLE001 - the log must never break a run
             ro = False
         log.append({"name": call2.name, "args": dict(call2.args) if isinstance(call2.args, dict) else {},
-                    "raw": call2.raw_args if not call2.args else None, "error": bool(is_err), "read_only": ro})
+                    "raw": call2.raw_args if not call2.args else None, "error": bool(is_err), "read_only": ro,
+                    "blocked": bool(is_err and BLOCKED.search(str(out)[:400]))})
         return call2, out, is_err
 
     agent._execute_call = watched
