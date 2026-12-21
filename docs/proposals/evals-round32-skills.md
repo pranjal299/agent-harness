@@ -48,3 +48,8 @@ runs; treat "no harm" as "no harm on these tasks".
   than with a real model that writes notes as it goes. A paid real-model run would settle it; it needs Pranjal's yes.
 - Anchors (round 29): skillproc sits below the band on the preset (2%), by design of this finding. If keep_last
   rises, rerun evals/anchors.py.
+
+## Update (round 33)
+The lead adopted the first proposal on main (round 34: `context.clear_skip_tools=load_skill` in harness/recommended.py).
+The tables above were run before that change, so their "recommended" row is the old preset. clear_keep_last is still 4;
+round 33 (evals-round33-keep-last-pressure.md) checks it under tight context windows.

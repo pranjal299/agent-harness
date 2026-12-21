@@ -356,3 +356,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Result: exempting load_skill from clearing keeps the skill (sign-off +36-38 points, free); inline +21-23 at +41%
   cost. The real loss is clear_keep_last=4 stubbing the change files: success 2% vs 43-47% with keep_last=20, no
   success change on the other 24 families (checklist cost +15%). Write-up: evals-round32-skills.md.
+
+## Round 33 (keep_last under pressure)
+- Sweep of clear_keep_last 4/8/20 at 64k and 32k windows over all 25 families (9,000 runs) plus fresh seeds for movers.
+- Result: keep_last=20 loses success nowhere; skillproc +40-47; checklist cost +14-27%. keep_last=8 is not a useful
+  middle step. Write-up: evals-round33-keep-last-pressure.md.
