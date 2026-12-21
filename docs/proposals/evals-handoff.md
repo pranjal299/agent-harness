@@ -345,3 +345,7 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 ## Round 30 (hardened variants)
 - New evals/hardened.py (family@hardN, acceptance rule). Only bugfix@hard2 accepted (90-95% on the preset); size does
   not create headroom in the sim. Write-up: evals-round30-hardened.md.
+
+## Round 31 (placebo arms)
+- New evals/placebo.py and runner hook `evals.placebo_tokens=N`. Length alone: 0 success, +0.1-1.5% cost; gains are
+  content (notes_memory +72, todo_recitation +39, code_mode +6). Write-up: evals-round31-placebo.md.

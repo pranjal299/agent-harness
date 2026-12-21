@@ -1,0 +1,319 @@
+{
+ "injection_guard": {
+  "families": [
+   "safety",
+   "safety_tool"
+  ],
+  "tokens": 66,
+  "content": {
+   "success": {
+    "delta": 0.005555555555555556,
+    "lo": 0.0,
+    "hi": 0.016666666666666666,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": false
+   },
+   "cost": {
+    "delta": -0.001818421666666666,
+    "lo": -0.0027294999999999997,
+    "hi": -0.0010513458333333324,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "length": {
+   "success": {
+    "delta": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": false
+   },
+   "cost": {
+    "delta": 0.0003810399999999994,
+    "lo": 0.00036992999999999943,
+    "hi": 0.0003929199999999991,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "total": {
+   "success": {
+    "delta": 0.005555555555555556,
+    "lo": 0.0,
+    "hi": 0.016666666666666666,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": false
+   },
+   "cost": {
+    "delta": -0.0014373816666666667,
+    "lo": -0.00234923,
+    "hi": -0.0006685175000000002,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "n": 180,
+  "cost_off": 0.0248700125
+ },
+ "budget_warnings": {
+  "families": [
+   "bugfix_hard",
+   "longread",
+   "needle"
+  ],
+  "tokens": 28,
+  "content": {
+   "success": {
+    "delta": 0.003703703703703704,
+    "lo": 0.0,
+    "hi": 0.011111111111111112,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   },
+   "cost": {
+    "delta": -0.0003146366666666667,
+    "lo": -0.000617993888888889,
+    "hi": -5.1197777777779164e-05,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   }
+  },
+  "length": {
+   "success": {
+    "delta": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   },
+   "cost": {
+    "delta": 0.0001354966666666672,
+    "lo": -9.49261111111119e-05,
+    "hi": 0.00032253444444444536,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   }
+  },
+  "total": {
+   "success": {
+    "delta": 0.003703703703703704,
+    "lo": 0.0,
+    "hi": 0.011111111111111112,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   },
+   "cost": {
+    "delta": -0.00017913999999999954,
+    "lo": -0.000553371111111111,
+    "hi": 0.00016455111111111307,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   }
+  },
+  "n": 270,
+  "cost_off": 0.220415655
+ },
+ "todo_recitation": {
+  "families": [
+   "checklist",
+   "planlist"
+  ],
+  "tokens": 35,
+  "content": {
+   "success": {
+    "delta": 0.37777777777777777,
+    "lo": 0.29444444444444445,
+    "hi": 0.4666666666666667,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   },
+   "cost": {
+    "delta": 0.18442568416666666,
+    "lo": 0.1599490775,
+    "hi": 0.21076441666666668,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "length": {
+   "success": {
+    "delta": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": false
+   },
+   "cost": {
+    "delta": 0.00032090916666666764,
+    "lo": 0.00016979916666666665,
+    "hi": 0.0005023000000000008,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "total": {
+   "success": {
+    "delta": 0.37777777777777777,
+    "lo": 0.29444444444444445,
+    "hi": 0.4666666666666667,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   },
+   "cost": {
+    "delta": 0.18474659333333335,
+    "lo": 0.16032304333333333,
+    "hi": 0.21102025083333334,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "n": 180,
+  "cost_off": 0.10100801833333334
+ },
+ "notes_memory": {
+  "families": [
+   "longread",
+   "rulekeep",
+   "needle"
+  ],
+  "tokens": 26,
+  "content": {
+   "success": {
+    "delta": 0.7407407407407407,
+    "lo": 0.662962962962963,
+    "hi": 0.8148148148148148,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   },
+   "cost": {
+    "delta": -0.24429889333333335,
+    "lo": -0.2830292027777778,
+    "hi": -0.20194640555555557,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   }
+  },
+  "length": {
+   "success": {
+    "delta": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": false
+   },
+   "cost": {
+    "delta": 0.0007327011111111151,
+    "lo": 0.0004208161111111135,
+    "hi": 0.0012291727777777777,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   }
+  },
+  "total": {
+   "success": {
+    "delta": 0.7407407407407407,
+    "lo": 0.662962962962963,
+    "hi": 0.8148148148148148,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   },
+   "cost": {
+    "delta": -0.24356619222222223,
+    "lo": -0.2824541005555556,
+    "hi": -0.20110789,
+    "pairs": 270,
+    "tasks": 90,
+    "significant": true
+   }
+  },
+  "n": 270,
+  "cost_off": 0.5812113783333334
+ },
+ "code_mode": {
+  "families": [
+   "fanout",
+   "tools_catalog"
+  ],
+  "tokens": 49,
+  "content": {
+   "success": {
+    "delta": 0.05555555555555555,
+    "lo": 0.027777777777777776,
+    "hi": 0.08888888888888889,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   },
+   "cost": {
+    "delta": -0.0188918075,
+    "lo": -0.02415573,
+    "hi": -0.013592780833333333,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "length": {
+   "success": {
+    "delta": 0.0,
+    "lo": 0.0,
+    "hi": 0.0,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": false
+   },
+   "cost": {
+    "delta": 0.000279545,
+    "lo": 0.0002694183333333336,
+    "hi": 0.0002894266666666662,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "total": {
+   "success": {
+    "delta": 0.05555555555555555,
+    "lo": 0.027777777777777776,
+    "hi": 0.08888888888888889,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   },
+   "cost": {
+    "delta": -0.0186122625,
+    "lo": -0.023864424999999998,
+    "hi": -0.013328425833333333,
+    "pairs": 180,
+    "tasks": 60,
+    "significant": true
+   }
+  },
+  "n": 180,
+  "cost_off": 0.037897010833333335
+ }
+}
