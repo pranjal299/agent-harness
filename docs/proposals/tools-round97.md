@@ -29,9 +29,15 @@ The check runs on the raw result of MCP and other external tools, before the har
 
 ```python
 ty = spec.get("type", "")
-types = ty if isinstance(ty, list) else [ty]
-py = tuple(t for name in types for t in ((_TYPES.get(name),) if isinstance(_TYPES.get(name), type) else (_TYPES.get(name) or ())))
-if not py or isinstance(v, py) or (v is None and "null" in types):
+names = ty if isinstance(ty, list) else [ty]
+if v is None and "null" in names:
+    continue
+py = []
+for n in names:
+    t = _TYPES.get(n) if isinstance(n, str) else None
+    if t:
+        py.extend(t if isinstance(t, tuple) else (t,))
+if not py or isinstance(v, tuple(py)):
     continue
 ```
 
