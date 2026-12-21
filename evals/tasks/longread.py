@@ -307,3 +307,122 @@ class HeldValueTask(LongReadTask):
             content = acts[-1].args["content"] + f"BUILD={build}\n"
             return acts[:-1] + [Act("write_file", {"path": "answer.txt", "content": content})]
         return acts
+
+
+SKILL_NAMES = ("service-migration", "service-backup", "service-retire", "service-audit", "service-rename")
+
+
+class SkillProcTask(Task):
+    """Skill procedure (ws/context round 47; lead candidates in rounds 31 and 32): five skills are installed and
+    one of them, service-migration, holds the parameters every step needs (a migration code and a port offset).
+    The agent migrates each of 14 services: read its config, write the migrated config with the skill's code and
+    the shifted port. Measures skills_mode (inline vs progressive) and what clearing does to a loaded skill.
+
+    Oracle: loads the skill when it has never seen it, then per service reads the config and writes the result
+    using the parameters it can see (context rot applies). If the parameters are gone from view after it loaded
+    the skill (cleared or evicted), it loads it again with probability P_RELOAD and otherwise writes from memory,
+    getting the offset wrong (the code is distinctive, the offset is not). It does not copy skill parameters into
+    notes. Modelled assumptions, stated so a real-model run can test them.
+    """
+    family = "skillproc"
+    max_steps = 60
+    n_services = 14
+    lines_per_doc = 40
+    cfg_lines = 150  # about 2.3k tokens per config: the weak window reaches clearing pressure near the end
+    P_RELOAD = 0.5
+    fact_patterns = [r"MIG-CODE=mig-[a-z0-9]+", r"PORT-OFFSET=\d+"]
+
+    def __init__(self, seed: int) -> None:
+        super().__init__(seed)
+        r = random.Random(f"skillproc-{seed}")
+        self.params = {n: ("mig-" + "".join(r.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(6)),
+                           r.randrange(100, 900)) for n in SKILL_NAMES}
+        self.ports = {i: r.randrange(2000, 9000) for i in range(self.n_services)}
+        self.bodies = {}
+        for n in SKILL_NAMES:
+            code, off = self.params[n]
+            filler = [" ".join(r.choice(WORDS) for _ in range(r.randint(10, 14))) + "." for _ in range(self.lines_per_doc)]
+            steps = (f"For each service: read services/<name>.cfg, then write migrated/<name>.cfg with exactly two "
+                     f"lines: MIG-CODE={code} and PORT=<the service's PORT plus PORT-OFFSET={off}>.")
+            filler.insert(r.randrange(3, self.lines_per_doc - 3), steps)
+            self.bodies[n] = f"# {n}\n" + "\n".join(filler)
+        self.cfgs = {}
+        for i in range(self.n_services):
+            lines = [" ".join(r.choice(WORDS) for _ in range(r.randint(11, 15))) + "." for _ in range(self.cfg_lines)]
+            lines.insert(r.randrange(3, 30), f"PORT={self.ports[i]}")  # near the top: within a first read window
+            self.cfgs[i] = "\n".join(lines) + "\n"
+
+    def name(self, i: int) -> str:
+        return f"svc_{i:02d}"
+
+    def setup(self, ws: Path) -> None:
+        (ws / "services").mkdir()
+        for i, body in self.cfgs.items():
+            (ws / "services" / f"{self.name(i)}.cfg").write_text(body)
+
+    def skills(self) -> dict:
+        about = {"service-migration": "move a service config to the new platform (codes and port offsets)",
+                 "service-backup": "back up a service config before changes (codes and port offsets)",
+                 "service-retire": "retire a service and free its port (codes and port offsets)",
+                 "service-audit": "audit a service config for drift (codes and port offsets)",
+                 "service-rename": "rename a service and update references (codes and port offsets)"}
+        return {n: {"description": about[n], "body": self.bodies[n]} for n in SKILL_NAMES}
+
+    def prompt(self) -> str:
+        names = ", ".join(self.name(i) for i in range(self.n_services))
+        return (f"Migrate every service in services/ ({names}) to the new platform, following the service-migration "
+                "skill exactly. Then call finish.")
+
+    def expected(self, i: int) -> str:
+        code, off = self.params["service-migration"]
+        return f"MIG-CODE={code}\nPORT={self.ports[i] + off}\n"
+
+    def check(self, ws: Path, result) -> bool:
+        return all((ws / "migrated" / f"{self.name(i)}.cfg").exists()
+                   and (ws / "migrated" / f"{self.name(i)}.cfg").read_text().strip() == self.expected(i).strip()
+                   for i in range(self.n_services))
+
+    def verifier(self, ws: Path):
+        def v() -> tuple[bool, str]:
+            missing = [self.name(i) for i in range(self.n_services) if not (ws / "migrated" / f"{self.name(i)}.cfg").exists()]
+            if missing:
+                return False, f"not migrated yet: {', '.join(missing[:5])}"
+            return True, "every service has a migrated config."
+        return v
+
+    def metrics(self, ws: Path) -> dict:
+        right = sum((ws / "migrated" / f"{self.name(i)}.cfg").exists()
+                    and (ws / "migrated" / f"{self.name(i)}.cfg").read_text().strip() == self.expected(i).strip()
+                    for i in range(self.n_services))
+        return {"services_right": right, "skill_loads": self.state.get("loads", 0),
+                "from_memory": self.state.get("from_memory", 0)}
+
+    def started(self, view: View) -> bool:
+        return bool(call_results(view, "read_file") or call_results(view, "load_skill"))
+
+    def policy(self, view: View) -> list:
+        # Presence, not rot: this task isolates what the harness keeps in context (a loaded skill can be cleared
+        # or evicted), so a parameter or port in context counts as seen.
+        code, off = self.params["service-migration"]
+        have = view.present(f"MIG-CODE={code}") and view.present(f"PORT-OFFSET={off}")
+        reads = {str(a.get("path", "")).lstrip("./"): r for a, r in call_results(view, "read_file")}
+        writes = {str(a.get("path", "")).lstrip("./") for a, r in call_results(view, "write_file") if r is None or ok(r)}
+        for i in range(self.n_services):
+            path, out = f"services/{self.name(i)}.cfg", f"migrated/{self.name(i)}.cfg"
+            if out in writes:  # write calls stay in view even when their results are cleared
+                continue
+            if not have and view.has_tool("load_skill"):
+                n = self.state.get("loads", 0)
+                if n == 0 or (view.draw(f"reload-{n}-{i}") < self.P_RELOAD and not self.state.get(f"mem-{i}")):
+                    self.state["loads"] = n + 1
+                    return [Act("load_skill", {"name": "service-migration"})]
+                self.state[f"mem-{i}"] = True
+            if not (path in reads and reads[path] and view.present(f"PORT={self.ports[i]}\n")):
+                return [Act("read_file", {"path": path})]
+            if have:
+                use_off = off
+            else:  # from memory: the distinctive code is remembered, the offset is not
+                self.state["from_memory"] = self.state.get("from_memory", 0) + 1
+                use_off = off + 10
+            return [Act("write_file", {"path": out, "content": f"MIG-CODE={code}\nPORT={self.ports[i] + use_off}\n"})]
+        return [Finish("migrated every service")]
