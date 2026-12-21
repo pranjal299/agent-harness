@@ -82,9 +82,10 @@ def evict_episodes(agent: "Agent") -> int:
         # note/edit did not record anything, so the reads it was based on are still needed.
         if m.role == "assistant" and any(c.name not in EXPLORE and c.id not in failed for c in m.tool_calls):
             last_action = i
+    skip = _skip_tools(agent)
     todo = [msgs[i] for i in range(last_action)
             if msgs[i].role == "tool" and msgs[i].name in EXPLORE and not msgs[i].meta.get("cleared")
-            and tokens.count(msgs[i].content) >= 100]
+            and tokens.count(msgs[i].content) >= 100 and msgs[i].name not in skip]
     if param(agent.config, "evict_requires_use"):
         common = _common_idents(msgs, int(param(agent.config, "evict_common_min")))
         kept = []
@@ -181,6 +182,13 @@ def _worth_it(agent: "Agent", todo: list, eviction: bool = False) -> bool:
     return False
 
 
+def _skip_tools(agent: "Agent") -> set[str]:
+    """context.clear_skip_tools: results of these tools are never cleared or evicted (e.g. load_skill: a skill
+    body is instructions for the rest of the task, not exploration that a later action has used up). Names are
+    separated by commas or semicolons (a semicolon fits inside a comma-separated list of eval configs)."""
+    return {t.strip() for t in re.split(r"[,;]", str(param(agent.config, "clear_skip_tools") or "")) if t.strip()}
+
+
 def _trim_head(agent: "Agent", todo: list) -> list:
     """cost_aware_clearing with context.clear_trim_head: a clear re-writes everything after the FIRST cleared
     result, so a small early result (an old todo list, a short listing) can cost more to clear than it frees.
@@ -236,7 +244,7 @@ def _pays(agent: "Agent", todo: list) -> bool:
 
 def clear_old_results(agent: "Agent", force: bool = False) -> None:
     tool_idx = [i for i, m in enumerate(agent.messages) if m.role == "tool"]
-    skip = {t.strip() for t in str(param(agent.config, "clear_skip_tools") or "").split(",") if t.strip()}
+    skip = _skip_tools(agent)
     todo = [agent.messages[i] for i in tool_idx[: -agent.config.clear_keep_last or None]
             if not agent.messages[i].meta.get("cleared") and tokens.count(agent.messages[i].content) >= 100
             and agent.messages[i].name not in skip]
