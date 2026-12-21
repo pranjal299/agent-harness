@@ -80,6 +80,7 @@ awk '{print $5}' /proc/self/mountinfo | sort -u | while read -r mp; do
 done
 mount -t tmpfs -o mode=1777,size=64m tmpfs /dev/shm 2>/dev/null
 for h in "$@"; do
+  case "$h" in ro:*) continue;; esac
   if [ -d "$h" ]; then mount -t tmpfs -o mode=0700,size=1m tmpfs "$h" || fail "cannot hide $h"
   elif [ -e "$h" ]; then mount --bind /dev/null "$h" || fail "cannot hide $h"; fi
 done
@@ -94,6 +95,14 @@ if [ "$wsmode" = ro ]; then
 else
   mount -o remount,bind,rw "$ws" || fail "cannot make the workspace writable"
 fi
+for h in "$@"; do
+  case "$h" in
+    ro:*) f=${h#ro:}
+          if [ -f "$f" ]; then
+            mount --no-canonicalize --bind "$f" "$f" && mount -o remount,bind,ro "$f" || fail "cannot protect $f"
+          fi;;
+  esac
+done
 exec 8<&- 9<&-
 if [ "$net" = none ]; then
   "$py" -I -c 'import socket,fcntl,struct
@@ -210,6 +219,8 @@ def wrap(ctx, cmd: str, env: dict) -> str:
     argv = ["unshare", "-r", "-m"] + (["-n"] if net == "none" else []) + [
         "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, run_tmp(ctx), net, sys.executable, cmd, "rw"]
     argv += hidden_paths(ctx.config)
+    from . import stateguard  # harness state files read-only inside (tools round 93)
+    argv += ["ro:" + f for f in stateguard.readonly_mounts(ctx)]
     return "exec " + " ".join(shlex.quote(a) for a in argv)
 
 
