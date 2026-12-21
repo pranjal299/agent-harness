@@ -246,7 +246,10 @@ class SimModel:
         return ModelResponse(text, calls, Usage(output_tokens=out_tokens), latency_s=self.p.latency_s + out_tokens * 0.01)
 
     def _compact(self, req: ModelRequest) -> ModelResponse:
-        src = req.messages[0].content if req.messages else ""
+        # read the whole request: a fresh compaction request holds the history as one message, a cached one
+        # (cached_compaction, ws/context round 34) is the agent's own request plus the instruction; one message
+        # reads the same either way (adopted by ws/evals round 21)
+        src = "\n\n".join(m.text() for m in req.messages)
         kept = []
         for pat in getattr(self.task, "fact_patterns", []):
             for f in dict.fromkeys(re.findall(pat, src)):
