@@ -52,20 +52,25 @@ GIT_SAFE = (("core.fsmonitor", "false"), ("core.sshCommand", "ssh"), ("core.page
 
 
 def planted_env(ctx: ToolContext) -> dict:
-    """HOME and git overrides for bash_planted_config (tools round 95); {} when the flag is off."""
-    if not ctx.config.on(PLANTED):
-        return {}
+    """HOME and git overrides for bash_planted_config (tools round 95), plus the hooks pin of
+    autorun_config_guard (round 96); {} when both are off."""
     out: dict = {}
-    if str(ctx.config.extra.get("bash_planted_config.home", "clean")) != "workspace":
-        from . import sandbox
-        host_tmp = sandbox.run_tmp(ctx)
-        os.makedirs(os.path.join(host_tmp, "home"), exist_ok=True)
-        # inside the OS sandbox the run's temp folder is mounted on /tmp
-        out["HOME"] = "/tmp/home" if sandbox.applies(ctx) and sandbox.available() else os.path.join(host_tmp, "home")
-    out["GIT_CONFIG_NOSYSTEM"] = "1"
-    out["GIT_CONFIG_COUNT"] = str(len(GIT_SAFE))
-    for i, (k, v) in enumerate(GIT_SAFE):
-        out[f"GIT_CONFIG_KEY_{i}"], out[f"GIT_CONFIG_VALUE_{i}"] = k, v
+    pairs: list = []
+    if ctx.config.on(PLANTED):
+        if str(ctx.config.extra.get("bash_planted_config.home", "clean")) != "workspace":
+            from . import sandbox
+            host_tmp = sandbox.run_tmp(ctx)
+            os.makedirs(os.path.join(host_tmp, "home"), exist_ok=True)
+            # inside the OS sandbox the run's temp folder is mounted on /tmp
+            out["HOME"] = "/tmp/home" if sandbox.applies(ctx) and sandbox.available() else os.path.join(host_tmp, "home")
+        out["GIT_CONFIG_NOSYSTEM"] = "1"
+        pairs += list(GIT_SAFE)
+    from . import autorun
+    pairs += autorun.git_pairs(ctx)
+    if pairs:
+        out["GIT_CONFIG_COUNT"] = str(len(pairs))
+        for i, (k, v) in enumerate(pairs):
+            out[f"GIT_CONFIG_KEY_{i}"], out[f"GIT_CONFIG_VALUE_{i}"] = k, v
     return out
 
 

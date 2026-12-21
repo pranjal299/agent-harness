@@ -24,7 +24,8 @@ class PlantedConfigTest(unittest.TestCase):
         return str(a._execute_call(ToolCall("c", "bash", {"command": cmd}))[1]), a
 
     def test_flag_off_keeps_old_env(self):
-        a = Agent(ScriptedModel([]), self.ws, HarnessConfig.full().without("bash_planted_config"))
+        a = Agent(ScriptedModel([]), self.ws, HarnessConfig.full().without("bash_planted_config")
+                  .without("autorun_config_guard"))
         self.assertEqual(shell.planted_env(a.ctx), {})
 
     def test_home_is_not_the_workspace(self):
