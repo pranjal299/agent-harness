@@ -113,3 +113,19 @@ class SessionTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RuleGuardOracleTests(unittest.TestCase):
+    """Round 20: the oracle reconsiders when a rule_guard hold quotes the rule; runs without the guard are unchanged."""
+
+    def test_hold_makes_the_oracle_follow_the_rule(self):
+        from evals.ablate import _job
+        from evals.suite import FAMILIES
+
+        changed = []
+        for s in range(100, 130):
+            for p in ("weak", "mid"):
+                on = _job(("rulekeep", s, 0, "recommended+rule_guard", p))
+                if on["task"].get("rule_kept") is False:
+                    changed.append((s, p))
+        self.assertLessEqual(len(changed), 3)
