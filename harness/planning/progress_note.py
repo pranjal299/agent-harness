@@ -31,6 +31,7 @@ Evaluated by harness/planning/bench/goal.py (docs/results/planning-goal.md).
 """
 from __future__ import annotations
 
+from .. import atomic
 import json
 import re
 
@@ -199,7 +200,7 @@ class ProgressNote(Middleware):
             if not (agent.ctx.todos or self.writes or self.counts):
                 lines.append("Nothing written or run yet.")
         (sd / OUT_DIR).mkdir(exist_ok=True)
-        (sd / OUT_DIR / STATE_FILE).write_text(json.dumps(self.state()))
-        (sd / NOTE_FILE).write_text("\n".join(lines) + "\n")
+        atomic.write_text(sd / OUT_DIR / STATE_FILE, json.dumps(self.state()))
+        atomic.write_text(sd / NOTE_FILE, "\n".join(lines) + "\n")
         agent.stats["progress_notes"] = agent.stats.get("progress_notes", 0) + 1
         result.stats["progress_notes"] = agent.stats["progress_notes"]

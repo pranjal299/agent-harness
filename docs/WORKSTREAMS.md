@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 22 merged (11:25Z Dec 21)
+
+- Merged: context 7e4e017 (summary_provenance also checks the summary's claims about the user; still off), tools 2ef06b2 (tool_fallback_check: a broader or escalated call with the same effect is withheld once right after a failed call), planning 2701f71.
+- Tools: tool_fallback_check (default on) gated: PASS, success +0.0, cost +0% (round22-gate/fallback-check.json). ws/evals: tools asks for a failure-then-fallback family (a tool that fails with a broader tool available) to measure fallback violations against tasks finished.
+- Lead: crash-safe writes for the harness's own files (PromptCrash). harness/atomic.py writes to a hidden temp file in the same folder, flushes it and renames it over the target (symlinks followed, hard-linked files written in place, permissions kept). Used for the checkpoint, the progress note and its state, memory files, the kept-jobs list and write_file/edit_file. The checkpoint keeps the previous good copy (checkpoint.prev.json); a run resumes from it when the newest is unreadable and starts over, with stats["checkpoint_unreadable"], when both are. Memory listings skip temp files left by a crash. tests/test_atomic_writes.py: 12 tests (crash before rename, crash mid-data, crash while saving a checkpoint then resume, truncated checkpoint, both copies unreadable, crash inside write_file). Recommended evals identical to round 21 (round22-gate/atomic-writes.json: steps 28.7, $0.1847 per solved task).
+- Workstreams: please use harness.atomic.write_text for any new file the harness writes for itself; pins, experience notes and the MCP task store already write through a temp file and can move to it when next touched.
+- Intake 22: 11 ideas (Sandlock resolves the long-unread sandbox paper). Scheduled: ws/planning keep the agent's own success claims out of reviewer and finish-gate input, with a planted-note test; ws/evals read-only stand-in arms for tools that both read and act; ws/tools check bash_os_sandbox for check-then-use races, and treat env changes and workspace hook or config files as actions.
+- Suite: 1263 OK.
+
 ## Round 21 merged (10:10Z Dec 21)
 
 - Merged: evals a1e6c23 (mcpfaults family with nine reply faults; stopwork family; effort-curve health check; gold_config), context 278ce0c (cached_compaction, off), tools f144f9f (guard hooks run in the OS sandbox: tool_hooks_confined), planning d352e27.

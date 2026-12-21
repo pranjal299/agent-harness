@@ -1,6 +1,7 @@
 """bash tool. Commands are screened by the permission policy when `permissions` is on."""
 from __future__ import annotations
 
+from .. import atomic
 import atexit
 import os
 import re
@@ -222,8 +223,7 @@ def _record_kept(kept: list[tuple[int, str]]) -> None:
             os.makedirs(os.path.dirname(path), exist_ok=True)
             old = json.loads(open(path).read()) if os.path.exists(path) else []
             old = [r for r in old if r.get("pgid") not in {x["pgid"] for x in rows}]
-            with open(path, "w") as f:
-                json.dump(old + rows, f, indent=1)
+            atomic.write_text(path, json.dumps(old + rows, indent=1))
         except (OSError, ValueError):
             pass
 

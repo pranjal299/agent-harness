@@ -13,6 +13,7 @@
 from __future__ import annotations
 
 import json
+import os
 import secrets
 import random
 import time
@@ -21,6 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
+from . import atomic
 from . import cache as cachemod
 from . import codemode, context, prompts, tokens
 from . import middleware as mw
@@ -544,15 +546,30 @@ class Agent:
                           "tool_calls": [{"id": t.id, "name": t.name, "args": t.args} for t in m.tool_calls]}
                          for m in self.messages],
         }
-        tmp = self.checkpoint_path.with_suffix(".tmp")
-        tmp.write_text(json.dumps(data, default=str))
-        tmp.replace(self.checkpoint_path)
+        p = self.checkpoint_path
+        if p.exists():  # keep the last good checkpoint in case this one is ever unreadable
+            try:
+                os.replace(p, p.with_suffix(".prev.json"))
+            except OSError:
+                pass
+        atomic.write_text(p, json.dumps(data, default=str))
 
     def _load_checkpoint(self) -> bool:
         p = self.checkpoint_path
-        if not (self.config.checkpointing and p.exists()):
+        if not (self.config.checkpointing and (p.exists() or p.with_suffix(".prev.json").exists())):
             return False
-        data = json.loads(p.read_text())
+        data = None
+        for q in (p, p.with_suffix(".prev.json")):
+            try:
+                data = json.loads(q.read_text())
+                if isinstance(data, dict) and "messages" in data:
+                    break
+            except (OSError, ValueError):
+                pass
+            data = None
+        if data is None:  # both copies unreadable: start over rather than fail the run
+            self.stats["checkpoint_unreadable"] = self.stats.get("checkpoint_unreadable", 0) + 1
+            return False
         self.step = data["step"]
         self.ctx.todos = data["todos"]
         self.fence_nonce = data.get("fence_nonce")
