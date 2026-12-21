@@ -181,7 +181,8 @@ class HooksTest(unittest.TestCase):
 
     def test_payload_shape(self):
         dump = self.hd / "payload.json"
-        a = self.agent([{"name": "d", "command": self.script("d.py", f"import sys; open({str(dump)!r}, 'w').write(sys.stdin.read())\n")}])
+        a = self.agent([{"name": "d", "confine": "off",  # this hook writes a file; confined guards cannot
+                         "command": self.script("d.py", f"import sys; open({str(dump)!r}, 'w').write(sys.stdin.read())\n")}])
         self.call(a, "read_file", path="a.txt")
         d = json.loads(dump.read_text())
         self.assertEqual(d["event"], "before_tool")

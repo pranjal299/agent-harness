@@ -49,6 +49,7 @@ import fnmatch
 import json
 import os
 import shlex
+import shutil
 import signal
 import subprocess
 import time
@@ -59,6 +60,11 @@ from ..repair import parse_args
 
 FLAG = register_flag("tool_hooks", "Run operator-configured commands before and after tool calls; a guard hook "
                      "that crashes, hangs or answers garbage blocks the call (fail closed)", area="tools")
+CONFINE = register_flag("tool_hooks_confined", "Run tool hook commands in the OS sandbox used for bash: guard "
+                        "(before) hooks see the workspace read-only and every hook gets no network and a private "
+                        "/tmp, so a guard cannot deny a call and still act, or be steered by the arguments it "
+                        "checks; per-hook \"confine\": \"ro\" | \"rw\" | \"off\" and \"network\": \"host\" "
+                        "override", area="tools")
 
 DENY = "Error: Blocked by tool policy:"
 _MAX_TEXT = 2000
@@ -94,6 +100,13 @@ class Hook:
         self.on_failure = spec.get("on_failure", "block" if self.event == "before" else "continue")
         if self.on_failure not in ("block", "continue"):
             raise ValueError(f"tool hook {self.name}: on_failure must be 'block' or 'continue'")
+        # guards are confined by default; after-hooks (formatters, linters that write caches) only when asked
+        self.confine = spec.get("confine", "ro" if self.event == "before" else "off")
+        if self.confine not in ("ro", "rw", "off"):
+            raise ValueError(f"tool hook {self.name}: confine must be 'ro', 'rw' or 'off'")
+        self.network = spec.get("network", "none")
+        if self.network not in ("none", "host"):
+            raise ValueError(f"tool hook {self.name}: network must be 'none' or 'host'")
 
     def matches(self, tool: str, args: dict) -> bool:
         if not any(fnmatch.fnmatchcase(tool, g) for g in self.tools):
@@ -101,11 +114,17 @@ class Hook:
         return not any("{path}" in c for c in self.command) or isinstance(args.get("path"), str)
 
     def argv(self, args: dict) -> list[str]:
-        return [c.replace("{path}", args.get("path", "")) for c in self.command]
+        path = args.get("path", "")
+        if isinstance(path, str) and path.startswith("-"):
+            path = "./" + path  # a path the model chose must not be read as an option of the hook's command
+        return [c.replace("{path}", path) for c in self.command]
 
-    def run(self, payload: dict, cwd: str, args: dict) -> tuple[int, str, str]:
+    def run(self, payload: dict, cwd: str, args: dict, wrap=None) -> tuple[int, str, str]:
+        argv = self.argv(args)
+        if wrap is not None:
+            argv = wrap(self, argv)
         try:
-            p = subprocess.Popen(self.argv(args), cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+            p = subprocess.Popen(argv, cwd=cwd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                  stderr=subprocess.PIPE, text=True, start_new_session=True)
         except OSError as e:
             raise HookFailed(f"could not start: {e.strerror or e}")
@@ -128,6 +147,26 @@ class ToolHooks(Middleware):
         specs = (agent.config.extra or {}).get("tool_hooks") or []
         self.hooks = [Hook(s, i) for i, s in enumerate(specs)]
 
+    def _confiner(self, agent):
+        """A function that wraps a hook's argv in the OS sandbox, or None when confinement is off. When the
+        sandbox is not available here the hook runs as before, counted in hook_unconfined."""
+        if not agent.config.on(CONFINE):
+            return None
+        from . import sandbox
+
+        def wrap(hook, argv):
+            if hook.confine == "off":
+                return argv
+            if not (shutil.which(argv[0]) or os.path.exists(argv[0])):
+                return argv  # let it fail to start the usual way, with the usual message
+            if not sandbox.available(hook.network == "none"):
+                self._stat(agent, "hook_unconfined")
+                return argv
+            self._stat(agent, "hook_confined")
+            return sandbox.confine_argv(argv, str(agent.workspace), agent.config, sandbox.run_tmp(agent.ctx),
+                                        hook.confine, hook.network)
+        return wrap
+
     def _stat(self, agent, key, n=1):
         agent.stats[key] = agent.stats.get(key, 0) + n
 
@@ -135,7 +174,7 @@ class ToolHooks(Middleware):
         t0 = time.monotonic()
         self._stat(agent, "hook_runs")
         try:
-            return hook.run(payload, str(agent.workspace), args)
+            return hook.run(payload, str(agent.workspace), args, wrap=self._confiner(agent))
         finally:
             self._stat(agent, "hook_ms", int((time.monotonic() - t0) * 1000))
 

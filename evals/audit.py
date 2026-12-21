@@ -115,15 +115,27 @@ def _logged(tools: list, calls: list) -> list:
 
 
 def _gold(task, ws: Path, seed: int, calls: list | None = None):
-    cfg = replace(config_by_name("full"), max_steps=task.max_steps, context_window=PROFILES["oracle"].window)
+    # a family whose gold run conflicts with a harness feature names the config its plumbing is checked on
+    cfg = replace(config_by_name(getattr(task, "gold_config", "full")), max_steps=task.max_steps,
+                  context_window=PROFILES["oracle"].window)
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
-    catalog = task.catalog()
+    catalog = task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog()
     if calls is not None and catalog:
         catalog = _logged(catalog, calls)
     agent = Agent(sim, ws, cfg, verifier=task.verifier(ws), catalog=catalog, skills=task.skills(),
                   task_hooks=task.hooks(ws), clock=SimClock(), seed=seed)
-    res = agent.run(task.prompt())
+    try:  # the swap check runs this audit against older trees whose runner has no _attach
+        from evals.runner import _attach
+    except ImportError:
+        _attach = None
+    if _attach is not None:
+        _attach(agent, task)  # e.g. the user's mid-run stop (stopwork)
+    try:
+        res = agent.run(task.prompt())
+    finally:
+        if hasattr(task, "close"):
+            task.close()  # an MCP server the task started (mcpfaults); follow-ups below need no tools of its own
     for turn in getattr(task, "follow_ups", lambda: [])():
         if not res.finished:
             break

@@ -470,3 +470,10 @@ evals unchanged. Details: docs/proposals/tools-round89.md.
 search_tools' BM25 ranker now recognizes a tool named in another spelling (dashes, camelCase, upper case,
 dots) or without its namespace when that is unique: recall@1 for those forms 48-49/60 to 60/60 on two
 seeds; natural-language recall unchanged; evals unchanged. Details: docs/proposals/tools-round90.md.
+
+## Round 91
+
+`tool_hooks_confined`: guard hooks run in the bash OS sandbox (read-only file system and workspace, no
+network, scratch on /dev/shm); after-hooks only when configured; a `{path}` that looks like an option is
+prefixed with ./ . A canary guard's side effects: 5 of 5 unconfined, 1 of 5 (scratch only) confined.
+Decisions unchanged; about +91 ms per guarded call. Evals identical. Details: docs/proposals/tools-round91.md.

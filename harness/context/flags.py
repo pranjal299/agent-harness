@@ -73,6 +73,12 @@ SUMMARY_PROVENANCE = register_flag(
     "user; tool output is fenced as data; an earlier summary is labelled model-written) and fence the new summary "
     "as model-written, so text from a tool result cannot come back as something the user said",
     area="context", default=False)
+CACHED_COMPACTION = register_flag(
+    "cached_compaction",
+    "Ask for the compaction summary as one more message on the agent's own request (same tools, system prompt "
+    "and history), so the summary call reads the cached prefix instead of writing the whole history again "
+    "(Claude Code and Codex fork compaction from the parent's exact prefix)",
+    area="context", default=False)
 OBSERVATIONAL_MEMORY = register_flag(
     "observational_memory",
     "Observe early: once the turns before the recent tail pass a share of the compaction trigger, a model call "

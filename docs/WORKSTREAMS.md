@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 21 merged (10:10Z Dec 21)
+
+- Merged: evals a1e6c23 (mcpfaults family with nine reply faults; stopwork family; effort-curve health check; gold_config), context 278ce0c (cached_compaction, off), tools f144f9f (guard hooks run in the OS sandbox: tool_hooks_confined), planning d352e27.
+- Tools: tool_hooks_confined (default on) gated: PASS, success +0.0, cost +0% (round21-gate/hooks-confined.json).
+- cached_compaction stays off for now: its saving depends on a SimModel change (the summarizer reads every message) that ws/evals has to adopt. ws/evals: please decide on that change and on the round 29 rulekeep oracle change together; both gate a context proposal.
+- Intake 21: 12 ideas (GateTree resolved). Scheduled: lead atomic writes for the harness's own files and a crash-during-write test (PromptCrash); ws/evals decision-disclosure score.
+- Suite: 1240 OK.
+
 ## Round 20 merged (09:10Z Dec 21)
 
 - Merged: context c45a6c8 (rule survival after 1-3 compactions), tools 5863739 (search_tools ranks other spellings of a name first), planning 4b7b85a (child_model hook, helpermodel bench; no preset change).
