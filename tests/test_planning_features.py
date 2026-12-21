@@ -683,3 +683,35 @@ class PlaceholderTopLevelBenchTest(unittest.TestCase):
         from harness.planning.bench import delegate, placeholder  # noqa: F401  (placeholder adds the arms)
         self.assertFalse(delegate.episode(16, "weak", "self")["success"])
         self.assertTrue(delegate.episode(16, "weak", "self +top check")["success"])
+
+
+class TodoGroupedTest(unittest.TestCase):
+    def test_render_groups_by_state_with_counts(self):
+        from harness.planning.todo_grouped import render_grouped
+        todos = [{"content": "a", "status": "done"}, {"content": "b", "status": "in_progress"},
+                 {"content": "c", "status": "pending"}, {"content": "d", "status": "done"}]
+        self.assertEqual(render_grouped(todos), "In progress (1):\n[~] b\nTo do (1):\n[ ] c\nDone (2 of 4): a; d")
+        self.assertEqual(render_grouped(todos, done_names=1).splitlines()[-1], "Done (2 of 4): 1 earlier; d")
+        self.assertEqual(render_grouped(todos, done_names=0).splitlines()[-1], "Done (2 of 4): 2 items")
+
+    def test_rewrites_the_recited_plan_and_the_todo_result(self):
+        from evals.suite import config_by_name
+        cfg = config_by_name("recommended|+todo_grouped")
+        self.assertFalse(config_by_name("recommended").on("todo_grouped"))
+        from harness.planning.bench.grouped import episode
+        r = episode(0, "strong", "grouped")
+        self.assertTrue(r["success"])
+        self.assertGreater(r["grouped"], 10)
+        self.assertTrue(cfg.on("todo_grouped"))
+
+    def test_plan_parse_reads_both_layouts(self):
+        from harness.planning.bench.tasks import PlanPagesTask
+
+        class V:
+            def __init__(self, t): self.text = t
+        t = PlanPagesTask(0)
+        flat = "[plan] Goal: x\n[x] write out/item_12.txt\n[ ] write out/item_13.txt"
+        grouped = "[plan] Goal: x\nTo do (1):\n[ ] write out/item_13.txt\nDone (1 of 2): write out/item_12.txt"
+        self.assertEqual(t._plan_done(V(flat)), ({12}, False))
+        self.assertEqual(t._plan_all, {12, 13})
+        self.assertEqual(t._plan_done(V(grouped)), ({12}, True))
