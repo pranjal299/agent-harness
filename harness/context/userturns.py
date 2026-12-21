@@ -6,6 +6,8 @@ hold it. User messages are short and authoritative, so this keeps every one of t
 """
 from __future__ import annotations
 
+import dataclasses
+
 from typing import TYPE_CHECKING
 
 from harness.context.flags import KEEP_USER_MESSAGES, param
@@ -61,6 +63,17 @@ def earlier_messages(agent: "Agent") -> str:
 
 def opening(agent: "Agent") -> str:
     """The rebuilt first message's opening: the current task, then any earlier user messages."""
-    head = agent._initial_user_message(agent.task_prompt)
+    # Without the notes block: every rebuild appends "Your notes:" (annotated by held_value_check), so the
+    # opening's copy duplicated the notes at each compaction, unannotated and labelled as from earlier
+    # sessions (context-round45.md).
+    cfg = agent.config
+    if getattr(cfg, "notes_memory", False):
+        agent.config = dataclasses.replace(cfg, notes_memory=False)
+        try:
+            head = agent._initial_user_message(agent.task_prompt)
+        finally:
+            agent.config = cfg
+    else:
+        head = agent._initial_user_message(agent.task_prompt)
     extra = earlier_messages(agent)
     return head + "\n\n" + extra if extra else head
