@@ -70,10 +70,10 @@ class HeldValueCheckTest(unittest.TestCase):
         self.assertNotIn("held_values_linked", res.stats)
         self.assertFalse([m for m in a.messages if "has changed since" in m.content])
 
-    def test_off_by_default(self):
+    def test_off_in_full_on_in_recommended(self):
         from harness.config import HarnessConfig, recommended
         self.assertFalse(HarnessConfig.full().on("held_value_check"))
-        self.assertFalse(recommended().on("held_value_check"))
+        self.assertTrue(recommended().on("held_value_check"))  # lead round 25
 
 
 if __name__ == "__main__":

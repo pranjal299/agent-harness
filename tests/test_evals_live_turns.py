@@ -19,7 +19,12 @@ def _run(family: str, seed: int = 0, cfg=None):
     ws = Path(tempfile.mkdtemp(prefix="live-test-"))
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
-    with mock.patch.object(run_live.tempfile, "mkdtemp", return_value=str(ws)):
+    real = tempfile.mkdtemp
+
+    def mkdtemp(*a, **k):  # only the live runner's workspace; harness scratch folders stay real (lead round 25)
+        return str(ws) if str(k.get("prefix", "")).startswith("live-") else real(*a, **k)
+
+    with mock.patch.object(run_live.tempfile, "mkdtemp", mkdtemp):
         return run_live.run_one(sim, lambda s: task, seed, cfg or HarnessConfig.full())
 
 

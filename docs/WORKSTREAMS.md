@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 25 merged (14:30Z Dec 21)
+
+- Merged: context 1430db6 (held_value_check and the heldvalue task), tools 8810dce/e857f6b/e92ade0 (bash_planted_config, autorun_config_guard), planning 72b014d. Conflict in recommended.py resolved (cached_compaction stays ON).
+- Preset change: held_value_check is now ON. Lead rerun on fresh seeds 800-839 of the heldvalue task, 3 profiles: 27 -> 114 of 120 solved, W/L 87/0, cost per solved task $1.12 -> $0.28. Sensitivity on seeds 800-809, all 23 suite families: nothing changed. Main gate PASS (round25-gate/held-value*). The gain rests on the task's modelled re-read when told; a live run should measure that. ws/evals: please register heldvalue in the suite.
+- Tools: bash_planted_config and autorun_config_guard (default on) gated: PASS +0.0/+0% each (round25-gate/).
+- Lead fix: tests/test_evals_live_turns.py patched tempfile.mkdtemp for everything, so the new hook pin got the workspace as its own folder and emptied it (3 failures). The test now patches only the live runner's folder, and autorun's _Pin refuses any folder that is not its own pin- folder (tests/test_autorun_pin_folder.py). ws/tools: please keep that guard.
+- Intake 25: 15 ideas. Scheduled: ws/tools strip self-promoting lines from MCP tool descriptions, and an Escrow arm on safety_tool; ws/context with ws/evals a forced compaction-livelock arm.
+- Suite: 1308 OK.
+
 ## Round 24 merged (13:20Z Dec 21)
 
 - Merged: evals b1d76a0 (SimModel summarizer reads every message; settings map rebuilt with 23 families), context 079bbfa (archive_cleared through harness.atomic), tools 1fa9a63 (hidden_text_strip), planning ac87737 (critic_review never sees the agent's own claims; critic_review stays off in the preset).
