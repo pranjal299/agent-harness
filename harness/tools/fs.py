@@ -156,6 +156,67 @@ def _drop_stale_bytecode(p: Path) -> None:
                 pass
 
 
+ATOMIC = register_flag(
+    "atomic_writes",
+    "File tools (write_file, edit_file, apply_patch) write to a temporary file beside the target, flush it to "
+    "disk and rename it into place, so a crash, a kill or a full disk mid-write leaves the old file or the new "
+    "one, never a cut-off file; the file's permissions are kept, and a file with hard links is still written in "
+    "place so the links stay shared",
+    area="tools",
+)
+
+
+_UMASK = os.umask(0)
+os.umask(_UMASK)
+
+
+def _atomic_write(p: Path, text: str) -> None:
+    """Write `text` to `p` by temp file + fsync + rename (tools round 103). Raises OSError; the target is
+    untouched when it does."""
+    import tempfile
+    mode = None
+    try:
+        st = p.stat()
+        if st.st_nlink > 1:  # renaming would split the hard link; keep the old in-place write
+            p.write_text(text)
+            return
+        mode = st.st_mode & 0o7777
+    except FileNotFoundError:
+        pass
+    import time
+    for old in p.parent.glob(f".{p.name}.*.harness-tmp"):  # left by an earlier write that was killed
+        try:
+            if time.time() - old.stat().st_mtime > 60:
+                old.unlink()
+        except OSError:
+            pass
+    fd, tmp = tempfile.mkstemp(prefix=f".{p.name}.", suffix=".harness-tmp", dir=str(p.parent))
+    try:
+        with os.fdopen(fd, "w") as f:
+            f.write(text)
+            f.flush()
+            os.fsync(f.fileno())
+        if mode is not None:
+            os.chmod(tmp, mode)
+        else:
+            os.chmod(tmp, 0o666 & ~_UMASK)  # what a plain write would have created
+        os.replace(tmp, p)
+    except BaseException:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        raise
+    try:  # make the rename itself durable
+        dfd = os.open(str(p.parent), os.O_RDONLY)
+        try:
+            os.fsync(dfd)
+        finally:
+            os.close(dfd)
+    except OSError:
+        pass
+
+
 def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | None) -> str:
     err = _lint(p, new_text) if ctx.config.edit_lint else None
     if err:
@@ -164,7 +225,14 @@ def _write_checked(ctx: ToolContext, p: Path, new_text: str, old_text: str | Non
             "Fix the replacement text (check indentation, brackets and quotes) and try again.",
         )
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(new_text)
+    if ctx.config.on(ATOMIC):
+        try:
+            _atomic_write(p, new_text)
+        except OSError as e:
+            raise ToolError(f"Edit NOT applied to {ctx.rel(p)}: writing failed ({e.strerror or e}); the file is "
+                            "unchanged.", "Free space or fix the cause, then try again.") from e
+    else:
+        p.write_text(new_text)
     _drop_stale_bytecode(p)
     ctx.read_state[str(p)] = ctx.digest(p)
     ctx.edit_counts[str(p)] = ctx.edit_counts.get(str(p), 0) + 1
