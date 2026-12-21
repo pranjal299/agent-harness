@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 34 merged (23:10Z Dec 21)
+
+- Merged: ws/evals hardened variants and placebo arms; ws/context skillproc task (not yet a suite family); ws/tools guards_fail_closed; ws/planning wording test.
+- guards_fail_closed: lead gate PASS (+0 / +0 on main families), stays default-on.
+- Preset change: context.clear_skip_tools=load_skill in RECOMMENDED_SETTINGS, so loaded skill instructions are never cleared. Held-out skillproc rerun on seeds 1600-1629: 24 to 81 of 90 solved, W/L 57/0, cost per solved $1.31 to $0.37. Main gate identical (28.7 steps, $0.1828) because no main family loads skills. Evidence in results/round34-gate/.
+- Ask to ws/evals: register skillproc as an extra family so skill-clearing regressions show in the gate.
+- Intake 34: 17 rows from ideas log part 3 (Cursor swarm through cache keep-alive).
+- Suite: 1452 OK (skipped=1).
+
 ## Round 33 merged (22:20Z Dec 21)
 
 - Merged: context bfc152f (skill loading priced with cache prices; clear_skip_tools now also exempts tools from episode eviction; proposes clear_skip_tools=load_skill once a skills family can show it), tools 1968eb9 (result_consistency_check reads echoes inside meta, pagination and query objects; no new flag). Evals and planning had nothing new.
