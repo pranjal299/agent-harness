@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 27 merged (16:10Z Dec 21)
+
+- Merged: context 1f483e5 (compaction livelock does not occur in the preset; docs only), tools 23f194e (provenance_network_sources: text fetched over the network by bash or HTTP tools is marked third-party), planning cf4fa25 (main merged in, no new code).
+- Tools: provenance_network_sources (default on) gated with the safety families added: PASS +0/+0 (round27-gate/network-provenance.json).
+- Lead (scheduled in intake 26, vHarness): tool-call pairing repair in the core. harness/pairing.py repairs a history before every request: a call with no result gets a cancelled marker right after its turn, and a result with no call becomes a user note. In agent.py, an interrupt or exception during tool execution now records the finished results plus cancelled markers before re-raising, so follow_up can carry on. tests/test_core_round27.py (6 tests; the three agent-level tests fail on the old core). Gate identical (28.7 steps, $0.1847 per solved task; round27-gate/pairing-core.json), and the repair fired 0 times in 138 episodes (23 families x 2 seeds x 3 profiles), so it only acts on broken histories.
+- Intake 27: 13 ideas (part 2 to its end, part 3 to its end). Scheduled: ws/evals flag passes with no verification step (AgentLens) and add one-variable twin variants for 3 families (TwinEnv-Bench). Candidates: ws/planning sub-agent count as a preset field; ws/evals centroid regression subset; ws/tools few-shot examples per profile, poisoned-workspace effects logged apart from approval requests. Lead next: hanging-command and same-file break tests.
+- Suite: 1345 OK (skipped=1).
+
 ## Round 26 merged (15:20Z Dec 21)
 
 - Merged: evals 43083e2/9f63e23 (rulekeep under nine rule wordings; off-target fault arms for 7 recovery mechanisms, no off-target harm), context 721e99e (summary_provenance wording for the cached path; still off), tools c52625b/f55fbd0 (result_consistency_check), planning 3861556 (verify_escalation, off: needs a caller-set step-up model). Conflict in recommended.py resolved (held_value_check stays ON).

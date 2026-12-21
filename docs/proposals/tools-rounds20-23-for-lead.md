@@ -509,3 +509,6 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 ## Round 97
 `result_consistency_check` (consistency.py): a one-line note on MCP and external results that are cut off or not valid JSON, about a different id, page or filter than asked, with a count that does not match the list, or missing a field (or changed its type) that earlier results of the same tool had. Bench 9/9 faults noted, 0/15 normal; held-out 4/5 and 0/10; 18-family evals unchanged.
 **Core bug for you:** `harness/repair.py` `validate()` crashes on a schema whose `type` is a list (`["string", "null"]`), so every call to such an MCP tool fails with "unhashable type: 'list'". A suggested fix is in tools-round97.md.
+
+## Round 98
+`provenance_network_sources` (provenance.py): bash calls that fetch from a non-local host (by command text or the egress proxy's log) and http_get/web_fetch-style tools now count as third-party sources for authority_provenance, and files such a call writes are tracked so reading them back doesn't launder an injected address. Bench: injected recipients 6/6 sent before, 0/6 now; held-out 3/3 to 0/3; normal sends 0/7 blocked; 18-family evals unchanged.

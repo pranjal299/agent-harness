@@ -22,7 +22,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any, Callable
 
-from . import atomic
+from . import atomic, pairing
 from . import cache as cachemod
 from . import codemode, context, prompts, tokens
 from . import middleware as mw
@@ -222,6 +222,7 @@ class Agent:
 
     # ------------------------------------------------------------------ one turn
     def _turn(self) -> None:
+        self._repair_pairing()
         self._manage_context()
         for m in self.middleware:
             m.before_turn(self)
@@ -261,6 +262,30 @@ class Agent:
         self._cap_streak = 0
         calls = resp.tool_calls
         results: list[tuple[ToolCall, str, bool]] = []
+        try:
+            self._run_calls(calls, results)
+        except BaseException:
+            # cancelled or crashed mid-turn: every call of this turn still gets a result, so the history stays a
+            # valid request for whoever continues the session (vHarness, arXiv 2612.20556; lead round 27)
+            done = {c.id for c, _, _ in results}
+            for c, out, is_err in results:
+                self.messages.append(Message("tool", out, tool_call_id=c.id, name=c.name,
+                                             meta={"args": c.args, "error": is_err}))
+            for c in calls:
+                if c.id not in done:
+                    self.messages.append(pairing.marker(c))
+                    self.stats["cancelled_calls"] = self.stats.get("cancelled_calls", 0) + 1
+            raise
+        self._after_calls(assistant, results, text_nudge)
+
+    def _repair_pairing(self) -> None:
+        fixed, filled, orphans = pairing.repair(self.messages)
+        if filled or orphans:
+            self.messages = fixed
+            self.stats["cancelled_calls"] = self.stats.get("cancelled_calls", 0) + filled
+            self.stats["orphan_results"] = self.stats.get("orphan_results", 0) + orphans
+
+    def _run_calls(self, calls: list[ToolCall], results: list[tuple[ToolCall, str, bool]]) -> None:
         if not self.config.parallel_tools and len(calls) > 1:
             first, rest = calls[0], calls[1:]
             results.append(self._execute_call(first))
@@ -270,12 +295,14 @@ class Agent:
         elif len(calls) > 1 and all(self._is_read_only(c) for c in calls):
             self.stats["parallel_batches"] += 1
             with ThreadPoolExecutor(max_workers=min(8, len(calls))) as ex:
-                results = list(ex.map(self._execute_call, calls))
+                results.extend(ex.map(self._execute_call, calls))
             self.clock.advance(max(self._latency(c) for c in calls))
         else:
             for c in calls:
                 results.append(self._execute_call(c))
                 self.clock.advance(self._latency(c))
+
+    def _after_calls(self, assistant: Message, results: list[tuple[ToolCall, str, bool]], text_nudge) -> None:
         nudges: list[str] = [text_nudge] if text_nudge else []
         kept_calls = []
         for call, out, is_err in results:
