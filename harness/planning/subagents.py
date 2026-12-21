@@ -48,7 +48,10 @@ def run_child(parent: "Agent", task: str, clock=None) -> tuple[str, int]:
     if parent.depth >= 1:
         raise ToolError("Sub-agents cannot spawn further sub-agents.")
     parent.stats["subagents"] += 1
-    child = type(parent)(parent.model, parent.workspace, child_config(parent), catalog=parent.catalog,
+    # Helper model routing (round 18): a caller can set `child_model` (e.g. a cheaper model for
+    # read-only work); its usage is also kept apart in `child_model_usage` so cost can be priced.
+    child_model = getattr(parent, "child_model", None)
+    child = type(parent)(child_model or parent.model, parent.workspace, child_config(parent), catalog=parent.catalog,
                          skills=parent.skills, task_hooks=parent.ctx.task_hooks, clock=clock or parent.clock,
                          depth=parent.depth + 1, seed=parent.rng.randint(0, 10**9))
     child.ctx.read_state = dict(parent.ctx.read_state)
@@ -56,6 +59,11 @@ def run_child(parent: "Agent", task: str, clock=None) -> tuple[str, int]:
     res = child.run(f"{task}\n\nWhen done, call finish with a summary of at most {limit_words} words that "
                     "contains everything the caller needs (exact values, paths, names). Do not modify files unless the task says so.")
     parent.sub_usage.add(res.usage)
+    if child_model is not None:
+        from harness.types import Usage
+        if getattr(parent, "child_model_usage", None) is None:
+            parent.child_model_usage = Usage()
+        parent.child_model_usage.add(res.usage)
     parent.ctx.read_state.update(child.ctx.read_state)
     summary = res.summary if res.finished else f"[sub-agent did not finish: {res.error}] {res.summary}"
     max_chars = parent.config.subagent_summary_tokens * 4
