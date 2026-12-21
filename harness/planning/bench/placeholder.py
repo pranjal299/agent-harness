@@ -32,7 +32,15 @@ PAIRS = [  # (label, bench module, base arm, (config, mode|extra))
     ("plangoal, progress note, no context aids", goal, "note, no context aids",
      (goal.BARE + goal.NOTE + TOP, {}, False)),
 ]
-for _label, _mod, _base, _spec in PAIRS:
+# Since lead round 14 the preset sets scope=all, so goal's "note" arms already check the top-level run.
+# The base arms here pin the helpers-only scope, so each pair still compares with and without the check.
+HELPERS_ONLY = "|placeholder_check.scope=children"
+for _i, (_label, _mod, _base, _spec) in enumerate(PAIRS):
+    if _mod is goal:
+        _cfg, _extra, _long = _mod.ARMS[_base]
+        _mod.ARMS[_base + ", helpers only"] = (_cfg + HELPERS_ONLY, _extra, _long)
+        PAIRS[_i] = (_label, _mod, _base + ", helpers only", _spec)
+        _base = _base + ", helpers only"
     _mod.ARMS[_base + " +top check"] = _spec
 
 
