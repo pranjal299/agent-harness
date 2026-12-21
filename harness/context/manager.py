@@ -9,7 +9,7 @@ import re
 from typing import TYPE_CHECKING
 
 from harness.context.fences import wrap
-from harness import tokens
+from harness import atomic, tokens
 from harness.context import userturns
 from harness.tools import meta
 from harness import prompts
@@ -57,9 +57,12 @@ def _pointer(agent: "Agent", m: Message) -> str:
     if agent.config.on(ARCHIVE_CLEARED):
         d = agent.ctx.state_dir / "archive"
         d.mkdir(exist_ok=True)
-        k = len(list(d.iterdir())) + 1
+        k = len([x for x in d.iterdir() if not atomic.is_temp(x)]) + 1
         p = d / f"{m.name}_{k}.txt"
-        p.write_text(m.content)
+        while p.exists():  # never overwrite an earlier archive
+            k += 1
+            p = d / f"{m.name}_{k}.txt"
+        atomic.write_text(p, m.content)  # crash-safe, like the harness's other own files (lead round 22)
         rel = agent.ctx.rel(p)
         m.meta["archive"] = rel
         agent.stats["archived"] = agent.stats.get("archived", 0) + 1
