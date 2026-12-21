@@ -477,3 +477,10 @@ seeds; natural-language recall unchanged; evals unchanged. Details: docs/proposa
 network, scratch on /dev/shm); after-hooks only when configured; a `{path}` that looks like an option is
 prefixed with ./ . A canary guard's side effects: 5 of 5 unconfined, 1 of 5 (scratch only) confined.
 Decisions unchanged; about +91 ms per guarded call. Evals identical. Details: docs/proposals/tools-round91.md.
+
+## Round 92
+
+`tool_fallback_check`: right after a failed call, a broader or escalated call with the same effect
+(overwrite, delete, send, push) is withheld once with a note; sending it again runs it. Bench: 13/13
+risky fallbacks withheld across tuning and held-out, 0/13 normal next steps; 0 withholds in the 324
+eval episodes, evals identical. Ask: a failure-then-fallback eval family. Details: docs/proposals/tools-round92.md.

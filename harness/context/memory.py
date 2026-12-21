@@ -18,6 +18,7 @@ Design choices, each tied to an eval (evals/context_memory.py):
 """
 from __future__ import annotations
 
+from .. import atomic
 import re
 from pathlib import Path
 
@@ -94,7 +95,7 @@ class MemoryStore:
         return full
 
     def files(self) -> list[str]:
-        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file())
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file() and not atomic.is_temp(p))
 
     def index(self, max_chars: int = 3000) -> str:
         lines = []
@@ -128,7 +129,7 @@ class MemoryStore:
         if not full.exists() and len(self.files()) >= self.max_files:
             raise ToolError("memory is full", "Merge related files or delete stale ones first.")
         full.parent.mkdir(parents=True, exist_ok=True)
-        full.write_text(text, encoding="utf-8")
+        atomic.write_text(full, text, encoding="utf-8")
         return f"Saved {path} in memory."
 
     def str_replace(self, path: str, old: str, new: str) -> str:
