@@ -34,7 +34,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("effect_ledger", "Keep a durable ledger of calls with outside effects (MCP and catalog tools) "
                      "so a crash-restart or a repeated call does not send the same thing twice", area="tools")
@@ -99,6 +99,8 @@ class EffectLedger(Middleware):
 
     def _wrap_all(self, agent) -> None:
         """Wrap guarded tools; also picks up tools added later (an MCP server's list changed)."""
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_ledger_owner", None) is not self and guarded(t, agent.config):
                 orig = getattr(t, "_ledger_orig", t.fn)

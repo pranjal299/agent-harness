@@ -86,12 +86,28 @@ class ToolContext:
             return "<missing>"
 
 
+def registry_unchanged(owner: object, registry: "ToolRegistry") -> bool:
+    """True when `owner` has already walked this exact registry state (tools round 88).
+
+    Middleware that wrap tool functions re-walk the registry before every call so tools added later (an MCP
+    list change, a catalog unlock) get wrapped too. Walking 150+ tools through nine wrappers on every call
+    cost about 1 ms per call; the registry's version only changes when a tool is added, so one integer
+    compare does instead."""
+    v = (id(registry), getattr(registry, "version", None))
+    if v[1] is not None and getattr(owner, "_registry_seen", None) == v:
+        return True
+    owner._registry_seen = v  # type: ignore[attr-defined]
+    return False
+
+
 class ToolRegistry:
     def __init__(self) -> None:
         self._tools: dict[str, Tool] = {}
+        self.version = 0  # bumped on every add, so per-call wrappers can skip an unchanged registry
 
     def add(self, tool: Tool) -> None:
         self._tools[tool.name] = tool
+        self.version += 1
 
     def get(self, name: str) -> Tool | None:
         return self._tools.get(name)

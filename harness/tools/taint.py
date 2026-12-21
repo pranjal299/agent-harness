@@ -53,7 +53,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("taint_guard", "Rule of Two: after a tool that brings in third-party content (open-world MCP "
                      "tools, MCP resources, configured sources) returns, calls to tools that act outside (non-read-only "
@@ -134,7 +134,7 @@ class TaintGuard(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
-        if not self.active:
+        if not self.active or registry_unchanged(self, agent.registry):
             return
         for t in agent.registry.all():
             if getattr(t, "_taint_owner", None) is self:

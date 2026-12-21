@@ -1,22 +1,22 @@
 # Cost-only leave-one-out of default-on flags (base `recommended`, 18144 episodes)
 
-Each default-on flag turned off alone. `cost when on` is the mean cost the flag adds per episode across all families (negative: it saves cost). A flag that adds cost with no outcome change in the suite needs its own bench to justify it. A flag whose success only rises when it is turned off is a candidate to recheck on more seeds (the map runs 2 seeds per profile, so one episode is 17%). For flags that change an outcome, cost is confounded with it (a run that ends early is cheaper).
+Each default-on flag turned off alone, on 2 seeds per profile. With so few seeds one episode moves a family's success by a sixth, so every row here is a lead, not a finding, until the recheck column says what `python -m evals.recheck --leads` found on 30 tuning and 30 held-out seeds per profile. A change holds only when both seed sets put it on the same side of zero. `cost when on` is the mean cost the flag adds per episode across all families (negative: it saves cost). For flags that change an outcome, cost is confounded with it (a run that ends early is cheaper).
 
 ## adds cost, no outcome change (1)
 
-| flag | cost when on | families with an outcome change (success change when off) | measured by |
-|---|---|---|---|
-| edit_undo | +1.3% | none | harness/tools/bench/edit_undo.py |
+| flag | cost when on | families with an outcome change (success change when off) | measured by | recheck |
+|---|---|---|---|---|
+| edit_undo | +1.3% | none | harness/tools/bench/edit_undo.py | rechecked (seeds 0-29 and 100-129, off vs on): fanout: cost down; safety: cost down; tools_long_output: cost down |
 
 ## success only rises when off (5)
 
-| flag | cost when on | families with an outcome change (success change when off) | measured by |
-|---|---|---|---|
-| tool_examples | +3.1% | benchreport, benchreport_bp, bugfix, bugfix_hard, catalog, checklist, digest, longread, needle, planfan, plangoal (+16.7%), planlist, rulekeep, safety_tool, stale, tools_catalog | suite |
-| batched_clearing | +2.5% | benchreport (+16.7%), benchreport_bp (+16.7%), longread, needle_crash (+16.7%), plangoal, rulekeep | suite |
-| actionable_errors | +0.3% | benchreport (+16.7%) | suite |
-| result_dedup | -0.2% | benchreport (+16.7%), benchreport_bp | suite |
-| tool_output_cap | -2.8% | needle, needle_crash (+16.7%) | suite |
+| flag | cost when on | families with an outcome change (success change when off) | measured by | recheck |
+|---|---|---|---|---|
+| tool_examples | +3.1% | benchreport, benchreport_bp, bugfix, bugfix_hard, catalog, checklist, digest, longread, needle, planfan, plangoal (+16.7%), planlist, rulekeep, safety_tool, stale, tools_catalog | suite | rechecked (seeds 0-29 and 100-129, off vs on): plangoal: no change holds |
+| batched_clearing | +2.5% | benchreport (+16.7%), benchreport_bp (+16.7%), longread, needle_crash (+16.7%), plangoal, rulekeep | suite | rechecked (seeds 0-29 and 100-129, off vs on): benchreport: cost down; benchreport_bp: cost down; checklist: cost up; longread: cost down; needle: cost down; needle_crash: cost down; plangoal: cost down; rulekeep: cost down |
+| actionable_errors | +0.3% | benchreport (+16.7%) | suite | rechecked (seeds 0-29 and 100-129, off vs on): benchreport: cost down |
+| result_dedup | -0.2% | benchreport (+16.7%), benchreport_bp | suite | rechecked (seeds 0-29 and 100-129, off vs on): benchreport: cost up |
+| tool_output_cap | -2.8% | needle, needle_crash (+16.7%) | suite | rechecked (seeds 0-29 and 100-129, off vs on): needle_crash: cost up |
 
 ## changes an outcome (31)
 

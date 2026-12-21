@@ -219,19 +219,39 @@ def cost_loo(mp: dict, families: list[str]) -> list[dict]:
     return rows
 
 
-def cost_loo_markdown(rows: list[dict], meta: dict) -> str:
+def recheck_note(flag: str, rechecks: dict | None) -> str:
+    """One cell: what the held-out recheck (evals/recheck.py) found for this flag, or that there is none."""
+    r = (rechecks or {}).get(flag)
+    if not r:
+        return "lead, not rechecked"
+    s = r.get("seeds", {})
+    parts = []
+    for fam, v in sorted(r.get("families", {}).items()):
+        bits = []
+        if v.get("success") != "no":
+            bits.append(f"success {v['success']}")
+        if v.get("cost") != "no":
+            bits.append(f"cost {v['cost']}")
+        parts.append(f"{fam}: " + (", ".join(bits) if bits else "no change holds"))
+    seeds = f"seeds {s.get('tuning', ['?'])[0]}-{s.get('tuning', ['?', '?'])[-1]} and {s.get('held_out', ['?'])[0]}-{s.get('held_out', ['?', '?'])[-1]}"
+    return f"rechecked ({seeds}, off vs on): " + "; ".join(parts)
+
+
+def cost_loo_markdown(rows: list[dict], meta: dict, rechecks: dict | None = None) -> str:
     def pct(x: float) -> str:
         return f"{x * 100:+.1f}%"
 
+    n_seeds = len(meta.get("seeds") or []) or "?"
     groups = {}
     for r in rows:
         groups.setdefault(r["kind"], []).append(r)
     out = [f"# Cost-only leave-one-out of default-on flags (base `{meta.get('base')}`, {meta.get('episodes')} episodes)",
-           "", "Each default-on flag turned off alone. `cost when on` is the mean cost the flag adds per episode "
-           "across all families (negative: it saves cost). A flag that adds cost with no outcome change in the "
-           "suite needs its own bench to justify it. A flag whose success only rises when it is turned off is a "
-           "candidate to recheck on more seeds (the map runs 2 seeds per profile, so one episode is 17%). For "
-           "flags that change an outcome, cost is confounded with it (a run that ends early is cheaper).", ""]
+           "", f"Each default-on flag turned off alone, on {n_seeds} seeds per profile. With so few seeds one episode "
+           "moves a family's success by a sixth, so every row here is a lead, not a finding, until the recheck "
+           "column says what `python -m evals.recheck --leads` found on 30 tuning and 30 held-out seeds per profile. "
+           "A change holds only when both seed sets put it on the same side of zero. `cost when on` is the mean cost "
+           "the flag adds per episode across all families (negative: it saves cost). For flags that change an "
+           "outcome, cost is confounded with it (a run that ends early is cheaper).", ""]
     for kind in ("adds cost, no outcome change", "success only rises when off", "changes an outcome", "saves cost, no outcome change", "no change"):
         rs = sorted(groups.get(kind, []), key=lambda r: -r["on_cost"])
         out.append(f"## {kind} ({len(rs)})")
@@ -242,14 +262,29 @@ def cost_loo_markdown(rows: list[dict], meta: dict) -> str:
         if kind == "no change":
             out += [", ".join(r["flag"] for r in rs), ""]
             continue
-        out += ["| flag | cost when on | families with an outcome change (success change when off) | measured by |",
-                "|---|---|---|---|"]
+        lead = kind in ("adds cost, no outcome change", "success only rises when off")
+        out += ["| flag | cost when on | families with an outcome change (success change when off) | measured by |"
+                + (" recheck |" if lead else ""),
+                "|---|---|---|---|" + ("---|" if lead else "")]
         for r in rs:
             fams = ", ".join(f"{fam} ({pct(r['success'][fam])})" if r["success"].get(fam) else fam for fam in r["outcome"]) or "none"
             bench = "suite" if r["outcome"] else (", ".join(meta.get("bench", {}).get(r["flag"], [])) or "nothing found")
-            out.append(f"| {r['flag']} | {pct(r['on_cost'])} | {fams} | {bench} |")
+            out.append(f"| {r['flag']} | {pct(r['on_cost'])} | {fams} | {bench} |"
+                       + (f" {recheck_note(r['flag'], rechecks)} |" if lead else ""))
         out.append("")
     return "\n".join(out)
+
+
+def write_cost_loo(map_path: Path = MAP_PATH) -> str:
+    """Rebuild the tracked cost-only report from the tracked map and the saved rechecks (no new episodes)."""
+    from evals.recheck import load as load_rechecks
+
+    m = json.loads(map_path.read_text())
+    mp, meta = m["flags"], m["meta"]
+    md = cost_loo_markdown(cost_loo(mp, meta.get("families", [])), {**meta, "bench": {f: bench_for(f) for f in mp}},
+                           load_rechecks())
+    (map_path.parent / "flag_cost_loo.md").write_text(md)
+    return md
 
 
 def main(argv=None) -> None:
@@ -277,7 +312,9 @@ def main(argv=None) -> None:
     mp = build_map(eps, a.base)
     meta = {"base": a.base, "families": fams, "profiles": profs, "seeds": seeds, "episodes": len(eps),
             "bench": {f: bench_for(f) for k in ("blind", "touched_only", "tokens_only") for f in summary(mp)[k]}}
-    loo = cost_loo_markdown(cost_loo(mp, fams), {**meta, "bench": {f: bench_for(f) for f in mp}})
+    from evals.recheck import load as load_rechecks
+
+    loo = cost_loo_markdown(cost_loo(mp, fams), {**meta, "bench": {f: bench_for(f) for f in mp}}, load_rechecks())
     (a.out / "cost_loo.md").write_text(loo)
     (a.out / "map.json").write_text(json.dumps({"meta": meta, "flags": mp}, indent=1))
     (a.out / "map.md").write_text(markdown(mp, meta))

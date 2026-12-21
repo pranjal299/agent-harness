@@ -30,7 +30,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("secret_redaction", "Replace values that look like secrets (API keys, tokens, passwords, private "
                      "keys) in tool results with stable placeholders, and put the real values back only in the "
@@ -173,6 +173,8 @@ class SecretRedaction(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_redact_owner", None) is self:
                 continue

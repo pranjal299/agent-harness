@@ -29,7 +29,7 @@ concise_default and result_shaping (gains on ws/tools' own tasks, no harm in the
 parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
-archive_cleared, code_mode, repo_map, compaction_read_ledger, budget_stop_note,
+archive_cleared, code_mode, cost_aware_clearing, repo_map, compaction_read_ledger, budget_stop_note,
 subagent_finish_gate, placeholder_check.
 
 subagent_finish_gate and placeholder_check (lead, round 13; ws/planning rounds 9 and 11), on together: a
@@ -113,6 +113,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "archive_cleared",
     "code_mode",
     "budget_stop_note",
+    "cost_aware_clearing",
     "subagent_finish_gate",
     "placeholder_check",
     "compaction_read_ledger",
@@ -129,6 +130,13 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # (+5%), safety (+4%) and bugfix_hard (+2%); mean -1.2% per family; successes net +1 of 630. Main gate PASS:
 # success +0.0% [-3.3, +3.3], cost -5% [-6, -3] (results/round17-gate/no-batched-clearing.json, sens-batched/).
 # ws/context can bring it back scoped to the case it was built for.
+
+# cost_aware_clearing (lead, round 19; ws/context round 32): clear or evict only when the freed tokens,
+# re-read over 25 turns, outweigh rewriting the cached history (always past half the window). It brings back
+# what batched_clearing did for checklist without its cost elsewhere. ws/context seeds 300-319, 21 families:
+# cost -1.2%, checklist -4.2%, rulekeep -3.6%, no family dearer. Lead rerun on seeds 400-409: checklist -5%,
+# rulekeep -3.5%, bugfix_hard -1.7%, needle +1.1%, needle_crash +0.8%, mean -0.4% per family, success unchanged.
+# Main gate PASS, success +0.0, cost +0% [-0, +1] (results/round19-gate/cac.json, sens-cac/).
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs

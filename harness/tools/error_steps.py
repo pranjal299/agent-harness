@@ -39,7 +39,7 @@ from typing import Any
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import ToolError
+from .base import ToolError, registry_unchanged
 from .errors import classify
 
 FLAG = register_flag("mcp_error_next_step", "When an MCP tool fails because its sign-in expired or access is "
@@ -137,6 +137,8 @@ class ErrorNextStep(Middleware):
         return None
 
     def _wrap_all(self, agent) -> None:
+        if registry_unchanged(self, agent.registry):
+            return
         for t in agent.registry.all():
             if getattr(t, "_steps_owner", None) is self or getattr(t, "mcp_client", None) is None:
                 continue

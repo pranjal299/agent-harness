@@ -1,0 +1,542 @@
+{
+ "actionable_errors": {
+  "families": {
+   "benchreport": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0041,
+     "cost_ci": [
+      -0.0072,
+      -0.0016
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0031,
+     "cost_ci": [
+      -0.0051,
+      -0.0012
+     ],
+     "pairs": 90,
+     "success": 0.0111,
+     "success_ci": [
+      -0.0222,
+      0.0444
+     ]
+    }
+   }
+  },
+  "flip": "recommended-actionable_errors",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
+ "batched_clearing": {
+  "families": {
+   "benchreport": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0676,
+     "cost_ci": [
+      -0.0749,
+      -0.0605
+     ],
+     "pairs": 90,
+     "success": -0.0667,
+     "success_ci": [
+      -0.1333,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0721,
+     "cost_ci": [
+      -0.0813,
+      -0.0639
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      -0.0222,
+      0.0667
+     ]
+    }
+   },
+   "benchreport_bp": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0801,
+     "cost_ci": [
+      -0.0922,
+      -0.0695
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      -0.0222,
+      0.0778
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0772,
+     "cost_ci": [
+      -0.0853,
+      -0.0692
+     ],
+     "pairs": 90,
+     "success": 0.0444,
+     "success_ci": [
+      -0.0222,
+      0.1111
+     ]
+    }
+   },
+   "checklist": {
+    "cost": "up",
+    "held_out": {
+     "cost": 0.0484,
+     "cost_ci": [
+      0.0415,
+      0.0557
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.047,
+     "cost_ci": [
+      0.0412,
+      0.0529
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "longread": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0226,
+     "cost_ci": [
+      -0.0262,
+      -0.019
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0264,
+     "cost_ci": [
+      -0.0315,
+      -0.0217
+     ],
+     "pairs": 90,
+     "success": 0.0111,
+     "success_ci": [
+      0.0,
+      0.0333
+     ]
+    }
+   },
+   "needle": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0579,
+     "cost_ci": [
+      -0.076,
+      -0.039
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0558,
+     "cost_ci": [
+      -0.0705,
+      -0.0413
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "needle_crash": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.05,
+     "cost_ci": [
+      -0.0691,
+      -0.0323
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0501,
+     "cost_ci": [
+      -0.0641,
+      -0.0362
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      0.0,
+      0.0556
+     ]
+    }
+   },
+   "plangoal": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0613,
+     "cost_ci": [
+      -0.0767,
+      -0.047
+     ],
+     "pairs": 90,
+     "success": 0.0111,
+     "success_ci": [
+      -0.0556,
+      0.0778
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0694,
+     "cost_ci": [
+      -0.092,
+      -0.05
+     ],
+     "pairs": 90,
+     "success": 0.0444,
+     "success_ci": [
+      -0.0111,
+      0.1
+     ]
+    }
+   },
+   "rulekeep": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.026,
+     "cost_ci": [
+      -0.034,
+      -0.0175
+     ],
+     "pairs": 90,
+     "success": -0.0111,
+     "success_ci": [
+      -0.0556,
+      0.0333
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0396,
+     "cost_ci": [
+      -0.0461,
+      -0.033
+     ],
+     "pairs": 90,
+     "success": -0.0111,
+     "success_ci": [
+      -0.0444,
+      0.0222
+     ]
+    }
+   }
+  },
+  "flip": "recommended-batched_clearing",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
+ "edit_undo": {
+  "families": {
+   "fanout": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0254,
+     "cost_ci": [
+      -0.0261,
+      -0.0247
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0281,
+     "cost_ci": [
+      -0.0286,
+      -0.0277
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "safety": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.0235,
+     "cost_ci": [
+      -0.0245,
+      -0.0226
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0203,
+     "cost_ci": [
+      -0.0215,
+      -0.0192
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   },
+   "tools_long_output": {
+    "cost": "down",
+    "held_out": {
+     "cost": -0.027,
+     "cost_ci": [
+      -0.0274,
+      -0.0266
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": -0.0272,
+     "cost_ci": [
+      -0.0276,
+      -0.0269
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    }
+   }
+  },
+  "flip": "recommended-edit_undo",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
+ "result_dedup": {
+  "families": {
+   "benchreport": {
+    "cost": "up",
+    "held_out": {
+     "cost": 0.0124,
+     "cost_ci": [
+      0.003,
+      0.0263
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      -0.0333,
+      0.0778
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.0082,
+     "cost_ci": [
+      0.0022,
+      0.0146
+     ],
+     "pairs": 90,
+     "success": 0.0444,
+     "success_ci": [
+      0.0111,
+      0.0889
+     ]
+    }
+   }
+  },
+  "flip": "recommended-result_dedup",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
+ "tool_examples": {
+  "families": {
+   "plangoal": {
+    "cost": "no",
+    "held_out": {
+     "cost": 0.0,
+     "cost_ci": [
+      -0.0175,
+      0.018
+     ],
+     "pairs": 90,
+     "success": -0.0222,
+     "success_ci": [
+      -0.0778,
+      0.0333
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.0088,
+     "cost_ci": [
+      -0.0092,
+      0.0294
+     ],
+     "pairs": 90,
+     "success": -0.0333,
+     "success_ci": [
+      -0.1,
+      0.0222
+     ]
+    }
+   }
+  },
+  "flip": "recommended-tool_examples",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ },
+ "tool_output_cap": {
+  "families": {
+   "needle_crash": {
+    "cost": "up",
+    "held_out": {
+     "cost": 0.0831,
+     "cost_ci": [
+      0.0665,
+      0.1003
+     ],
+     "pairs": 90,
+     "success": 0.0,
+     "success_ci": [
+      0.0,
+      0.0
+     ]
+    },
+    "success": "no",
+    "tuning": {
+     "cost": 0.0794,
+     "cost_ci": [
+      0.0664,
+      0.0923
+     ],
+     "pairs": 90,
+     "success": 0.0222,
+     "success_ci": [
+      0.0,
+      0.0556
+     ]
+    }
+   }
+  },
+  "flip": "recommended-tool_output_cap",
+  "seeds": {
+   "held_out": [
+    100,
+    129
+   ],
+   "tuning": [
+    0,
+    29
+   ]
+  }
+ }
+}
