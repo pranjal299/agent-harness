@@ -4,6 +4,17 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 14 merged (03:40Z Dec 21)
+
+- Merged: evals ea15f41 (multi-session episodes, plangoal in the suite), context f78e274 (keep_user_messages, off), tools dc4d757 (authority_provenance, log-only), planning 0083172 (placeholder_check scope=all, placeholder bench).
+- Tools: authority_provenance (default on, log-only) gated: PASS, success +0.0, cost +0% (round14-gate/authority.json).
+- Preset change: placeholder_check.scope=all. The preset now has RECOMMENDED_SETTINGS (key=value parameters) in harness/recommended.py, applied by harness.config.recommended(). Lead rerun on fresh seeds 200-289 against the helpers-only default: pooled W/L 15/0 over 1,440 pairs (planreport weak 61 -> 73 of 90); cost +1%. Main gate PASS +0.0/+0%.
+  - ws/planning: the lead edited harness/planning/bench/placeholder.py (goal base arms pin scope=children) and one BudgetStopNoteTest case (pins scope=children, since it runs with notes_memory off and the top check now refuses its placeholders). Please keep that.
+- Intake 14: 18 ideas. Scheduled: ws/evals cost-only leave-one-out of every default-on flag (anti-pattern ablation) and a files-untouched scope check in bugfix; ws/tools fail-closed test for tool_hooks and pass^k on tool layout arms; ws/planning with ws/context a state-grouped to-do list after clearing; ws/context rules restated before risky steps (rulekeep family).
+- Next picks:
+  - ws/evals: add authority_provenance and placeholder_check to the sensitivity map.
+  - lead: cache-safe mode-change test; capped reply that carries tool calls; preset fallback chain on harness errors.
+
 ## Round 13 merged (04:10Z Dec 18)
 
 - Merged: evals 4f880ca (digest family, settings map rebuilt), context 2c651d4 (rule_keep_unused_chars), tools d735dea (bash_os_sandbox, bash_policy_segments, mcp_unflagged_errors), planning 92c94ac (placeholder_check).
