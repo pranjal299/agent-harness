@@ -499,3 +499,9 @@ Ask: verify checkpoint.json on resume. Details: docs/proposals/tools-round93.md.
 characters, zero-width, bidi overrides, HTML comments, hidden elements, Markdown comments), with a note.
 66/66 hidden instructions removed across 11 methods, 0/24 normal multilingual and emoji texts changed.
 Evals identical. Details: docs/proposals/tools-round94.md.
+
+## Round 95
+`bash_planted_config` (shell.py): bash gets HOME outside the workspace and git overrides (fsmonitor, sshCommand, pager, askPass, credential helper, external diff, ext protocol, proxy, editors). Planted-config bench 5/5 triggered off vs 0/5 on; 18-family evals unchanged at 138/162. No core edits needed. Details in tools-round95.md.
+
+## Round 96
+`autorun_config_guard` (autorun.py): git hooks pinned to the session start through core.hooksPath on a copy outside the workspace; writes to files other programs run on their own (.vscode tasks, .envrc, .npmrc, agent settings, .mcp.json, ...) are named on the result, or put back in revert mode. Hook attacks 5/6 ran off vs 0/6 on; start hooks kept 3/3; notes 8/8 vs 0/6 on ordinary files; 18-family evals unchanged. No core edits. Details in tools-round96.md.

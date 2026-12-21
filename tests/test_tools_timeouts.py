@@ -68,7 +68,7 @@ class BashTest(unittest.TestCase):
     def test_test_run_gets_its_tier(self):
         base = HarnessConfig.full().without("bash_timeout_background")
         cfg = replace(base, extra={**base.extra, "bash_timeout_tiers.default": 1, "bash_timeout_tiers.test": 5})
-        out, err = self._run("PATH=$HOME/bin:$PATH pytest -q", cfg)
+        out, err = self._run("PATH=$PWD/bin:$PATH pytest -q", cfg)
         self.assertFalse(err, out)
         self.assertIn("3 passed", out)
         out, err = self._run("sleep 1.5", cfg)

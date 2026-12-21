@@ -116,6 +116,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "keep_user_messages",
     "rule_guard",
     "cached_compaction",
+    "held_value_check",
     "subagent_finish_gate",
     "placeholder_check",
     "compaction_read_ledger",
@@ -162,6 +163,14 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # and facts kept identical at 25/50/75% (93/93/94%, 100%); extra cost of the compaction $0.011/$0.012/$0.054 ->
 # $0.000/-$0.003/$0.031. Natural runs here never compact, so the main gate shows no change
 # (results/round24-gate/cached-compaction*).
+
+# held_value_check (lead, round 25; ws/context round 38, arXiv 2612.11030): a note is linked to the file its
+# values came from; when that file changes and the agent has not read it since, one line at the end of the
+# context says so. Lead rerun on fresh seeds 800-839 of ws/context's heldvalue task, 3 profiles (n=120 a side):
+# 27 -> 114 solved, W/L 87/0, cost per solved task $1.12 -> $0.28. The gain rests on the task's modelled agent
+# re-reading when told (and 25% of the time unprompted); a live run should measure that. Sensitivity on seeds
+# 800-809 over all 23 suite families: no success or cost change anywhere. Main gate PASS
+# (results/round25-gate/held-value*).
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs
