@@ -780,3 +780,25 @@ class HelperModelTest(unittest.TestCase):
         self.assertAlmostEqual(r["priced"], r["cost"] - r["helper_cost"] * (2 / 3), places=6)
         same = episode(0, "strong, strong helpers")
         self.assertEqual(same["priced"], same["cost"])
+
+
+class VerifyEscalationTest(unittest.TestCase):
+    def test_switches_model_after_a_failed_check_only(self):
+        from harness.planning.bench.escalate import episode
+        r = episode("bugfix_hard", 0, "weak -> strong")
+        self.assertTrue(r["escalated"])
+        self.assertTrue(r["success"])
+        self.assertFalse(episode("bugfix_hard", 0, "weak")["escalated"])
+
+    def test_gate_refusals_do_not_count(self):
+        from harness.planning.escalate import VerifyEscalation
+
+        class A:
+            depth, step, stats, config = 0, 3, {}, HarnessConfig.full()
+        a = A()
+        a.escalation_model = object()
+        mw = VerifyEscalation.__new__(VerifyEscalation)
+        mw.fails, mw.done, mw.seen = 0, False, 0
+        mw._failed_check(a, "Not finished: verification failed.\n[harness] Your todo list still has open items")
+        self.assertEqual(mw.fails, 0)
+        self.assertFalse(hasattr(a, "escalation_usage_before"))

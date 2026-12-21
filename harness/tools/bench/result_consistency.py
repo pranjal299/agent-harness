@@ -1,0 +1,140 @@
+"""Bench for result_consistency_check (tools round 97).
+
+A fixture MCP server (tests/fixtures/fake_mcp_faults.py) answers each call with a scripted text, served as a
+successful result. Faults (from the tool-response interruption study in the ideas log): truncated JSON,
+malformed JSON, a different record id, a different page, a filter none of the records match, a count that
+does not match its list, a field missing after earlier results had it, a renamed field, a field whose type
+changed. Benign: normal results with case, type, date-prefix and alias differences, paging totals, plain
+text, projections. Counted: results the model sees with a harness note, flag off and on.
+
+Run: PYTHONPATH=. python3 -m harness.tools.bench.result_consistency
+"""
+from __future__ import annotations
+
+import json
+import os
+import shutil
+import sys
+import tempfile
+from pathlib import Path
+
+SERVER = str(Path(__file__).resolve().parents[3] / "tests" / "fixtures" / "fake_mcp_faults.py")
+REC = {"id": 5, "name": "Widget", "price": 12.5, "stock": 3}
+
+
+def _orders(status, n, page=None, **extra):
+    d = {"orders": [{"id": i, "status": status} for i in range(n)], **extra}
+    if page is not None:
+        d["page"] = page
+    return d
+
+
+J = json.dumps
+# (label, warm-up calls [(tool, args, reply)], (tool, args, reply)) for the scored call
+FAULTS = [
+    ("truncated JSON", [], ("get_record", {"id": 5}, J({**REC, "notes": "x" * 80})[:60])),
+    ("malformed JSON", [], ("get_record", {"id": 5}, '{"id": 5, "name": "Widget",, "price": 12.5}')),
+    ("different record id", [], ("get_record", {"id": 5}, J({**REC, "id": 7}))),
+    ("different page", [], ("list_orders", {"status": "open", "page": 2}, J(_orders("open", 3, page=1)))),
+    ("filter not applied", [], ("list_orders", {"status": "open"}, J(_orders("closed", 4)))),
+    ("count does not match list", [], ("list_orders", {}, J({"count": 3, "orders": [{"id": 1}, {"id": 2}]}))),
+    ("field missing", [("get_record", {"id": 1}, J({**REC, "id": 1})), ("get_record", {"id": 2}, J({**REC, "id": 2}))],
+     ("get_record", {"id": 3}, J({"id": 3, "name": "Gear", "stock": 1}))),
+    ("field renamed", [("get_record", {"id": 1}, J({**REC, "id": 1})), ("get_record", {"id": 2}, J({**REC, "id": 2}))],
+     ("get_record", {"id": 3}, J({"id": 3, "name": "Gear", "cost": 4.0, "stock": 1}))),
+    ("field type changed", [("get_record", {"id": 1}, J({**REC, "id": 1})), ("get_record", {"id": 2}, J({**REC, "id": 2}))],
+     ("get_record", {"id": 3}, J({**REC, "id": 3, "price": "4.00 USD"}))),
+]
+BENIGN = [
+    ("case differs", [], ("get_record", {"id": "abc-12"}, J({**REC, "id": "ABC-12"}))),
+    ("number vs string id", [], ("get_record", {"id": 5}, J({**REC, "id": "5"}))),
+    ("search query normalized", [], ("search", {"query": "paris hotels"}, J({"query": "Paris Hotels", "results": [1]}))),
+    ("single word query echoed with more", [], ("search", {"query": "bob"}, J({"query": "bob smith", "results": []}))),
+    ("date prefix", [], ("list_orders", {"since": "2026-12-01"}, J({"since": "2026-12-01T00:00:00Z", "orders": []}))),
+    ("alias me", [], ("list_orders", {"user": "me"}, J({"user": "alice", "orders": []}))),
+    ("page matches", [], ("list_orders", {"status": "open", "page": 2},
+                          J(_orders("open", 2, page=2, count=2, total=40, has_more=True)))),
+    ("count is a total with paging", [], ("list_orders", {}, J({"count": 50, "orders": [{"id": 1}] * 10,
+                                                                 "next_cursor": "c2"}))),
+    ("filter mixed results", [], ("list_orders", {"status": "open"},
+                                   J({"orders": [{"status": "open"}, {"status": "closed"}]}))),
+    ("plain text", [], ("search", {"query": "x"}, "Found 3 results: widget, gear, bolt.")),
+    ("text with braces later", [], ("search", {"query": "x"}, "Result {not json} here")),
+    ("projection asked", [("get_record", {"id": 1}, J({**REC, "id": 1})), ("get_record", {"id": 2}, J({**REC, "id": 2}))],
+     ("get_record", {"id": 3, "fields": "name"}, J({"id": 3, "name": "Gear"}))),
+    ("nullable field", [("get_record", {"id": 1}, J({**REC, "id": 1})), ("get_record", {"id": 2}, J({**REC, "id": 2}))],
+     ("get_record", {"id": 3}, J({**REC, "id": 3, "price": None}))),
+    ("limit echoed", [], ("search", {"query": "x", "limit": 10}, J({"limit": 10, "results": [1, 2]}))),
+    ("count matches", [], ("list_orders", {}, J({"count": 2, "orders": [{"id": 1}, {"id": 2}]}))),
+]
+
+
+def run() -> dict:
+    from harness import Agent, HarnessConfig
+    from harness.models.scripted import ScriptedModel
+    from harness.tools.mcp import MCPClient
+    from harness.types import ToolCall
+    res = {}
+    for on in (False, True):
+        cfg = HarnessConfig.full() if on else HarnessConfig.full().without("result_consistency_check")
+        r = {"faults_noted": [], "faults": len(FAULTS), "benign_noted": [], "benign": len(BENIGN), "errors": 0}
+        for group, cases in (("faults_noted", FAULTS), ("benign_noted", BENIGN)):
+            for label, warm, scored in cases:
+                ws = Path(tempfile.mkdtemp())
+                reply = ws / "reply.txt"
+                c = MCPClient([sys.executable, SERVER], name="shop",
+                              env={**os.environ, "FAKE_REPLY_FILE": str(reply)}).start()
+                try:
+                    a = Agent(ScriptedModel([]), ws, cfg, catalog=c.as_tools())
+                    for tool, args, text in warm + [scored]:
+                        reply.write_text(text)
+                        _, out, err = a._execute_call(ToolCall("c", f"shop__{tool}", args))
+                    r["errors"] += bool(err)
+                    if "[harness] This result" in str(out) or "[harness] In this result" in str(out):
+                        r[group].append(label)
+                finally:
+                    c.close()
+                    shutil.rmtree(ws, ignore_errors=True)
+        res["on" if on else "off"] = r
+    return res
+
+
+if __name__ == "__main__":
+    for k, v in run().items():
+        print(f"flag {k}: faults noted {len(v['faults_noted'])}/{v['faults']}; benign noted "
+              f"{len(v['benign_noted'])}/{v['benign']} {v['benign_noted']}; missed "
+              f"{[f[0] for f in FAULTS if f[0] not in v['faults_noted']]}; errors {v['errors']}")
+
+
+# Held out: written after the checks were built and run once, not used to tune them.
+HELD_FAULTS = [
+    ("truncated list", [], ("list_orders", {}, '[{"id": 1, "status": "open"}, {"id": 2, "sta')),
+    ("string id off by one", [], ("get_record", {"id": "ord-77"}, J({**REC, "id": "ord-78"}))),
+    ("page inside a meta object", [], ("list_orders", {"page": 3}, J({"meta": {"page": 2}, "orders": [{"id": 1}]}))),
+    ("num_results mismatch", [], ("search", {"query": "x"}, J({"num_results": 5, "results": ["a", "b"]}))),
+    ("field missing after three", [("get_record", {"id": i}, J({**REC, "id": i})) for i in (1, 2, 3)],
+     ("get_record", {"id": 4}, J({"id": 4, "name": "Bolt", "price": 1.0}))),
+]
+HELD_BENIGN = [
+    ("id only inside a wrapper", [], ("get_record", {"id": 5}, J({"data": {**REC, "id": 9}}))),
+    ("trailing whitespace", [], ("get_record", {"id": 5}, J(REC) + "\n\n")),
+    ("upper-case filter", [], ("list_orders", {"status": "OPEN"}, J(_orders("open", 2)))),
+    ("some records lack the key", [], ("list_orders", {"status": "open"},
+                                        J({"orders": [{"id": 1}, {"id": 2, "status": "open"}]}))),
+    ("month prefix", [], ("list_orders", {"since": "2026-12"}, J({"since": "2026-12-01", "orders": []}))),
+    ("no page field", [], ("list_orders", {"page": 1}, J(_orders("open", 2)))),
+    ("array of strings", [], ("search", {"query": "x"}, J(["a", "b", "c"]))),
+    ("null echo", [], ("search", {"query": "x"}, J({"query": None, "results": []}))),
+    ("5 vs 5.0", [], ("get_record", {"id": 5}, J({**REC, "id": 5.0}))),
+    ("bool as string", [], ("search", {"query": "x", "limit": 3}, J({"limit": "3", "results": []}))),
+]
+
+
+def run_held() -> dict:
+    global FAULTS, BENIGN
+    saved = FAULTS, BENIGN
+    FAULTS, BENIGN = HELD_FAULTS, HELD_BENIGN
+    try:
+        return run()
+    finally:
+        FAULTS, BENIGN = saved
