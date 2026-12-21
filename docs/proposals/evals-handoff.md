@@ -341,3 +341,7 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New evals/anchors.py: band, model anchor, harness anchor, shuffled-answer control (audit other_instance).
 - Result: all 24 families in band; no profile inversion; preset below bare only on stopwork (round 18 conflict, still
   open); 0 of 48 shuffled answers accepted. Write-up: evals-round29-anchors.md.
+
+## Round 30 (hardened variants)
+- New evals/hardened.py (family@hardN, acceptance rule). Only bugfix@hard2 accepted (90-95% on the preset); size does
+  not create headroom in the sim. Write-up: evals-round30-hardened.md.

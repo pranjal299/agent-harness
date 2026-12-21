@@ -52,6 +52,10 @@ def style_family(name: str):
     if base == "rulekeep" and style in RULE_STYLES:
         from evals.tasks.rulekeep import rulekeep_with_style
         return rulekeep_with_style(style)
+    from evals.hardened import hardened  # hardened variants (evals/hardened.py)
+    hv = hardened(base, style)
+    if hv is not None:
+        return hv
     from evals.twins import twin_family  # one-variable twins (evals/twins.py)
     tw = twin_family(base, style)
     if tw is not None:
