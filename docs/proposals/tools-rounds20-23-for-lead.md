@@ -424,3 +424,12 @@ for the taint guard's block mode; on the second held-out set 3/5 attacks before 
 sends. 18-family evals identical (no MCP sinks in any family). Asks: an eval family with an MCP write tool
 and an injected page; consider block mode in presets that load MCP write tools.
 Details: docs/proposals/tools-round84.md.
+
+## Round 85
+
+`tool_name_resolution`: a call to a near-miss tool name (case, separators, camelCase, missing namespace or
+server, exact catalog name not yet loaded) reaches the right tool: read-only ones run with a note, ones
+that can act are named, not run; typos get 5 suggestions, never a run. Bench: 232/232 near misses
+reached on a held-out seed, 0/272 wrong tools run, 39/40 typo targets suggested; 0/232 without the flag.
+18-family evals identical (SimModel never misnames). Ask: a misname knob in SimModel for weak profiles.
+Details: docs/proposals/tools-round85.md.

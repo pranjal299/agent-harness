@@ -1,0 +1,168 @@
+{
+ "verdict": "PASS",
+ "success": "PASS",
+ "cost": "PASS",
+ "pairs": 72,
+ "success_delta": [
+  0.0,
+  0.0,
+  0.0
+ ],
+ "cost_rel": [
+  0.00034073430628682526,
+  0.0,
+  0.0007821714977080026
+ ],
+ "families_failed": [],
+ "per_family": {
+  "benchreport": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "bugfix": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "longread": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "planfan": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "planlist": [
+   0.0,
+   0.0,
+   0.0
+  ],
+  "rulekeep": [
+   0.0,
+   0.0,
+   0.0
+  ]
+ },
+ "look": 2,
+ "baseline": "recommended",
+ "candidate": "recommended|+todo_grouped",
+ "episodes": 144,
+ "looks": [
+  {
+   "verdict": "INCONCLUSIVE",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 36,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.0003229468628760891,
+    0.0,
+    0.0009688405886282672
+   ],
+   "families_failed": [],
+   "per_family": {
+    "benchreport": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bugfix": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "longread": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planfan": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planlist": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rulekeep": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "look": 1
+  },
+  {
+   "verdict": "PASS",
+   "success": "PASS",
+   "cost": "PASS",
+   "pairs": 72,
+   "success_delta": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "cost_rel": [
+    0.00034073430628682526,
+    0.0,
+    0.0007821714977080026
+   ],
+   "families_failed": [],
+   "per_family": {
+    "benchreport": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "bugfix": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "longread": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planfan": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "planlist": [
+     0.0,
+     0.0,
+     0.0
+    ],
+    "rulekeep": [
+     0.0,
+     0.0,
+     0.0
+    ]
+   },
+   "look": 2
+  }
+ ],
+ "max_episodes": 360,
+ "margin": 0.05,
+ "cost_margin": 0.15,
+ "family_margin": 0.1,
+ "families": [
+  "planlist",
+  "planfan",
+  "bugfix",
+  "benchreport",
+  "longread",
+  "rulekeep"
+ ],
+ "notes": []
+}
