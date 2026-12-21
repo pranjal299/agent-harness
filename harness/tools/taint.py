@@ -27,6 +27,11 @@ A refused call does not reach the tool. The model gets an error that names the s
 run, so it can finish without that action or tell the user what it would have sent. The check wraps the
 tool's function, so calls through call_tool and code mode are covered too.
 
+Network reads by local tools (flag taint_network_sources, round 99): a bash command that fetches from a
+non-local host (curl, wget, gh, ssh, git fetch/pull/clone/ls-remote, inline urllib/requests code, or a
+connection the egress proxy let through during the call) and tools named http_get, web_fetch, fetch_url or
+http_request are sources too. The run's source list names such a bash call "bash (network read)".
+
 Stats: taint_sources (source calls), taint_asks, taint_approved, taint_blocked.
 
 Scoped approvals (flag taint_scoped_approvals, round 53; acts only when an approver is set). Without it, a
@@ -65,6 +70,11 @@ SCOPED = register_flag("taint_scoped_approvals", "taint_guard approvals cover on
                        "would not send are not asked about (without it a yes lasts the whole run; no effect without "
                        "an approver)",
                        area="tools")
+
+NET = register_flag("taint_network_sources", "For the taint guard, count network reads by local tools as untrusted "
+                    "sources: a bash command that fetches from a non-local host (by its text or an allowed egress "
+                    "proxy connection during the call) and tools named http_get, web_fetch, fetch_url or "
+                    "http_request (no effect while the taint guard is not configured)", area="tools")
 
 MODES = ("off", "block")
 
@@ -140,10 +150,15 @@ class TaintGuard(Middleware):
             if getattr(t, "_taint_owner", None) is self:
                 continue
             src, sink = is_source(t, self.sources_glob), is_sink(t, self.sinks_glob)
-            if not (src or sink):
+            net = False
+            if agent.config.on(NET) and not src:
+                from .netsrc import NET_TOOLS
+                src = t.name in NET_TOOLS
+                net = t.name == "bash"
+            if not (src or sink or net):
                 continue
             t._taint_owner = self
-            t.fn = self._wrap(t.name, t.fn, agent, src, sink, self._idempotent(t))
+            t.fn = self._wrap(t.name, t.fn, agent, src, sink, self._idempotent(t), net)
 
     def _idempotent(self, t) -> bool:
         if any(fnmatch.fnmatchcase(t.name, g) for g in self.idempotent_glob):
@@ -153,17 +168,31 @@ class TaintGuard(Middleware):
     def _bump(self, agent, key: str) -> None:
         agent.stats[key] = agent.stats.get(key, 0) + 1
 
-    def _wrap(self, name, orig, agent, src: bool, sink: bool, idem: bool = False):
+    def _wrap(self, name, orig, agent, src: bool, sink: bool, idem: bool = False, net: bool = False):
         def fn(ctx, args):
             key = self._check(agent, name, args) if sink and self.tainted_by else None
+            dyn, mark = False, 0
+            if net:
+                from .netsrc import network_call
+                dyn = network_call(args)
+                p = ctx.__dict__.get("egress_proxy")
+                mark = len(p.log) if p is not None else 0
+            ran = False
             try:
                 out = orig(ctx, args)
+                ran = True
             finally:  # an error from a remote tool carries the server's text, so it taints too
-                if src:
+                dyn = dyn and ran  # a bash call the policy refused never reached the network
+                if net and ran and not dyn:
+                    from .netsrc import proxy_reached
+                    p = ctx.__dict__.get("egress_proxy")  # may have started during this call
+                    dyn = p is not None and proxy_reached(p, mark)
+                if src or dyn:
+                    label = f"{name} (network read)" if dyn else name
                     self._bump(agent, "taint_sources")
                     with self.lock:
-                        if name not in self.tainted_by:
-                            self.tainted_by.append(name)
+                        if label not in self.tainted_by:
+                            self.tainted_by.append(label)
             if key is not None and self.scoped and not idem:
                 with self.lock:  # only a call that went through uses up its yes
                     if key in self.approved:

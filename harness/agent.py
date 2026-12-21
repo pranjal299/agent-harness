@@ -165,6 +165,45 @@ class Agent:
 
     # ------------------------------------------------------------------ public API
     def run(self, prompt: str, resume: bool = False) -> RunResult:
+        lock = self._take_run_lock()
+        if lock is False:
+            return self._busy_result()
+        try:
+            return self._run(prompt, resume)
+        finally:
+            if lock is not None:
+                lock.close()  # closing the file releases the lock; a dead process releases it too
+
+    # One run at a time per workspace while checkpointing is on: a second run would overwrite the first one's
+    # checkpoint, so a later resume would load the wrong session (Minotauris break tests, lead round 28).
+    # Sub-agents run with checkpointing off and share their parent's workspace, so they never take it.
+    RUN_LOCK = "run.lock"
+
+    def _take_run_lock(self):
+        if not self.config.checkpointing or self.depth > 0:
+            return None
+        try:
+            import fcntl
+        except ImportError:  # no flock on this platform: run unlocked, as before
+            return None
+        f = open(self.ctx.state_dir / self.RUN_LOCK, "a+")
+        try:
+            fcntl.flock(f.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except OSError:
+            f.close()
+            return False
+        return f
+
+    def _busy_result(self) -> RunResult:
+        self.stats["workspace_busy"] = 1
+        return RunResult(
+            finished=False, summary="", steps=0, usage=Usage(), messages=list(self.messages),
+            error=(f"another run is using this workspace ({self.ctx.state_dir / self.RUN_LOCK} is locked); "
+                   "wait for it to end, or give this run its own workspace"),
+            stats={**self.stats, "sim_time": self.clock.now(), "main_usage": self.usage, "sub_usage": self.sub_usage},
+        )
+
+    def _run(self, prompt: str, resume: bool) -> RunResult:
         self.task_prompt = prompt
         if resume and self._load_checkpoint():
             pass

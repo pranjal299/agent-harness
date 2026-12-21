@@ -39,7 +39,7 @@ FLAG = register_flag("harness_state_guard", "Files the harness reads back and tr
                      "model: file tools refuse them, sandboxed bash sees them read-only, and an unsandboxed bash "
                      "command that changes them has the change put back", area="tools")
 
-FILES = ("checkpoint.json", "checkpoint.prev.json", "effects.jsonl", "mcp-pins.json", "tool-notes.json", "mcp-tasks.json",
+FILES = ("checkpoint.json", "checkpoint.prev.json", "run.lock", "effects.jsonl", "mcp-pins.json", "tool-notes.json", "mcp-tasks.json",
          "mcp-lint.json", "policy-shadow.jsonl", "provenance-shadow.jsonl")
 MAX_BYTES = 8 * 1024 * 1024
 
