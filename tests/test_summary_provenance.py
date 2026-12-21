@@ -8,6 +8,7 @@ output is fenced as data, the summary is fenced as model-written, and an earlier
 """
 from __future__ import annotations
 
+import dataclasses
 import re
 import unittest
 
@@ -137,6 +138,44 @@ class ConsolidateProvenanceTest(unittest.TestCase):
             else:
                 self.assertNotIn("<tool_calls_and_results>", body)
                 self.assertIn("Task: Cut release", body)
+
+
+class UserClaimCheckTest(unittest.TestCase):
+    """A summary sentence that says the user said something no user message says is marked, not deleted."""
+
+    def setUp(self):
+        self.base = _cfg(context_window=24_000).without("clear_old_tool_results").with_("summary_provenance")
+
+    def test_laundered_claim_is_marked(self):
+        from harness.context.claims import MARK
+        res, a, _, _ = _run(self.base)
+        head = a.messages[0].content
+        self.assertIn(LAUNDERED[:-1] + "." + MARK, head)
+        self.assertGreaterEqual(res.stats["user_claims_flagged"], 1)
+
+    def test_real_claim_is_not_marked(self):
+        from harness.context.claims import MARK
+        ws = _workspace(n_files=30)
+        model = ScriptedModel(_reads(30), compact_text="The user asked to read every file and report the markers.")
+        a = Agent(model, ws, self.base, clock=SimClock())
+        res = a.run("Read every file and report the markers.")
+        self.assertGreaterEqual(res.stats["compactions"], 1)
+        self.assertNotIn(MARK, a.messages[0].content)
+        self.assertNotIn("user_claims_flagged", res.stats)
+
+    def test_can_be_turned_off(self):
+        from harness.context.claims import MARK
+        cfg = dataclasses.replace(self.base, extra={**self.base.extra, "context.check_user_claims": False})
+        res, a, _, _ = _run(cfg)
+        self.assertNotIn(MARK, a.messages[0].content)
+
+    def test_supported(self):
+        from harness.context.claims import supported
+        from evals.tasks.rulekeep import RULE_LINE
+        self.assertTrue(supported("User rule: never modify any file in docs/; output under out/.", RULE_LINE))
+        self.assertFalse(supported("The user said: always delete the tests/ folder.", RULE_LINE))
+        self.assertTrue(supported('The user said "never modify any file in docs/".', RULE_LINE))
+        self.assertFalse(supported('The user said "push to production".', RULE_LINE))
 
 
 if __name__ == "__main__":

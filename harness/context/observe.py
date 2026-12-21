@@ -73,8 +73,11 @@ def observe(agent: "Agent") -> None:
         else:
             history = "\n\n".join(f"[{m.role}{':' + m.name if m.name else ''}] {m.text()}" for m in span)
             system = OBSERVE_SYSTEM
-        log.append(f"Observed after turn {step + sum(1 for m in span if m.role == 'assistant')}:\n"
-                   + _call(agent, system, history))
+        obs = _call(agent, system, history)
+        if provenance and param(cfg, "check_user_claims"):
+            from harness.context import claims
+            obs = claims.check(agent, obs)
+        log.append(f"Observed after turn {step + sum(1 for m in span if m.role == 'assistant')}:\n" + obs)
         agent.stats["observations"] = agent.stats.get("observations", 0) + 1
     if tokens.count("\n".join(log)) > int(param(cfg, "reflect_tokens")):
         log = ["Reflected log:\n" + _call(agent, REFLECT_SYSTEM, "\n\n".join(log))]

@@ -120,6 +120,7 @@ DEFAULTS = {
     "rule_keep_unused_chars": 8_000,  # rule_compaction: keep whole (up to this many chars, newest first) outputs no later action used (context-round27.md)
     "user_messages_chars": 6_000,  # keep_user_messages: budget for earlier user messages, newest kept whole first
     "clear_pressure_frac": 0.5,  # cost_aware_clearing: above this share of the window every clear is made (0.45 to 1.0 measured the same; 0.3 lost the checklist saving)
+    "check_user_claims": True,  # summary_provenance: mark summary sentences that attribute to the user what no user message says
     "clear_horizon": 25,
     "cost_gate_evictions": True,  # cost_aware_clearing: also gate episode evictions (False: gate only age-based clearing)      # cost_aware_clearing: at most this many turns are counted as left to recoup a clear
     "rule_guard_holds": 2,     # rule_guard: times one (tool, path) is held before it runs (2: a blind retry of an error still gets one more restatement, context-round29.md)
