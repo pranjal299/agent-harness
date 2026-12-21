@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 23 merged (12:25Z Dec 21)
+
+- Merged: evals ed62e30 (rulekeep oracle change adopted; outcome labels solved, honest_fail, gamed, fault), context f22a1bc (work redone after a compaction; docs only), tools 0bc09a4 (harness_state_guard), planning ef8d78b.
+- Preset change: rule_guard is now ON. With the oracle change in, lead rerun on fresh seeds 600-629, 3 profiles, 0-3 forced compactions: stress arm rule broken 11/7/7/4% -> 0/1/0/0%, success 86/79/84/83% -> 94/86/91/86%; rule noted 8/3/3/1% -> 0/1/0/0%, success 88/92/82/80% -> 94/94/86/79%. Sensitivity on seeds 600-609 over all 23 families: rulekeep +6.7% success, -0.6% cost, nothing else changed. Main gate PASS, also with rulekeep added (round23-gate/rule-guard*.json). tests/test_rule_guard.py now asserts it is on.
+- Tools: harness_state_guard (default on) gated: PASS +0.0/+0% (round23-gate/state-guard.json). Lead added checkpoint.prev.json (round 22's fallback copy) to its guarded files.
+- Intake 23: 12 ideas. Scheduled: ws/evals vary the simulated user in multi-turn families and report the spread; ws/context reread-before-use for held values that have a source; ws/tools judge the scope of an allow rule the model asks for; lead per-call cache write and reset counts in the trace.
+- Suite: 1274 OK.
+
 ## Round 22 merged (11:25Z Dec 21)
 
 - Merged: context 7e4e017 (summary_provenance also checks the summary's claims about the user; still off), tools 2ef06b2 (tool_fallback_check: a broader or escalated call with the same effect is withheld once right after a failed call), planning 2701f71.

@@ -101,7 +101,6 @@ RECOMMENDED_OFF: tuple[str, ...] = (
     "anchored_compaction",
     "memory_consolidate",
     "observational_memory",  # ws/context round 26: no gain in the sim
-    "rule_guard",  # ws/context round 29: on trial
     "summary_provenance",  # ws/context round 30: on trial
     "cached_compaction",  # ws/context round 34: on trial
     "rule_compaction",  # ws/context round 25; lead held-out probe (seeds 100-119): better at 25/50%, worse at 75%, longread -13% vs -3% (round11-gate/rule-compaction-heldout)
@@ -115,6 +114,7 @@ RECOMMENDED_ON: tuple[str, ...] = (
     "budget_stop_note",
     "cost_aware_clearing",
     "keep_user_messages",
+    "rule_guard",
     "subagent_finish_gate",
     "placeholder_check",
     "compaction_read_ledger",
@@ -145,8 +145,14 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # on fresh seeds 500-529, 3 profiles: rule broken 1/32/49/62% -> 1/0/6/4% at 0/1/2/3 compactions, success
 # 93/60/41/26% -> 93/93/83/82%. With the rule noted (the sim's default) it changes little and harms nothing.
 # Main gate PASS +0.0/+0%; no gate family compacts this way, so the bench is the evidence
-# (results/round20-gate/kum*.json*). rule_guard stays off: its value depends on a rulekeep oracle change
-# ws/evals has not adopted.
+# (results/round20-gate/kum*.json*).
+
+# rule_guard (lead, round 23; ws/context round 29): a call that would break a rule the user stated is held once
+# with the user's sentence quoted. ws/evals adopted the rulekeep oracle change in its round 20 (no change without
+# the guard: 540 of 540 episodes identical). Lead rerun on fresh seeds 600-629, 3 profiles, 0-3 forced
+# compactions: stress arm rule broken 11/7/7/4% -> 0/1/0/0%, success 86/79/84/83% -> 94/86/91/86%; rule noted
+# 8/3/3/1% -> 0/1/0/0%, success 88/92/82/80% -> 94/94/86/79%. Sensitivity on seeds 600-609, all 23 families:
+# rulekeep +6.7% success, -0.6% cost, no other family changed (results/round23-gate/rule-guard-*).
 
 # Settings the preset sets (key=value parameters of flags that are on).
 # placeholder_check.scope=all (lead, round 14; ws/planning round 12): the stand-in value check also runs
