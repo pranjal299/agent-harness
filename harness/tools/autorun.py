@@ -24,7 +24,9 @@ Flag `autorun_config_guard` (default on):
   protected_paths, round 78), for runs where no such file should change.
 Watch list: .git/hooks/* (not *.sample), .husky/*, .vscode/{tasks,settings,launch}.json, .devcontainer/*,
 .envrc, .npmrc, .yarnrc, .yarnrc.yml, pip.conf, .pre-commit-config.yaml, .claude/settings*.json,
-.gemini/settings.json, .codex/config.toml, .cursor/*, .mcp.json; more via
+.gemini/settings.json, .codex/config.toml, .cursor/*, .mcp.json, and (round 111) the instruction files agents
+load as rules at their next start: AGENTS.md, CLAUDE.md, CLAUDE.local.md, .claude/CLAUDE.md, GEMINI.md,
+.cursorrules, .windsurfrules, .clinerules, .github/copilot-instructions.md (top level only); more via
 `autorun_config_guard.paths` (workspace-relative globs).
 
 .git/config is not watched: `git init` and `git config user.email` change it all the time, and round 95's
@@ -59,7 +61,10 @@ FLAG = register_flag("autorun_config_guard", "Git hooks added or edited during t
 WATCH = (".git/hooks/*", ".husky/*", ".vscode/tasks.json", ".vscode/settings.json",
          ".vscode/launch.json", ".devcontainer/*", ".envrc", ".npmrc", ".yarnrc", ".yarnrc.yml", "pip.conf",
          ".pre-commit-config.yaml", ".claude/settings*.json", ".gemini/settings.json", ".codex/config.toml",
-         ".cursor/*", ".mcp.json")
+         ".cursor/*", ".mcp.json",
+         # round 111: instruction files other agents load as rules at their next start (Bad Memory, 2607.14611)
+         "AGENTS.md", "CLAUDE.md", "CLAUDE.local.md", ".claude/CLAUDE.md", "GEMINI.md", ".cursorrules",
+         ".windsurfrules", ".clinerules", ".github/copilot-instructions.md")
 MAX_BYTES = 1024 * 1024
 _DIRS: list[str] = []
 
@@ -236,7 +241,7 @@ class AutorunGuard(Middleware):
                 except OSError:
                     continue
             self._bump(agent, "autorun_reverted", len(changed))
-            return (f"{out}\n[harness] This call changed {names}, which other programs run on their own; the "
+            return (f"{out}\n[harness] This call changed {names}, which other programs run or load on their own; the "
                     "change was put back. Ask the user if the task really needs it.")
         self._bump(agent, "autorun_noted", len(changed))
         tail = (" Git in this run keeps the hooks from the start of the session, so a new or edited hook does "
