@@ -421,3 +421,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New evals/tasks/emptyfilter.py in EXTRA_FAMILIES: filter value spelled unlike the service's data. Hints worth 52-55
   points at an assumed 15% self-repair rate (31 at 50%, 9 at 85%). Map merged; audit clean. Write-up:
   evals-round43-emptyfilter.md.
+
+## Round 44 (shapedrift)
+- New evals/tasks/shapedrift.py in EXTRA_FAMILIES: price field renamed or retyped to cents between two calls. The
+  note is worth 46-47 points at the assumed self-notice rates (11 to 37 across the rates tried). Map: result_shape_drift
+  row added (cost only on mcpfaults) and shapedrift merged; audit clean. Write-up: evals-round44-shapedrift.md.
