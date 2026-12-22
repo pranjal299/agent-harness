@@ -620,3 +620,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   arguments (so the first send and a retry share it); after a timeout/reset/5xx on a key-less write, an identical
   retry is held once until the service is read. Bench duplicates 4 -> 0 (dev), 8 -> 0 (held-out, run once), no
   needless holds. tests/test_tools_taint.py ScopedApprovalTest now also turns this flag off. tools-round118.md.
+
+## Round 119
+- New flag empty_result_value_hints (default on): when an outside read comes back empty, its string filter values
+  are compared with values the same service returned earlier; a near spelling ("In Progress" vs in_progress) is
+  named, else up to 10 seen values are listed. Bench wrong "none" answers 4 -> 0 dev, 4 -> 0 held-out (run once), 0
+  misleading spelling hints. Ablation identical. tools-round119.md.
