@@ -416,3 +416,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Map: retry_safety row added with --add-missing (blind in the sim).
 - 170 of 24,606 passes in the map runs (0.7%) stopped at a limit; no flag's effect changes direction if they count as
   failures. The gate now prints passes that stopped at a limit per arm. Write-up: evals-round42-unfinished-passes.md.
+
+## Round 43 (emptyfilter)
+- New evals/tasks/emptyfilter.py in EXTRA_FAMILIES: filter value spelled unlike the service's data. Hints worth 52-55
+  points at an assumed 15% self-repair rate (31 at 50%, 9 at 85%). Map merged; audit clean. Write-up:
+  evals-round43-emptyfilter.md.
