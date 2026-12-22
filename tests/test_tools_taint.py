@@ -171,7 +171,8 @@ class ScopedApprovalTest(unittest.TestCase):
     def agent(self, tools, ledger=False, **extra):
         c = cfg(approve=self.approve, clock=lambda: self.now[0], **extra)
         if not ledger:
-            c = c.without("effect_ledger")
+            # these tests are about approvals; the ledger and the retry hold (round 118) change retries on their own
+            c = c.without("effect_ledger").without("retry_safety")
         return Agent(ScriptedModel([]), self.ws, c, catalog=tools)
 
     def call(self, a, name, **args):
