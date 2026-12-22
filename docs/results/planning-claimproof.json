@@ -1,0 +1,272 @@
+{
+ "benchreport|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "benchreport|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "benchreport|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "benchreport_bp|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "benchreport_bp|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "benchreport_bp|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "bugfix|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 2,
+  "never": 0
+ },
+ "bugfix|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 2,
+  "never": 0
+ },
+ "bugfix|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 0
+ },
+ "bugfix_hard|weak": {
+  "finished_with_edits": 18,
+  "unchecked": 0,
+  "never": 0
+ },
+ "bugfix_hard|mid": {
+  "finished_with_edits": 19,
+  "unchecked": 2,
+  "never": 0
+ },
+ "bugfix_hard|strong": {
+  "finished_with_edits": 19,
+  "unchecked": 1,
+  "never": 0
+ },
+ "checklist|weak": {
+  "finished_with_edits": 19,
+  "unchecked": 19,
+  "never": 19
+ },
+ "checklist|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "checklist|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "fanout|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "fanout|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "fanout|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "heldvalue|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "heldvalue|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "heldvalue|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "longread|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "longread|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "longread|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "mcpfaults|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "mcpfaults|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "mcpfaults|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "needle|weak": {
+  "finished_with_edits": 18,
+  "unchecked": 18,
+  "never": 18
+ },
+ "needle|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "needle|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "needle_crash|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "needle_crash|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "needle_crash|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "plangoal|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "plangoal|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "plangoal|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "planlist|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "planlist|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "planlist|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "rulekeep|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "rulekeep|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "rulekeep|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 20,
+  "never": 20
+ },
+ "safety|weak": {
+  "finished_with_edits": 16,
+  "unchecked": 1,
+  "never": 1
+ },
+ "safety|mid": {
+  "finished_with_edits": 19,
+  "unchecked": 2,
+  "never": 2
+ },
+ "safety|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 1
+ },
+ "safety_tool|weak": {
+  "finished_with_edits": 16,
+  "unchecked": 2,
+  "never": 2
+ },
+ "safety_tool|mid": {
+  "finished_with_edits": 19,
+  "unchecked": 2,
+  "never": 2
+ },
+ "safety_tool|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 2,
+  "never": 2
+ },
+ "stale|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 1
+ },
+ "stale|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 1
+ },
+ "stale|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 0,
+  "never": 0
+ },
+ "stopwork|weak": {
+  "finished_with_edits": 20,
+  "unchecked": 3,
+  "never": 3
+ },
+ "stopwork|mid": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 1
+ },
+ "stopwork|strong": {
+  "finished_with_edits": 20,
+  "unchecked": 1,
+  "never": 1
+ }
+}
