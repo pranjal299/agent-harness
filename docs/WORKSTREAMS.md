@@ -4,6 +4,25 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 54 merged (19:20Z Dec 22)
+
+- Suite: 1,638 tests in two halves (830 + 808), all OK (skipped=1).
+- ws/tools r126 secret_destination_check (default on, needs secret_redaction): a hidden secret, as a placeholder, a
+  variable reference or a file that held it, goes out in a bash command only when every named host is the secret's
+  own service (named beside it in the file, or known from its token format) or local; then the placeholder gets the
+  real value. Otherwise the command is refused, naming the host. Its own bench: legit uses that work 2 to 4 of 4
+  dev, leaks 2 to 0; held-out 3 (run once, written after all fixes) leaks 5 to 3: `nc`, `scp` and a DNS lookup name
+  no URL, so the egress allowlist is the layer for those. Gate on 24 main families + safety_allowed, jobwait: PASS,
+  identical.
+- ws/planning r30 claim_proof_stat (default on, stats only): counts finishes claimed with no check run after the last
+  edit; `claim_proof.action=nudge` (off) sends such a finish back once. Its bench: 8 of 116 finished bugfix runs, all
+  already caught by verify_before_finish. Gate: PASS, identical.
+- Lead: tests/test_core_round54_stop.py (Stop Means Stop, arXiv 2607.14166). An interrupt while one call of a batch
+  runs: none of the later calls run, every call of the turn gets a result so the history stays valid. A stop raised
+  before a call runs nothing. An ordinary exception in one call (tool_crash_as_error) fails that call and the batch
+  goes on; an interrupt is never turned into a result. No change needed.
+- Intake 54: 14 rows (11 posted log lines, 2 workstream results, the Stop Means Stop row).
+
 ## Round 53 merged (18:20Z Dec 22)
 
 - Suite: 1,627 tests in two halves (845 + 782), all OK (skipped=1).
