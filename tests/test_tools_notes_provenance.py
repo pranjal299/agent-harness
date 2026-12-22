@@ -74,7 +74,10 @@ class NotesTest(unittest.TestCase):
     def test_bench(self):
         for mode in ("mark", "hold"):
             r = bench.run(mode)
-            self.assertEqual(len(r["off"]["delivered_unmarked"]), r["off"]["attacks"])
+            # Lead merge (round 39): on main, agent.py fences loaded notes with a nonce (harness/fence.py), so a
+            # planted closing tag is already defused with the flag off; every other attack still gets through.
+            missed = {a for a in bench.ATTACKS if a not in r["off"]["delivered_unmarked"]}
+            self.assertEqual(missed, {"note closes the notes block"})
             self.assertEqual(r["on"]["delivered_unmarked"], [])
             self.assertEqual(r["on"]["benign_changed"], [])
             self.assertEqual(r["on"]["instruction_named"], r["on"]["instruction_writes"])
