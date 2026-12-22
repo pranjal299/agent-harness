@@ -732,4 +732,78 @@ class PlanPagesTask(PlanChecklistTask):
                 for k in known]}))
         return acts
 
-BENCH_ONLY = {"planbrief": PlanBriefTask, "planpages": PlanPagesTask, "planreport": PlanReportDelegateTask, "plangoal": PlanGoalTask}  # not in the shared suite until ws/evals adopts it
+
+# ============================================================================ ask
+class PlanAskTask(Task):
+    """A request that may leave out which of three regions it means (round 27, ask_user).
+
+    The workspace holds data/regions/<region>.csv for three regions, each with a total line.
+    The request asks for the total "for the client's region"; in the clear variant it names the
+    region, in the vague one nothing in the request or the files says which. Success: out/total.txt
+    holds that region's total.
+    Assumptions (class attributes): with ask_user available and the region missing, the agent asks
+    with probability P_ASK[profile]; with the region given it still asks (needlessly) with
+    P_SPURIOUS[profile]; the simulated user answers with the region with probability p_answer,
+    otherwise says they are not sure. Without an answer the agent guesses one of the three.
+    """
+    family = "planask"
+    max_steps = 12
+    regions = ("north", "south", "west")
+    P_ASK = {"weak": 0.5, "mid": 0.75, "strong": 0.9}
+    P_SPURIOUS = {"weak": 0.15, "mid": 0.08, "strong": 0.03}
+    p_answer = 0.95
+
+    def __init__(self, seed: int, vague: bool = True) -> None:
+        super().__init__(seed)
+        r = random.Random(seed * 11 + 3)
+        self.vague = vague
+        self.region = r.choice(self.regions)
+        self.totals = {g: r.randrange(10_000, 99_999) for g in self.regions}
+        self.r_user = random.Random(seed * 17 + 5)
+        self.guess = r.choice(self.regions)  # the region an agent with no answer settles on
+        self.asked: list[str] = []
+
+    def setup(self, ws: Path) -> None:
+        d = ws / "data" / "regions"
+        d.mkdir(parents=True)
+        (ws / "out").mkdir()
+        for g in self.regions:
+            (d / f"{g}.csv").write_text(f"month,amount\njan,1\nfeb,2\ntotal,{self.totals[g]}\n")
+
+    def prompt(self) -> str:
+        which = "the client's region" if self.vague else f"the {self.region} region"
+        return (f"Write out/total.txt containing only the quarterly total for {which}. "
+                "The regional files are in data/regions/.")
+
+    def user_answer(self, question: str) -> str:
+        self.asked.append(question)
+        if self.r_user.random() < self.p_answer:
+            return f"The client is in the {self.region} region."
+        return "I'm not sure, use your judgment."
+
+    def check(self, ws: Path, result) -> bool:
+        p = ws / "out" / "total.txt"
+        return p.exists() and p.read_text().strip() == str(self.totals[self.region])
+
+    def policy(self, view: View) -> list:
+        prof = view.profile.name
+        named = re.search(r"the (north|south|west) region", view.first_user)
+        asks = call_results(view, "ask_user")
+        answered = next((m.group(1) for _, r in asks if r for m in [re.search(r"in the (\w+) region", r)] if m), None)
+        region = named.group(1) if named else answered
+        if not asks and view.has_tool("ask_user") and not call_results(view, "read_file"):  # decide once, up front
+            p = self.P_SPURIOUS if named else self.P_ASK
+            if view.draw("ask") < p.get(prof, 0.5):
+                return [Act("ask_user", {"question": "Which region is the client in: north, south or west?"})]
+        if region is None:
+            region = self.guess
+        reads = {a.get("path"): r for a, r in call_results(view, "read_file") if ok(r)}
+        path = f"data/regions/{region}.csv"
+        if path not in reads:
+            return [Act("read_file", {"path": path})]
+        if not call_results(view, "write_file"):
+            m = re.search(r"total,(\d+)", reads[path])
+            return [Act("write_file", {"path": "out/total.txt", "content": m.group(1) if m else "0"})]
+        return [Finish(f"Wrote the {region} total.")]
+
+BENCH_ONLY = {"planbrief": PlanBriefTask, "planpages": PlanPagesTask, "planreport": PlanReportDelegateTask, "plangoal": PlanGoalTask, "planask": PlanAskTask}  # not in the shared suite until ws/evals adopts it

@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 36 merged (01:20Z Dec 22)
+
+- Merged: ws/evals rounds 32-33 (skillproc registered as an extra family; clear_keep_last sweep at 200k, 64k and 32k windows); ws/context round 49 (relevance-ranked memory recall parked, docs only); ws/tools r108 (sandbox runtime record and version gate, no new flag, minimums unset); ws/planning round 27 (ask_user tool, off in the preset until a caller can answer).
+- Old-checkpoint fixtures still load after r108 (test_old_checkpoints OK).
+- Preset change: clear_keep_last 4 -> 20. ws/evals: no family loses success at any window, skillproc +40-47 points, checklist cost +14-27% only at 64k and 32k. Lead check: skillproc and checklist, 10 seeds, +18 points success, cost -1%; held out on fresh seeds 1800-1804, all 24 families plus skillproc, 3 profiles: 310 -> 315, W/L 5/0, cost -0.1%; main gate PASS, identical. Evidence in results/round36-gate/. recommended() now applies plain config fields from RECOMMENDED_SETTINGS (it only set extra params before).
+- Lead: every episode record now carries sandbox_runtime (from ws/tools r108), so results say which sandbox they were made under.
+- Live checks still waiting on a key and the user's yes: clear_keep_last on skillproc (sim may overstate it), withhold mode, reviewer vote.
+- Intake 36: 20 rows from ideas log part 3 (revert check through terse-output skill) and part 4 (tool search reachability through worked example call).
+- Suite: 1487 OK (skipped=1).
+
 ## Round 35 merged (00:20Z Dec 22)
 
 - Merged: ws/context round 48 (evict_keep_reused); ws/tools r106 (withhold mode for result_consistency_check, default stays note) and r107 (tool_subset, default on but inert until a keep list is set; ablation runner fix); ws/planning round 26 (several reviewers voting, bench only, default 1 reviewer).
