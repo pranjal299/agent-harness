@@ -4,6 +4,25 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 52 merged (17:20Z Dec 22)
+
+- Suite: 1,616 tests in two halves (806 + 810), all OK (skipped=1).
+- ws/tools r124 list_shape_repair (default on): a string with commas sent for a list parameter is split only when
+  every part is plainly one item (enum member, number, email, date, uuid, ip...) or the description says the values
+  are comma-separated; otherwise refused with a hint, where strict_schema used to wrap it silently as one item. Its
+  own bench: silent wrong values 4 to 0 dev, 3 to 0 held-out (run once). Gate on all 24 main families + emptyfilter,
+  shapedrift: PASS, identical.
+- ws/context r61: raw-log search candidate triaged (docs). ws/planning: main sync.
+- Lead: tests/test_core_round52_error_flag.py (arXiv 2612.10809: error flags lost in tool-result adapters). Missing
+  file, unknown tool, invalid arguments, a tool's ToolError and an MCP isError result all arrive marked: stored
+  message error, Anthropic tool_result is_error, OpenAI tool content opening with "Error:" (the chat format has no
+  error field). Successful calls are not marked. No change needed.
+- Noted while testing, not changed: a tool that raises something other than ToolError, KeyError, TypeError or
+  ValueError (a RuntimeError or OSError from its own code) ends the whole run, with a paired history. That was the
+  round 27 choice for harness bugs; an outside client's OSError is not a harness bug, so this is a candidate for
+  turning into a marked error result. Needs its own gate (crash families).
+- Intake 52: 16 rows (15 posted log lines, ws/tools result).
+
 ## Round 51 merged (16:20Z Dec 22)
 
 - Suite: 1,611 tests in two halves (786 + 825), all OK (skipped=1).
