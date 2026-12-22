@@ -930,3 +930,70 @@ class InertCheckTest(unittest.TestCase):
         self.assertIsNone(mw.baseline)
         mw.load_state({"baseline": True, "refused": False})
         self.assertTrue(mw.baseline)
+
+
+class RunBudgetTest(unittest.TestCase):
+    """Round 29: one spend limit for the run and its helpers, reserved before each call."""
+
+    def test_stops_before_a_call_it_cannot_cover(self):
+        from harness.planning.run_budget import worst_case
+        script = [[call("write_file", path=f"f{i}.txt", content="x")] for i in range(20)]
+        script.append([call("finish", summary="done")])
+        cfg = HarnessConfig.full().with_("run_budget")
+        cfg.extra.update({"run_budget.usd": 0.05, "run_budget.reserve_output": "max"})
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("write files")
+        self.assertFalse(res.finished)
+        self.assertTrue(res.error.startswith("BudgetStop: budget:"))
+        self.assertLessEqual(res.stats["budget_spent"], 0.05)
+        self.assertEqual(res.stats["budget_stops"], 1)
+
+    def test_posthoc_can_pass_the_limit(self):
+        script = [[call("write_file", path=f"f{i}.txt", content="x")] for i in range(20)]
+        script.append([call("finish", summary="done")])
+        cfg = HarnessConfig.full().with_("run_budget")
+        cfg.extra.update({"run_budget.usd": 0.002, "run_budget.mode": "posthoc"})
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("write files")
+        self.assertFalse(res.finished)
+        self.assertGreater(res.stats["budget_spent"], 0.002)
+
+    def test_parallel_callers_cannot_all_pass_the_check(self):
+        # eight helpers ask at once: reservations admit only what fits; a plain spend check admits all
+        import threading
+        from harness.planning.run_budget import Ledger
+        led, barrier, admitted = Ledger(1.0), threading.Barrier(8), []
+
+        def worker():
+            barrier.wait()
+            if led.reserve(0.3):
+                admitted.append(1)
+                led.settle(0.3, 0.3)
+        ts = [threading.Thread(target=worker) for _ in range(8)]
+        [t.start() for t in ts]
+        [t.join() for t in ts]
+        self.assertEqual(len(admitted), 3)
+        self.assertLessEqual(led.spent, 1.0)
+
+    def test_helpers_share_the_ledger_and_spawns_stop_in_wind_down(self):
+        from harness.planning.run_budget import Ledger, RunBudget
+        cfg = HarnessConfig.full().with_("run_budget")
+        cfg.extra["run_budget.usd"] = 1.0
+        agent = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock())
+        mw = RunBudget(agent)
+        mw.on_start(agent)
+        self.assertIs(agent.run_budget_ledger, mw.ledger)
+        child = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock(), depth=1)
+        child.run_budget_ledger = mw.ledger
+        cmw = RunBudget(child)
+        cmw.on_start(child)
+        self.assertIs(cmw.ledger, mw.ledger)
+        mw.ledger.settle(0.0, 0.9)
+        from harness.types import ToolCall
+        self.assertIn("budget is nearly used", mw.before_tool(agent, ToolCall("c1", "spawn_subagents", {})))
+        self.assertIsNone(mw.before_tool(agent, ToolCall("c2", "read_file", {})))
+        self.assertTrue(any("budget is left" in n for n in mw.tail_notes(agent)))
+
+    def test_off_without_a_limit(self):
+        cfg = HarnessConfig.full().with_("run_budget")
+        res = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock()).run("t")
+        self.assertTrue(res.finished)
+        self.assertNotIn("budget_spent", res.stats)

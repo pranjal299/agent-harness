@@ -1,0 +1,198 @@
+{
+ "median_unlimited": {
+  "planfan": 0.15004095,
+  "bugfix_hard": 0.104954925
+ },
+ "planfan|0.5|posthoc": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 1.0,
+  "worst_over": 0.14303519061583558,
+  "unused": -0.09729275526526253,
+  "spend_ratio": 1.0972927552652625
+ },
+ "planfan|0.5|reserve": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.13824270194614774,
+  "spend_ratio": 0.8617572980538523
+ },
+ "planfan|0.5|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.8162421687549987,
+  "spend_ratio": 0.18375783124500134
+ },
+ "planfan|0.75|posthoc": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 1.0,
+  "worst_over": 0.10072468919675459,
+  "unused": -0.06865981374021375,
+  "spend_ratio": 1.0686598137402137
+ },
+ "planfan|0.75|reserve": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.11308041784041735,
+  "spend_ratio": 0.8869195821595827
+ },
+ "planfan|0.75|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.5453410171419432,
+  "spend_ratio": 0.4546589828580569
+ },
+ "planfan|1.0|posthoc": {
+  "success": 0.65,
+  "stopped": 0.35,
+  "over": 0.5,
+  "worst_over": 0.07322365220173133,
+  "unused": -0.041567257330615295,
+  "spend_ratio": 0.9758407202031445
+ },
+ "planfan|1.0|reserve": {
+  "success": 0.08333333333333333,
+  "stopped": 0.9166666666666666,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.0862148952013723,
+  "spend_ratio": 0.9067005351870489
+ },
+ "planfan|1.0|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.404906425577009,
+  "spend_ratio": 0.595093574422991
+ },
+ "planfan|1.5|posthoc": {
+  "success": 0.9666666666666667,
+  "stopped": 0.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.0,
+  "spend_ratio": 0.6780309338357157
+ },
+ "planfan|1.5|reserve": {
+  "success": 0.9666666666666667,
+  "stopped": 0.016666666666666666,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.06496883067257331,
+  "spend_ratio": 0.6778973256139447
+ },
+ "planfan|1.5|reserve, full allowance": {
+  "success": 0.5833333333333334,
+  "stopped": 0.4166666666666667,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.2801457471529941,
+  "spend_ratio": 0.6622840363279289
+ },
+ "bugfix_hard|0.5|posthoc": {
+  "success": 0.03333333333333333,
+  "stopped": 1.0,
+  "over": 1.0,
+  "worst_over": 0.42684795243630513,
+  "unused": -0.16313989938449222,
+  "spend_ratio": 1.1631398993844921
+ },
+ "bugfix_hard|0.5|reserve": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.8389723116794024,
+  "spend_ratio": 0.16102768832059758
+ },
+ "bugfix_hard|0.5|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.8389723116794024,
+  "spend_ratio": 0.16102768832059758
+ },
+ "bugfix_hard|0.75|posthoc": {
+  "success": 0.2833333333333333,
+  "stopped": 0.8166666666666667,
+  "over": 0.8833333333333333,
+  "worst_over": 0.21554004268509597,
+  "unused": -0.09743237378288891,
+  "spend_ratio": 1.0657418440977693
+ },
+ "bugfix_hard|0.75|reserve": {
+  "success": 0.1,
+  "stopped": 0.95,
+  "over": 0.1,
+  "worst_over": 0.08212244016464254,
+  "unused": 0.08373770730754926,
+  "spend_ratio": 0.909037806799126
+ },
+ "bugfix_hard|0.75|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.8413613179023324,
+  "spend_ratio": 0.15863868209766757
+ },
+ "bugfix_hard|1.0|posthoc": {
+  "success": 0.7166666666666667,
+  "stopped": 0.38333333333333336,
+  "over": 0.5,
+  "worst_over": 0.10648563670144351,
+  "unused": -0.0658362900870559,
+  "spend_ratio": 0.9361476108808536
+ },
+ "bugfix_hard|1.0|reserve": {
+  "success": 0.4166666666666667,
+  "stopped": 0.7,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.1121206367354717,
+  "spend_ratio": 0.8428906436091658
+ },
+ "bugfix_hard|1.0|reserve, full allowance": {
+  "success": 0.0,
+  "stopped": 1.0,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.6846904625792006,
+  "spend_ratio": 0.31530953742079937
+ },
+ "bugfix_hard|1.5|posthoc": {
+  "success": 0.9666666666666667,
+  "stopped": 0.05,
+  "over": 0.05,
+  "worst_over": 0.05347673916357554,
+  "unused": -0.044340096041465715,
+  "spend_ratio": 0.6664893414299508
+ },
+ "bugfix_hard|1.5|reserve": {
+  "success": 0.95,
+  "stopped": 0.1,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.09893668377458198,
+  "spend_ratio": 0.6612571777021191
+ },
+ "bugfix_hard|1.5|reserve, full allowance": {
+  "success": 0.18333333333333332,
+  "stopped": 0.9166666666666666,
+  "over": 0.0,
+  "worst_over": 0.0,
+  "unused": 0.5079927553136938,
+  "spend_ratio": 0.48593057637583215
+ }
+}

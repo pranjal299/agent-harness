@@ -84,6 +84,7 @@ Every flag that full() leaves off must be in one of the two lists; tests/test_re
 checks it, so this docstring cannot claim a flag is on when it is not.
 """
 RECOMMENDED_OFF: tuple[str, ...] = (
+    "run_budget",  # ws/planning round 29: needs a limit from the caller (run_budget.usd)
     "inert_check",  # ws/planning round 28: one extra run of the check per task; records unverified finishes
     "ask_user",  # ws/planning round 27: needs a caller that can answer; off unless the caller sets agent.user_answer
     "batched_clearing",  # lead round 17: off saves 2-8% cost on seven families, no success change (see docstring)
