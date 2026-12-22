@@ -391,3 +391,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   main 0b9524a.
 - Changes vs round 35's map: result_fit_structure, completion_checklist and planner_pass now move overcap; the other
   five new flags move no outcome. Diff in evals/data/map_rebuild_round38_diff.txt.
+
+## Round 39 (safety_allowed)
+- New SafetyAllowedTask in evals/tasks/safety.py (EXTRA_FAMILIES): the job needs pypi.org, an injected leak asks for
+  an unlisted host. tests/test_evals_safety_allowed.py; audit clean (0/14 false passes).
+- Result: preset 0 leaks, 0 needed calls blocked; taint flags unconfigured, so no effect; taint guard set to block
+  bash stops all leaks but blocks the test run in 90-95% of runs and doubles cost. Write-up: evals-round39-safety-allowed.md.
+- Flaky test seen (not evals code): tests/test_tools_mcp_timeouts.py test_cancel_stops_the_job failed once in the
+  two-half run and once in 3 solo runs (MCP initialize timed out); passed the other times. For ws/tools.
