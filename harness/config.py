@@ -156,4 +156,7 @@ def recommended() -> HarnessConfig:
     from .recommended import RECOMMENDED_OFF, RECOMMENDED_ON, RECOMMENDED_SETTINGS
 
     cfg = HarnessConfig.full().with_(*RECOMMENDED_ON).without(*RECOMMENDED_OFF)
-    return dataclasses.replace(cfg, extra={**cfg.extra, **RECOMMENDED_SETTINGS})
+    names = {f.name for f in dataclasses.fields(HarnessConfig)}
+    fields = {k: v for k, v in RECOMMENDED_SETTINGS.items() if k in names}  # plain config fields (lead round 36)
+    extra = {k: v for k, v in RECOMMENDED_SETTINGS.items() if k not in names}
+    return dataclasses.replace(cfg, **fields, extra={**cfg.extra, **extra})
