@@ -265,6 +265,8 @@ def main(argv=None) -> None:
     a = ap.parse_args(argv)
     if a.families == "auto":
         fams, notes = families_for(a.baseline, a.candidate)
+        from evals.sensitivity import staleness
+        notes = [f"stale map: {n}" for n in staleness(base=a.baseline)] + notes
         print("families: " + ",".join(fams))
         for n in notes:
             print("note: " + n)

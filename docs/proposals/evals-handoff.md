@@ -366,3 +366,15 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Renamed the evals skills task to skillrelease (ws/context's task on main is skillproc); registered both in
   EXTRA_FAMILIES (lead ask). keep_last=20 on today's preset: skillproc no change, +19% cost; skillrelease +38-47.
   Write-up: evals-round34-skill-tasks.md.
+
+## Round 35 (stale gate map)
+- Rebuilt the sensitivity map the gate reads on today's preset, 27 families, 2 seeds (27,378 runs). The old one lacked
+  12 flags and 3 families; 16 flags now move extra families; 14 one-flag-off gate runs would pick different families.
+- Map meta stores a preset fingerprint; evals.sensitivity.staleness() and "stale map:" notes in the gate.
+  Write-up: evals-round35-map-staleness.md.
+
+## Round 36 (overcap)
+- New evals/tasks/overcap.py in EXTRA_FAMILIES (lead ask): value after a long list in one MCP result, decoys, a
+  section option. tests/test_evals_overcap.py.
+- Result: -result_fit_structure -26 to -30 points (decoys 25-28%), +16% cost; no cap or no shaping keeps success but
+  costs 1.5x and 2.4x. Write-up: evals-round36-overcap.md.
