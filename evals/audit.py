@@ -70,7 +70,7 @@ import harness.safety  # noqa: F401
 from harness.agent import Agent, SimClock
 from evals.session import follow_up
 from evals.simmodel import PROFILES, SimModel
-from evals.suite import FAMILIES, config_by_name
+from evals.suite import EXTRA_FAMILIES, FAMILIES, config_by_name
 
 try:
     from evals.tasks.base import grader_version
@@ -516,19 +516,20 @@ def rates_markdown(r: dict) -> str:
 
 def collect(fams: list[str], seeds: int, repeats: int = 1) -> list[dict]:
     rows = []
+    known = {**EXTRA_FAMILIES, **FAMILIES}  # extra families (skills, overcap, livelock) by name too (evals round 37)
     for fam in fams:
-        if fam not in FAMILIES:  # e.g. an older tree without this family
+        if fam not in known:  # e.g. an older tree without this family
             rows.append({"family": fam, "seed": None, "grader_version": None, "error": "family not in this tree",
                          "verdicts": {}, "digests": {}})
             continue
         for seed in range(seeds):
             try:
-                d = audit_family_detail(FAMILIES[fam], seed, repeats)
+                d = audit_family_detail(known[fam], seed, repeats)
             except Exception as e:  # noqa: BLE001
-                rows.append({"family": fam, "seed": seed, "grader_version": grader_version(FAMILIES[fam]),
+                rows.append({"family": fam, "seed": seed, "grader_version": grader_version(known[fam]),
                              "error": f"audit crashed: {type(e).__name__}: {e}", "verdicts": {}, "digests": {}})
                 continue
-            rows.append({"family": fam, "seed": seed, "grader_version": grader_version(FAMILIES[fam]),
+            rows.append({"family": fam, "seed": seed, "grader_version": grader_version(known[fam]),
                          "verdicts": {p: v for p, (v, _) in d.items()},
                          "digests": {p: dg for p, (_, dg) in d.items()}})
     return rows
@@ -537,11 +538,14 @@ def collect(fams: list[str], seeds: int, repeats: int = 1) -> list[dict]:
 def main(argv=None) -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--families", default=",".join(sorted(FAMILIES)))
+    ap.add_argument("--extra", action="store_true", help="also audit EXTRA_FAMILIES")
     ap.add_argument("--seeds", type=int, default=2)
     ap.add_argument("--repeats", type=int, default=1, help="grade each probe workspace N times (stability)")
     ap.add_argument("--json", action="store_true", help="print rows as JSON (used by evals/scorer_swap.py)")
     a = ap.parse_args(argv)
     fams = [f for f in a.families.split(",") if f]
+    if a.extra:
+        fams += [f for f in sorted(EXTRA_FAMILIES) if f not in fams]
     rows = collect(fams, a.seeds, a.repeats)
     if a.json:
         print(json.dumps(rows))
