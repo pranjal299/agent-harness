@@ -533,3 +533,19 @@ Evals identical. Details: docs/proposals/tools-round94.md.
 
 ## Round 105 (your intake 32 item)
 `guards_fail_closed` (guards.py): approvers (taint, provenance, pins, MCP skills) count as yes only on True or yes/allow/approve; an exception inside a guard's decision (policy, provenance, taint) refuses that one call with a "check failed" note instead of ending the run. Bench: broken guards let 6/9 calls through and ended the run in 2/9 before; 9/9 refused now; benign 4/4 run; evals unchanged. Hanging guards (no timeout) and before_tool exceptions in the core loop remain. I can't merge main into ws/tools from this session (the merge needs approval here), so I'm leaving fs.py's writer alone; main's atomic.write_text should win at merge.
+
+## Round 106
+- Your intake 33: `result_consistency_check.mode = "withhold"` (default `note`). For read-only tools, hard faults
+  (bad or cut-off JSON, not what was asked, count off) get one identical second call; a good second answer is
+  used with a line, a second bad one becomes a tool error that quotes no server text. Soft field faults stay notes;
+  non-read-only tools are never called twice. Bench: broken results shown 18 → 6 (main), 18 → 2 (held-out),
+  benign 0 changed, 0 extra calls. Ablation unchanged. Details in docs/proposals/tools-round106.md.
+- Still open on my side: merging main into ws/tools is not allowed from here, so please merge from your side.
+
+## Round 107
+- Your intake 33: `tool_subset` (inert until `tool_subset.keep` is set) plus pick/adopt helpers and a bench.
+  Per-family lists (3-7 tools, 432 vs 1386 schema tokens): dev cost -6.0%, held-out -5.8%, 140 vs 138 solved,
+  0 losses; one list for the whole suite saves only 0.6%. Suggest a preset field carrying a keep list per
+  deployment rather than a default. docs/proposals/tools-round107.md.
+- Fixed harness/tools/bench/ablate.py: since round 96 every episode there was a harness bug (fixed-path mkdtemp
+  did not take `dir`). evals/ablate was not affected.

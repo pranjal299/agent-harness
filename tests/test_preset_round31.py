@@ -15,6 +15,10 @@ class PresetRound31(unittest.TestCase):
         self.assertEqual(param(recommended(), "clear_skip_tools"), "load_skill")
         self.assertEqual(param(HarnessConfig.full(), "clear_skip_tools"), "")
 
+    def test_reused_results_are_kept_in_recommended(self):  # lead round 35
+        self.assertIs(param(recommended(), "evict_keep_reused"), True)
+        self.assertIs(param(HarnessConfig.full(), "evict_keep_reused"), False)
+
 
 if __name__ == "__main__":
     unittest.main()

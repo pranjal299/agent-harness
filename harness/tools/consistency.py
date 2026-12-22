@@ -28,6 +28,13 @@ Checks, on the raw result of MCP and other external tools (before shaping or tru
 The note is a line after the result; nothing is changed or turned into an error, since a strange result
 can still be the right one. `result_consistency_check.tools` adds tools by glob.
 
+`result_consistency_check.mode = "withhold"` (round 106, the lead's intake 33): for a read-only tool, a result
+that is not valid JSON, not what was asked, or does not add up is not shown as data. The call is made once
+more; if the second answer passes, it is used with a line saying the first was broken; if it is broken too,
+the call returns an error naming the problem, so the model cannot read a cut-off or wrong-page answer as fact.
+Missing or retyped fields stay notes. Tools that are not read-only always get the note (a second call could
+repeat an effect, and withholding would hide that it ran). Stats consistency_retries, consistency_withheld.
+
 Stats: consistency_notes, consistency_<kind>.
 Bench: harness/tools/bench/result_consistency.py.
 """
@@ -39,7 +46,7 @@ import re
 
 from ..config import register_flag
 from ..middleware import Middleware, register
-from .base import registry_unchanged
+from .base import ToolError, registry_unchanged
 
 FLAG = register_flag("result_consistency_check", "Add one line to an MCP or external tool result that is cut off or "
                      "not valid JSON, is about a different id/page/filter than the call asked for, has a count that "
@@ -163,6 +170,19 @@ def count_mismatch(obj) -> str | None:
     return None
 
 
+def _why(notes: list[str]) -> str:
+    parts = []
+    for n in notes[:2]:
+        body = n.split(": ", 1)[-1]
+        first = body.split(". ", 1)[0].rstrip(".")  # first sentence only: the advice that follows is for notes
+        # The reason goes into a harness error, outside the untrusted-data wrapper, so it quotes no server text:
+        # parentheses (which hold the cut-off tail) go, and quoted values become a placeholder.
+        first = re.sub(r"\s*\([^()]*\)", "", first)
+        first = re.sub(r"'[^']*'|\"[^\"]*\"", "a value", first)
+        parts.append(first[:160])
+    return "; ".join(parts) or "no detail"
+
+
 def _kind(v) -> str:
     if v is None:
         return "null"
@@ -179,6 +199,9 @@ class ResultConsistency(Middleware):
         super().__init__(agent)
         g = agent.config.extra.get("result_consistency_check.tools") or ()
         self.globs = [g] if isinstance(g, str) else list(g)
+        self.mode = agent.config.extra.get("result_consistency_check.mode", "note")
+        if self.mode not in ("note", "withhold"):
+            raise ValueError("result_consistency_check.mode must be 'note' or 'withhold'")
         self.seen: dict[tuple, list[dict[str, str]]] = {}
         self.pending: list[str] = []
         self.args: dict = {}
@@ -217,9 +240,39 @@ class ResultConsistency(Middleware):
                     self.pending = self.check(agent, name, args, out)
             except Exception:  # noqa: BLE001 - a check must never break a result
                 self.pending = []
+            if self.mode == "withhold" and self._hard(self.pending) and self._read_only(agent, name):
+                first = self.pending
+                out2 = orig(ctx, args)  # one more try: a cut-off or wrong page is often a passing fault
+                agent.stats["consistency_retries"] = agent.stats.get("consistency_retries", 0) + 1
+                try:
+                    again = self.check(agent, name, args, out2) if isinstance(out2, str) else []
+                except Exception:  # noqa: BLE001
+                    again = []
+                if not self._hard(again):
+                    self.pending = again + ["The first answer to this call was broken (" + _why(first) +
+                                            "); this is the answer to a second, identical call."]
+                    return out2
+                agent.stats["consistency_withheld"] = agent.stats.get("consistency_withheld", 0) + 1
+                self.pending = []
+                raise ToolError(f"{name} returned a result that looks broken twice in a row, so it was withheld "
+                                f"rather than shown as data: {_why(again)}.",
+                                "Try other arguments or another tool, or tell the user this source is giving "
+                                "broken answers. Do not fill in what the result should have said.")
             return out
         fn.__wrapped__ = orig
         return fn
+
+    @staticmethod
+    def _hard(notes: list[str]) -> bool:
+        """Broken in a way a second look can't fix by reading: not JSON, not what was asked, or not adding up.
+        A field missing or changing type is a softer signal and stays a note."""
+        return any(n.startswith(("This result may be broken", "This result may not be what was asked",
+                                 "This result does not add up")) for n in notes)
+
+    @staticmethod
+    def _read_only(agent, name: str) -> bool:
+        t = agent.registry.get(name)
+        return bool(t is not None and getattr(t, "read_only", False))
 
     def _bump(self, agent, kind: str) -> None:
         st = agent.stats

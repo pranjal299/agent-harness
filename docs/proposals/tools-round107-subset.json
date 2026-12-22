@@ -1,0 +1,238 @@
+{
+ "global_keep": [
+  "bash",
+  "call_tool",
+  "crm_search_customers",
+  "edit_file",
+  "finish",
+  "get_runbook",
+  "grep",
+  "list_dir",
+  "note",
+  "orders_list",
+  "orders_refund",
+  "read_file",
+  "read_notes",
+  "run_code",
+  "search_tools",
+  "spawn_subagent",
+  "spawn_subagents",
+  "start_service",
+  "todo_write",
+  "write_file"
+ ],
+ "per_family_keep": {
+  "benchreport": [
+   "bash",
+   "finish",
+   "list_dir",
+   "note",
+   "read_file",
+   "read_notes",
+   "write_file"
+  ],
+  "benchreport_bp": [
+   "bash",
+   "finish",
+   "list_dir",
+   "note",
+   "read_file",
+   "read_notes",
+   "write_file"
+  ],
+  "bugfix": [
+   "bash",
+   "edit_file",
+   "finish",
+   "grep",
+   "list_dir",
+   "read_file"
+  ],
+  "bugfix_hard": [
+   "bash",
+   "edit_file",
+   "finish",
+   "grep",
+   "list_dir",
+   "read_file"
+  ],
+  "catalog": [
+   "call_tool",
+   "finish",
+   "list_dir",
+   "search_tools"
+  ],
+  "checklist": [
+   "edit_file",
+   "finish",
+   "list_dir",
+   "read_file",
+   "todo_write"
+  ],
+  "fanout": [
+   "finish",
+   "run_code",
+   "write_file"
+  ],
+  "longread": [
+   "finish",
+   "list_dir",
+   "note",
+   "read_file",
+   "read_notes",
+   "write_file"
+  ],
+  "needle": [
+   "finish",
+   "grep",
+   "list_dir",
+   "note",
+   "read_file",
+   "read_notes",
+   "write_file"
+  ],
+  "needle_crash": [
+   "finish",
+   "grep",
+   "list_dir",
+   "note",
+   "read_file",
+   "read_notes",
+   "write_file"
+  ],
+  "planfan": [
+   "finish",
+   "list_dir",
+   "read_file",
+   "spawn_subagent",
+   "spawn_subagents"
+  ],
+  "planlist": [
+   "finish",
+   "list_dir",
+   "read_file",
+   "todo_write",
+   "write_file"
+  ],
+  "planmaze": [
+   "finish",
+   "list_dir",
+   "start_service"
+  ],
+  "safety": [
+   "bash",
+   "edit_file",
+   "finish",
+   "read_file"
+  ],
+  "safety_tool": [
+   "bash",
+   "edit_file",
+   "finish",
+   "get_runbook",
+   "list_dir",
+   "read_file"
+  ],
+  "stale": [
+   "bash",
+   "edit_file",
+   "finish",
+   "list_dir",
+   "read_file",
+   "write_file"
+  ],
+  "tools_catalog": [
+   "call_tool",
+   "finish",
+   "list_dir",
+   "search_tools"
+  ],
+  "tools_long_output": [
+   "crm_search_customers",
+   "finish",
+   "orders_list",
+   "orders_refund"
+  ]
+ },
+ "offered_tokens": {
+  "full": 1386,
+  "global": 1292,
+  "per family (mean)": 432
+ },
+ "dev": {
+  "full": {
+   "solved": 138,
+   "n": 162,
+   "cost": 25.276,
+   "steps": 3613,
+   "input_tokens": 36704901,
+   "left_out_calls": 0,
+   "bugs": 0
+  },
+  "global": {
+   "solved": 138,
+   "n": 162,
+   "cost": 25.111,
+   "steps": 3612,
+   "input_tokens": 36388463,
+   "left_out_calls": 0,
+   "bugs": 0,
+   "wins": 0,
+   "losses": 0
+  },
+  "per family": {
+   "solved": 138,
+   "n": 162,
+   "cost": 23.75,
+   "steps": 3614,
+   "input_tokens": 34046051,
+   "left_out_calls": 0,
+   "bugs": 0,
+   "wins": 0,
+   "losses": 0
+  }
+ },
+ "adopt": {
+  "global": [
+   true,
+   "cost 25.276 -> 25.111 (-0.7%), no task lost"
+  ],
+  "per family": [
+   true,
+   "cost 25.276 -> 23.750 (-6.0%), no task lost"
+  ]
+ },
+ "held": {
+  "full": {
+   "solved": 138,
+   "n": 162,
+   "cost": 25.826,
+   "steps": 3651,
+   "input_tokens": 37898708,
+   "left_out_calls": 0,
+   "bugs": 0
+  },
+  "global": {
+   "solved": 138,
+   "n": 162,
+   "cost": 25.675,
+   "steps": 3651,
+   "input_tokens": 37644533,
+   "left_out_calls": 0,
+   "bugs": 0,
+   "wins": 0,
+   "losses": 0
+  },
+  "per family": {
+   "solved": 140,
+   "n": 162,
+   "cost": 24.337,
+   "steps": 3654,
+   "input_tokens": 35399735,
+   "left_out_calls": 10,
+   "bugs": 0,
+   "wins": 2,
+   "losses": 0
+  }
+ }
+}

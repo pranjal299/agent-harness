@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 35 merged (00:20Z Dec 22)
+
+- Merged: ws/context round 48 (evict_keep_reused); ws/tools r106 (withhold mode for result_consistency_check, default stays note) and r107 (tool_subset, default on but inert until a keep list is set; ablation runner fix); ws/planning round 26 (several reviewers voting, bench only, default 1 reviewer).
+- tool_subset: lead gate PASS, identical. A per-deployment keep list stays a setting, not a preset, until a live run.
+- Preset change: context.evict_keep_reused=True, kept beside clear_skip_tools=load_skill (ws/context proposed a swap; lead keeps both, since a skill read once and not yet reused is only protected by naming it). Lead rerun on fresh seeds 1700-1729, skillproc: preset, swap and both all 88/90, $0.344 per solved. All 24 families, 5 fresh seeds: identical. Main gate PASS, identical. Evidence in results/round35-gate/.
+- withhold mode: not turned on; ws/tools asks for a real-model check first, which needs a key and the user's yes.
+- Planning vote: no preset change; any-of-3 reviewers helped weak and mid agents on held-out seeds at about 15% more cost. Worth a live run before a default.
+- Intake 35: 19 rows from ideas log part 3 (AgentDiet through DART recoverability).
+- Suite: 1472 OK (skipped=1).
+
 ## Round 34 merged (23:10Z Dec 21)
 
 - Merged: ws/evals hardened variants and placebo arms; ws/context skillproc task (not yet a suite family); ws/tools guards_fail_closed; ws/planning wording test.
