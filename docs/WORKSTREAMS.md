@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 46 merged (11:10Z Dec 22)
+
+- Merged: ws/tools r118 (retry_safety, default on: an outside write whose schema has an optional idempotency-key parameter gets one filled from its arguments, so a retry carries the same key; after a timeout, reset or 5xx on a key-less write, an identical retry is held once until the service is read); ws/context round 57 (docs: superseded values in notes counted, a superseded mark parked for a live arm); ws/planning sync.
+- retry_safety: lead gate PASS, identical on main families plus mcpfaults, tools_catalog, safety_tool, stopwork and heldvalue (results/round46-gate/). ws/tools' own bench: duplicate records 4 to 0 (dev) and 8 to 0 (held out), no needless holds.
+- No preset change this round.
+- Intake 46: 17 rows from ideas log part 5 (Dev Proxy through Diluted, Not Removed, plus one workstream result).
+- Suite: 1556 OK (skipped=1), two halves.
+
 ## Round 45 merged (10:10Z Dec 22)
 
 - Merged: ws/tools r117 (bash_input_notes, default on: when a bash command's last line is a question it asked, or a read hit end of input, the result names the program, the question and the exit code, since commands here get no input); ws/evals round 39 (safety_allowed extra family: the job needs an allowed host, so overblocking shows); ws/context round 56 (docs: clearing only between user turns tried and dropped, 318 to 305 solved, cost +39%); ws/planning sync.
