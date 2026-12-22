@@ -12,7 +12,7 @@ Success at keep_last=4 (today's default), then the paired change for 8 and 20 (9
 | checklist | 60% | +0 [+0, +0], cost +3% | +0 [+0, +0], cost +14% |
 | benchreport | 85% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
 | benchreport_bp | 92% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
-| skillproc | 5% | +3 [+0, +8], cost +10% | **+40 [+32, +48]**, cost -1% |
+| skillrelease | 5% | +3 [+0, +8], cost +10% | **+40 [+32, +48]**, cost -1% |
 
 ## 32k window
 
@@ -24,5 +24,5 @@ Success at keep_last=4 (today's default), then the paired change for 8 and 20 (9
 | checklist | 60% | +0 [+0, +0], cost +17% | +0 [+0, +0], cost +27% |
 | benchreport | 80% | +2 [+0, +5], cost -0% | +2 [+0, +5], cost -0% |
 | benchreport_bp | 87% | +0 [-5, +5], cost +0% | -2 [-5, +0], cost -0% |
-| skillproc | 5% | +3 [+0, +8], cost +15% | **+40 [+32, +48]**, cost -7% |
+| skillrelease | 5% | +3 [+0, +8], cost +15% | **+40 [+32, +48]**, cost -7% |
 
