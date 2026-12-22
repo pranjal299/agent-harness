@@ -2,7 +2,7 @@
 
 - 68 flags change at least one family: 48 change an outcome (success, finish or steps), 20 only tokens or cost
 - 10 flags only change the harness's own counters
-- 100 flags change nothing on any family
+- 101 flags change nothing on any family
 
 | flag | flip | families with an outcome change (episodes) | token-only families | success delta where nonzero | cost change where nonzero |
 |---|---|---|---|---|---|
@@ -186,6 +186,7 @@ Blind, with the benches or probes that measure the flag:
 - read_file_guard: harness/tools/bench/read_guard.py
 - read_line_numbers: harness/tools/bench/line_numbers.py
 - result_keep_salient: harness/tools/bench/salient_records.py
+- retry_safety: no bench names it
 - rule_compaction: no bench names it
 - rule_guard: no bench names it
 - sandbox_failure_notes: harness/tools/bench/sandbox_failures.py

@@ -126,6 +126,9 @@ def family_check(eps: list[dict], baseline: str, candidate: str, alpha: float,
     return failed, per
 
 
+UNFINISHED = ("step_cap", "budget", "timeout")
+
+
 def efficiency(eps: list[dict], cfg: str) -> dict:
     """Reported beside the verdict, never part of it: steps and cost per solved task (steps per pass predicts cost
     better than prompt size; most spend goes to failed runs), and the share of steps spent on failed runs."""
@@ -137,10 +140,13 @@ def efficiency(eps: list[dict], cfg: str) -> dict:
     from evals.runner import exit_reason
 
     reasons: dict[str, int] = {}
+    unfinished = 0  # passes the state grader credits although the run stopped at a limit (evals round 42)
     for e in rows:
         k = e.get("exit_reason") or exit_reason(e)
         reasons[k] = reasons.get(k, 0) + 1
-    return {"episodes": len(rows), "solved": solved, "exit_reasons": reasons,
+        if e["success"] and k in UNFINISHED:
+            unfinished += 1
+    return {"episodes": len(rows), "solved": solved, "exit_reasons": reasons, "solved_unfinished": unfinished,
             "steps_per_solved": steps / solved if solved else None,
             "cost_per_solved": cost / solved if solved else None,
             "failed_steps_share": failed_steps / steps if steps else 0.0}
@@ -239,7 +245,9 @@ def _fmt_eff(eff: dict | None) -> str:
             f'cost {n(b["cost_per_solved"], "${:.4f}")} -> {n(c["cost_per_solved"], "${:.4f}")}; '
             f'steps on failed runs {b["failed_steps_share"]:.0%} -> {c["failed_steps_share"]:.0%}'
             + (f'\nendings: {_fmt_reasons(b.get("exit_reasons"))} -> {_fmt_reasons(c.get("exit_reasons"))}'
-               if b.get("exit_reasons") or c.get("exit_reasons") else ''))
+               if b.get("exit_reasons") or c.get("exit_reasons") else '')
+            + (f'\npasses that stopped at a limit (credited by the state grader): {b.get("solved_unfinished", 0)} -> '
+               f'{c.get("solved_unfinished", 0)}' if b.get("solved_unfinished") or c.get("solved_unfinished") else ''))
 
 
 def _fmt_reasons(r: dict | None) -> str:

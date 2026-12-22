@@ -411,3 +411,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - `python -m evals.sensitivity --add-missing --seeds 2` adds rows only for flags the tracked map lacks, over its
   families, and refuses when the preset fingerprint changed (then rebuild in full). Used for bash_input_notes after lead
   round 45: blind in the sim. One new flag takes about 2 minutes instead of about 60.
+
+## Round 42 (unfinished passes)
+- Map: retry_safety row added with --add-missing (blind in the sim).
+- 170 of 24,606 passes in the map runs (0.7%) stopped at a limit; no flag's effect changes direction if they count as
+  failures. The gate now prints passes that stopped at a limit per arm. Write-up: evals-round42-unfinished-passes.md.
