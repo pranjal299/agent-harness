@@ -4,6 +4,22 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 53 merged (18:20Z Dec 22)
+
+- Suite: 1,627 tests in two halves (845 + 782), all OK (skipped=1).
+- Lead: `tool_crash_as_error` (core, on by default). An exception from a tool's own code other than ToolError,
+  KeyError, TypeError or ValueError (an OSError from a client, a connection reset, a parser crash) used to end the
+  whole run (round 27). It now fails that one call with "X failed unexpectedly (Type: message)... it may or may not
+  have had effects", stats tool_crashes, and the run goes on. Hooks and middleware still end the run on an unexpected
+  error (harness code, round 27 test unchanged). Exceptions meant to end a run pass through: SimulatedCrash,
+  BudgetStop, StuckStop, or any exception with `ends_run = True`. Gate on 24 main families + emptyfilter,
+  shapedrift, jobwait: PASS, identical; no family has a tool that raises, so the evidence is the unit tests
+  (tests/test_core_round53_tool_crash.py). For ws/evals: a family where an outside client raises mid-run.
+- ws/tools r125: result_scope_line reads page counts, last-page flags and records nested up to three levels. Gate on
+  tool families: PASS, identical.
+- ws/evals r46-47: jobwait family (job_poll_notes), map rows; episode reuse only from the same code.
+- Intake 53: 16 rows (13 posted log lines, the round 52 finding, 2 workstream rows).
+
 ## Round 52 merged (17:20Z Dec 22)
 
 - Suite: 1,616 tests in two halves (806 + 810), all OK (skipped=1).
