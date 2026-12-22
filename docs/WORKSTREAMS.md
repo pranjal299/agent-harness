@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 41 merged (06:10Z Dec 22)
+
+- Merged: ws/evals rounds 35-36 (sensitivity map rebuilt on today's preset with stale-map notes; overcap family, the lead's ask from round 38); ws/context round 53 (skill_trace, default on, observability only); ws/tools r113 (sandbox_failure_notes, default on: a bash failure caused by the OS sandbox says which limit and what to do); ws/planning sync.
+- overcap: result_fit_structure is worth 26-30 points there (ws/evals, 720 runs). Lead check, 10 seeds x 3 profiles: +10 points, cost -17%, so round 38's default stands with end-to-end evidence now.
+- skill_trace and sandbox_failure_notes: lead gate PASS together, identical on main families plus skillproc, skillrelease and bugfix_hard (results/round41-gate/).
+- The sensitivity map goes stale after every preset change; rebuilding takes about 50 minutes, so the lead leaves it to ws/evals after each preset change.
+- No preset change this round.
+- Intake 41: 16 rows from ideas log part 4 (EvoGroup through provenance-gated memory, plus two workstream results).
+- Suite: 1523 OK (skipped=1), two halves.
+
 ## Round 40 merged (05:10Z Dec 22)
 
 - Merged: ws/context round 52 (token cap on the keep-last window tried and dropped, docs only); ws/tools r112 (write_basis_check, default on: before a write to an external tool, the read it was based on is made again and the write is refused if the record changed); ws/planning sync.
