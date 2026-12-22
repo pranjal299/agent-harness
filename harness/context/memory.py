@@ -52,6 +52,9 @@ DEFAULTS = {"memory_dir": "", "memory_index": True, "memory_file_chars": 4000, "
 
 JOURNAL = "journal.md"
 LESSONS = "lessons.md"
+# Files the harness keeps in the memory folder for itself (rule_carry): hidden from the model's listing and index,
+# and refused to its memory tools, so neither the model nor text it read can plant or edit them.
+HARNESS_PREFIX = ".harness"
 CONSOLIDATE_SYSTEM = """You keep an agent's long-term memory between sessions. You get the current lessons file and the
 transcript of the session that just ended. Write the new lessons file: durable, reusable lessons only (how to build,
 test or release; conventions; tool quirks; what is out of date). Keep a lesson from the old file unless this session
@@ -90,12 +93,15 @@ class MemoryStore:
             if rel.startswith(prefix):
                 rel = rel[len(prefix):]
         full = (self.root / rel).resolve()
+        if rel.split("/", 1)[0].startswith(HARNESS_PREFIX):
+            raise ToolError(f"{path} is kept by the harness", "Use another file name.")
         if full != self.root and self.root not in full.parents:
             raise ToolError(f"path {path!r} is outside the memory folder", "Use a relative path such as release.md.")
         return full
 
     def files(self) -> list[str]:
-        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file() and not atomic.is_temp(p))
+        return sorted(str(p.relative_to(self.root)) for p in self.root.rglob("*") if p.is_file() and not atomic.is_temp(p)
+                      and not p.relative_to(self.root).parts[0].startswith(HARNESS_PREFIX))
 
     def index(self, max_chars: int = 3000) -> str:
         lines = []

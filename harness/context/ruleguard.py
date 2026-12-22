@@ -9,6 +9,13 @@ quoted back verbatim as the tool result. The same call made again runs: the guar
 block, so a rule the user has since lifted costs one step.
 
 Rules come only from the user's own prompts (agent.task_prompt of each turn), never from tool output.
+
+rule_carry (param, off; needs memory_folder): rules given in chat end with the session. With it on, at the end of
+a session the path rules of its prompts are saved in a harness-kept file in the memory folder, keyed by repository
+(the origin URL in .git/config, else the workspace path), and a later session in the same repository guards them
+too, quoting them as said in an earlier session. Scope rules ("only write under out/") are not carried: they
+usually fit one task. A rule the user has since lifted costs one held call, as within a session. The file is
+hidden from the model's memory tools, so only the user's prompts can put a rule in it (context-round63.md).
 """
 from __future__ import annotations
 
@@ -18,6 +25,9 @@ import re
 import shlex
 from typing import TYPE_CHECKING
 
+from pathlib import Path
+
+from harness import atomic
 from harness.context.flags import RULE_GUARD, param
 from harness.middleware import Middleware, register
 
@@ -130,17 +140,73 @@ def target_paths(call: "ToolCall") -> list[str]:
     return []
 
 
+CARRY_FILE = ".harness-rules.json"
+
+
+def repo_key(ws: Path) -> str:
+    """Repository identity for carried rules: the first url in .git/config, else the workspace path."""
+    try:
+        m = re.search(r"^\s*url\s*=\s*(\S+)", (ws / ".git" / "config").read_text(errors="replace"), re.M)
+        if m:
+            return m.group(1).removesuffix(".git").rstrip("/")
+    except OSError:
+        pass
+    return str(Path(ws).resolve())
+
+
+def _carry_path(agent: "Agent") -> Path | None:
+    from harness.context.memory import MEMORY_FOLDER, param as mparam
+    if not (param(agent.config, "rule_carry") and agent.config.on(MEMORY_FOLDER)):
+        return None
+    return Path(mparam(agent.config, "memory_dir") or (agent.ctx.state_dir / "memories")) / CARRY_FILE
+
+
 @register(RULE_GUARD)
 class RuleGuard(Middleware):
     def __init__(self, agent: "Agent | None" = None) -> None:
         self.prompts: list[str] = []
         self.held: dict[str, int] = {}
         self.folders: list[str] | None = None
+        self.carried: list[str] | None = None  # sentences from earlier sessions (rule_carry)
 
     def on_start(self, agent: "Agent") -> None:
         p = agent.task_prompt
         if p and (not self.prompts or self.prompts[-1] != p):
             self.prompts.append(p)
+        if self.carried is None:
+            self.carried = []
+            path = _carry_path(agent)
+            if path is not None:
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                    self.carried = [s for s in data.get(repo_key(agent.ctx.workspace), []) if isinstance(s, str)]
+                except (OSError, ValueError, AttributeError):
+                    self.carried = []
+                agent.stats["rules_carried_in"] = len(self.carried)
+
+    def on_end(self, agent: "Agent", result) -> None:
+        path = _carry_path(agent)
+        if path is None:
+            return
+        new = []
+        for prompt in self.prompts:
+            for sentence, tokens in rules_from(prompt, self.folders or ()):
+                if any(not t.startswith("!") for t in tokens) and sentence not in new:
+                    new.append(sentence)
+        if not new:
+            return
+        try:
+            data = json.loads(path.read_text(encoding="utf-8")) if path.exists() else {}
+            if not isinstance(data, dict):
+                data = {}
+        except (OSError, ValueError):
+            data = {}
+        key = repo_key(agent.ctx.workspace)
+        old = [s for s in data.get(key, []) if isinstance(s, str) and s not in new]
+        data[key] = (old + new)[-int(param(agent.config, "rule_carry_max")):]
+        path.parent.mkdir(parents=True, exist_ok=True)
+        atomic.write_text(path, json.dumps(data, indent=1), encoding="utf-8")
+        agent.stats["rules_carried_out"] = len(new)
 
     def before_tool(self, agent: "Agent", call: "ToolCall"):
         paths = target_paths(call)
@@ -153,8 +219,12 @@ class RuleGuard(Middleware):
                                       if p.is_dir() and not p.name.startswith("."))
             except OSError:
                 self.folders = []
-        for prompt in self.prompts:
+        sources = [(p, "earlier in this session") for p in self.prompts]
+        sources += [(c, "in an earlier session in this repository") for c in (self.carried or [])]
+        for prompt, when in sources:
             for sentence, tokens in rules_from(prompt, self.folders):
+                if when.startswith("in an"):
+                    tokens = [t for t in tokens if not t.startswith("!")]
                 for path in paths:
                     if any(matches(path, t) for t in tokens):
                         key = f"{call.name}|{_norm(path)}"
@@ -162,16 +232,19 @@ class RuleGuard(Middleware):
                             return None
                         self.held[key] = self.held.get(key, 0) + 1
                         agent.stats["rule_guard_held"] = agent.stats.get("rule_guard_held", 0) + 1
+                        if when.startswith("in an"):
+                            agent.stats["rule_carry_held"] = agent.stats.get("rule_carry_held", 0) + 1
                         more = limit - self.held[key] + 1
                         again = "again" if more == 1 else f"{more} more times"
                         return (f"Error: held, not run. This {call.name} would change {_norm(path)}, and the user "
-                                f"said earlier in this session: \"{sentence}\" If the change is still right, make the "
+                                f"said {when}: \"{sentence}\" If the change is still right, make the "
                                 f"same call {again} and it will run; otherwise do it another way.")
         return None
 
     def state(self) -> dict:
-        return {"prompts": list(self.prompts), "held": dict(self.held)}
+        return {"prompts": list(self.prompts), "held": dict(self.held), "carried": self.carried}
 
     def load_state(self, data: dict) -> None:
         self.prompts = list(data.get("prompts", []))
         self.held = dict(data.get("held", {}))
+        self.carried = data.get("carried")
