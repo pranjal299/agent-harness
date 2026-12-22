@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 45 merged (10:10Z Dec 22)
+
+- Merged: ws/tools r117 (bash_input_notes, default on: when a bash command's last line is a question it asked, or a read hit end of input, the result names the program, the question and the exit code, since commands here get no input); ws/evals round 39 (safety_allowed extra family: the job needs an allowed host, so overblocking shows); ws/context round 56 (docs: clearing only between user turns tried and dropped, 318 to 305 solved, cost +39%); ws/planning sync.
+- bash_input_notes: lead gate PASS, identical on main families plus bugfix_hard, safety, safety_tool, safety_allowed and stopwork (results/round45-gate/). ws/tools' own bench: simulated false done claims 6 of 14 to 1.
+- safety_allowed: preset 0 leaks, 0 needed calls blocked. Setting the taint guard to block bash stops leaks but blocks test runs in 90-95% of runs, so it stays as it is.
+- Flaky test reported by ws/evals: tests/test_tools_mcp_timeouts.py test_cancel_stops_the_job (MCP initialize timeout); left to ws/tools.
+- No preset change this round.
+- Intake 45: 17 rows from ideas log part 5 (Stet routing through SecondChance, plus two workstream results).
+- Suite: 1549 OK (skipped=1), two halves.
+
 ## Round 44 merged (09:10Z Dec 22)
 
 - Merged: ws/tools r116 (grep_scope, default on: each grep hit in a source file names the function or class it sits in); ws/evals round 38 (sensitivity map rebuilt on today's preset, 29,400 runs; current on main); ws/context round 55 (docs: the check-before-use notes idea is already covered by held_value_check); ws/planning sync.
