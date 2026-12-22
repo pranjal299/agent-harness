@@ -191,8 +191,15 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # weak 5 -> 25, mid 9 -> 28, strong 10 -> 28), cost per solved task $1.31 -> $0.37, cost per run -4%. No suite
 # family loads skills, so the main gate is identical (results/round34-gate/). The size of the gain rests on the
 # simulated model writing from memory, with the offset wrong, when the skill is gone; a live run should check it.
+# context.evict_keep_reused (lead, round 35; ws/context round 48): eviction and clearing keep a result whose values
+# two or more later successful actions used, so any shared input (not only a skill) stays. Lead rerun on fresh seeds
+# 1700-1729, skillproc, 3 profiles: identical with or without load_skill (88/90, $0.344 per solved), so the change
+# is for coverage of other shared inputs. All 24 families, 5 fresh seeds x 3 profiles: identical (317 done right,
+# cost -0.1%); main gate PASS, identical (results/round35-gate/). load_skill stays named: a skill read once and
+# not yet reused is still protected, which evict_keep_reused alone does not promise.
 RECOMMENDED_SETTINGS: dict[str, object] = {
     "placeholder_check.scope": "all",
     "context.clear_trim_head": True,
     "context.clear_skip_tools": "load_skill",
+    "context.evict_keep_reused": True,
 }
