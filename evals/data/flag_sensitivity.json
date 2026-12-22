@@ -27,6 +27,7 @@
     "skillrelease": 3,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 1
    },
    "cost": {
@@ -55,6 +56,7 @@
     "skillrelease": -0.0008,
     "stale": -0.0088,
     "stopwork": -0.0139,
+    "toolcrash": -0.011,
     "tools_catalog": -0.0015
    },
    "direction": "-",
@@ -70,6 +72,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -89,6 +92,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -120,6 +124,7 @@
     "skillrelease": 3,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 1
    },
    "touched": {}
@@ -140,6 +145,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -159,6 +165,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -180,6 +187,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -199,6 +207,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -214,6 +223,7 @@
     "fanout": 0.0539,
     "heldvalue": 0.0096,
     "jobwait": 0.0399,
+    "listarg": 0.0679,
     "livelock": 0.0032,
     "longread": 0.0017,
     "mcpfaults": 0.0346,
@@ -233,6 +243,7 @@
     "skillrelease": 0.0069,
     "stale": 0.0341,
     "stopwork": 0.0237,
+    "toolcrash": 0.0537,
     "tools_catalog": 0.043,
     "tools_long_output": 0.0525
    },
@@ -249,6 +260,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -268,6 +280,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -291,6 +304,7 @@
     "fanout": 6,
     "heldvalue": 5,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -310,6 +324,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -331,6 +346,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -350,6 +366,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -380,6 +397,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -399,6 +417,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -423,6 +442,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -442,6 +462,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -457,6 +478,7 @@
     "fanout": 0.0384,
     "heldvalue": 0.0074,
     "jobwait": 0.0284,
+    "listarg": 0.0484,
     "livelock": 0.0023,
     "longread": 0.0041,
     "mcpfaults": 0.0247,
@@ -476,6 +498,7 @@
     "skillrelease": 0.0049,
     "stale": 0.0243,
     "stopwork": 0.0169,
+    "toolcrash": 0.0383,
     "tools_catalog": 0.0306,
     "tools_long_output": 0.0374
    },
@@ -492,6 +515,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -511,6 +535,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -533,6 +558,7 @@
     "fanout": 6,
     "heldvalue": 5,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -552,6 +578,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -573,6 +600,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -592,6 +620,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -616,6 +645,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -635,6 +665,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -661,6 +692,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -680,6 +712,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -724,6 +757,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -743,6 +777,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -783,6 +818,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -802,6 +838,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -826,6 +863,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -845,6 +883,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -869,6 +908,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -888,6 +928,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -912,6 +953,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -931,6 +973,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -955,6 +998,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -974,6 +1018,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -998,6 +1043,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1017,6 +1063,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1041,6 +1088,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1060,6 +1108,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1084,6 +1133,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1103,6 +1153,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1127,6 +1178,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1146,6 +1198,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1170,6 +1223,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1189,6 +1243,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1213,6 +1268,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1232,6 +1288,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1268,6 +1325,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1287,6 +1345,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1311,6 +1370,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1330,6 +1390,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1354,6 +1415,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1373,6 +1435,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1397,6 +1460,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1416,6 +1480,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1440,6 +1505,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1459,6 +1525,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1499,6 +1566,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1518,6 +1586,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1550,6 +1619,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1569,6 +1639,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1584,6 +1655,7 @@
     "fanout": -0.0087,
     "heldvalue": -0.0011,
     "jobwait": -0.0064,
+    "listarg": -0.0109,
     "livelock": 0.0169,
     "longread": 0.0004,
     "mcpfaults": -0.0059,
@@ -1603,6 +1675,7 @@
     "skillrelease": -0.0011,
     "stale": -0.0055,
     "stopwork": -0.0048,
+    "toolcrash": -0.0086,
     "tools_catalog": -0.0069,
     "tools_long_output": -0.0085
    },
@@ -1619,6 +1692,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1638,6 +1712,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1665,6 +1740,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 5,
     "longread": 5,
     "mcpfaults": 6,
@@ -1684,6 +1760,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1702,6 +1779,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1721,6 +1799,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1736,6 +1815,7 @@
     "fanout": 1.1756,
     "heldvalue": 2.4739,
     "jobwait": 2.6507,
+    "listarg": 0.642,
     "livelock": 4.6692,
     "longread": 2.5949,
     "mcpfaults": 3.598,
@@ -1755,6 +1835,7 @@
     "skillrelease": 4.9578,
     "stale": 2.9231,
     "stopwork": 3.4711,
+    "toolcrash": 1.7058,
     "tools_catalog": 1.7358,
     "tools_long_output": 1.2445
    },
@@ -1771,6 +1852,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1790,6 +1872,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1810,6 +1893,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1829,6 +1913,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1850,6 +1935,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1869,6 +1955,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1893,6 +1980,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1912,6 +2000,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1940,6 +2029,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -1959,6 +2049,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -1989,6 +2080,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2008,6 +2100,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2038,6 +2131,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2057,6 +2151,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2092,6 +2187,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2111,6 +2207,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2138,6 +2235,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2157,6 +2255,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2172,6 +2271,7 @@
     "fanout": 2.7269,
     "heldvalue": -0.0068,
     "jobwait": -0.0367,
+    "listarg": -0.0625,
     "livelock": -0.003,
     "longread": 0.0051,
     "mcpfaults": -0.0319,
@@ -2191,6 +2291,7 @@
     "skillrelease": -0.0063,
     "stale": -0.0313,
     "stopwork": -0.0218,
+    "toolcrash": -0.0494,
     "tools_catalog": -0.0395,
     "tools_long_output": -0.0483
    },
@@ -2207,6 +2308,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2226,6 +2328,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2247,6 +2350,7 @@
     "emptyfilter": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2266,6 +2370,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2287,6 +2392,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2306,6 +2412,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2330,6 +2437,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2349,6 +2457,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2373,6 +2482,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2392,6 +2502,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2416,6 +2527,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2435,6 +2547,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2459,6 +2572,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2478,6 +2592,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2491,10 +2606,12 @@
     "digest": 6,
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "overcap": 6,
     "planfan": 6,
     "planlist": 6,
     "shapedrift": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2502,10 +2619,12 @@
     "digest": 0.2892,
     "emptyfilter": 0.1448,
     "jobwait": 0.1419,
+    "listarg": 0.2136,
     "overcap": 0.196,
     "planfan": 0.0158,
     "planlist": 0.0215,
     "shapedrift": 0.1538,
+    "toolcrash": 0.1698,
     "tools_catalog": 0.1576,
     "tools_long_output": 0.2165
    },
@@ -2522,6 +2641,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2541,6 +2661,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2548,16 +2669,19 @@
     "digest": 6,
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "overcap": 6,
     "planfan": 6,
     "planlist": 6,
     "shapedrift": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
    "success": {
     "digest": -0.1667,
     "overcap": 0.1667,
+    "toolcrash": 0.1667,
     "tools_catalog": 0.1667,
     "tools_long_output": 0.3333
    },
@@ -2584,6 +2708,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2603,6 +2728,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2629,6 +2755,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2648,6 +2775,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2672,6 +2800,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2691,6 +2820,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2739,6 +2869,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2758,6 +2889,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2796,6 +2928,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2815,6 +2948,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2829,10 +2963,12 @@
     "digest": 6,
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "overcap": 6,
     "planfan": 6,
     "planlist": 6,
     "shapedrift": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2841,10 +2977,12 @@
     "digest": 0.1091,
     "emptyfilter": 0.1228,
     "jobwait": 0.1019,
+    "listarg": 0.165,
     "overcap": 0.0908,
     "planfan": 0.01,
     "planlist": 0.0178,
     "shapedrift": 0.1244,
+    "toolcrash": 0.1221,
     "tools_catalog": 0.1003,
     "tools_long_output": 0.1264
    },
@@ -2861,6 +2999,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2880,6 +3019,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2890,10 +3030,12 @@
     "digest": 6,
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "overcap": 6,
     "planfan": 6,
     "planlist": 6,
     "shapedrift": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2921,6 +3063,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2940,6 +3083,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -2971,6 +3115,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -2990,6 +3135,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3014,6 +3160,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3033,6 +3180,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3070,6 +3218,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3089,6 +3238,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3138,6 +3288,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3157,6 +3308,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3190,6 +3342,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3209,6 +3362,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3230,6 +3384,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3249,6 +3404,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3264,6 +3420,7 @@
     "fanout": -0.0291,
     "heldvalue": -0.004,
     "jobwait": -0.0216,
+    "listarg": -0.0367,
     "livelock": -0.0017,
     "longread": 0.0074,
     "mcpfaults": -0.0187,
@@ -3283,6 +3440,7 @@
     "skillrelease": -0.0037,
     "stale": -0.0184,
     "stopwork": -0.0128,
+    "toolcrash": -0.029,
     "tools_catalog": -0.0232,
     "tools_long_output": -0.0284
    },
@@ -3299,6 +3457,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3318,6 +3477,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3337,6 +3497,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3356,6 +3517,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3374,6 +3536,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3393,6 +3556,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3408,6 +3572,7 @@
     "fanout": -0.0031,
     "heldvalue": -0.0005,
     "jobwait": -0.0023,
+    "listarg": -0.0039,
     "livelock": -0.0002,
     "longread": -0.0005,
     "mcpfaults": -0.002,
@@ -3427,6 +3592,7 @@
     "skillrelease": -0.0004,
     "stale": -0.002,
     "stopwork": -0.0014,
+    "toolcrash": -0.0031,
     "tools_catalog": -0.0025,
     "tools_long_output": -0.003
    },
@@ -3443,6 +3609,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3462,6 +3629,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3479,6 +3647,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3498,6 +3667,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3519,6 +3689,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3538,6 +3709,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3552,8 +3724,12 @@
    }
   },
   "effect_ledger": {
-   "changed": {},
-   "cost": {},
+   "changed": {
+    "toolcrash": 1
+   },
+   "cost": {
+    "toolcrash": -0.0014
+   },
    "direction": "-",
    "n": {
     "benchreport": 6,
@@ -3567,6 +3743,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3586,12 +3763,15 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
    "outcome": {},
    "success": {},
-   "tokens": {},
+   "tokens": {
+    "toolcrash": 1
+   },
    "touched": {}
   },
   "empty_result_value_hints": {
@@ -3614,6 +3794,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3633,6 +3814,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3660,6 +3842,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3679,6 +3862,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3694,6 +3878,7 @@
     "fanout": -0.0043,
     "heldvalue": -0.0044,
     "jobwait": -0.0032,
+    "listarg": -0.0055,
     "livelock": -0.0003,
     "longread": 0.0061,
     "mcpfaults": -0.0028,
@@ -3713,6 +3898,7 @@
     "skillrelease": -0.0031,
     "stale": -0.0076,
     "stopwork": -0.0061,
+    "toolcrash": -0.0043,
     "tools_catalog": -0.0035,
     "tools_long_output": -0.0042
    },
@@ -3729,6 +3915,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3748,6 +3935,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3771,6 +3959,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3790,6 +3979,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3839,6 +4029,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3858,6 +4049,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3914,6 +4106,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3933,6 +4126,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -3957,6 +4151,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -3976,6 +4171,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4000,6 +4196,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4019,6 +4216,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4043,6 +4241,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4062,6 +4261,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4086,6 +4286,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4105,6 +4306,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4129,6 +4331,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4148,6 +4351,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4172,6 +4376,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4191,6 +4396,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4219,6 +4425,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4238,6 +4445,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4274,6 +4482,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4293,6 +4502,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4317,6 +4527,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4336,6 +4547,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4360,6 +4572,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4379,6 +4592,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4424,6 +4638,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4443,6 +4658,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4458,6 +4674,7 @@
     "fanout": -0.0244,
     "heldvalue": -0.0106,
     "jobwait": -0.0365,
+    "listarg": -0.0315,
     "livelock": -0.0081,
     "longread": 0.0088,
     "mcpfaults": -0.043,
@@ -4477,6 +4694,7 @@
     "skillrelease": -0.0091,
     "stale": -0.0264,
     "stopwork": -0.0173,
+    "toolcrash": -0.0261,
     "tools_catalog": -0.0232,
     "tools_long_output": -0.03
    },
@@ -4493,6 +4711,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4512,6 +4731,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4534,6 +4754,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4553,6 +4774,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4578,6 +4800,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4597,6 +4820,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4627,6 +4851,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4646,6 +4871,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4681,6 +4907,7 @@
     "skillrelease": 3,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 1
    },
    "cost": {
@@ -4709,6 +4936,7 @@
     "skillrelease": -0.0045,
     "stale": 0.8005,
     "stopwork": -0.3326,
+    "toolcrash": -0.0621,
     "tools_catalog": -0.0045
    },
    "direction": "-",
@@ -4724,6 +4952,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4743,6 +4972,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4767,13 +4997,15 @@
     "skillproc": 4,
     "skillrelease": 3,
     "stale": 6,
-    "stopwork": 3
+    "stopwork": 3,
+    "toolcrash": 1
    },
    "success": {
     "livelock": 0.1667,
     "plangoal": 0.1667,
     "planmaze": 0.1667,
-    "stale": -1.0
+    "stale": -1.0,
+    "toolcrash": -0.1667
    },
    "tokens": {
     "benchreport": 1,
@@ -4795,6 +5027,7 @@
     "safety_tool": 3,
     "skillproc": 1,
     "stopwork": 3,
+    "toolcrash": 5,
     "tools_catalog": 1
    },
    "touched": {}
@@ -4815,6 +5048,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4834,6 +5068,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4858,6 +5093,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4877,6 +5113,52 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
+   "touched": {}
+  },
+  "list_shape_repair": {
+   "changed": {},
+   "cost": {},
+   "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "emptyfilter": 6,
+    "fanout": 6,
+    "heldvalue": 6,
+    "jobwait": 6,
+    "listarg": 6,
+    "livelock": 6,
+    "longread": 6,
+    "mcpfaults": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "overcap": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_allowed": 6,
+    "safety_tool": 6,
+    "shapedrift": 6,
+    "skillproc": 6,
+    "skillrelease": 6,
+    "stale": 6,
+    "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -4937,6 +5219,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -4956,6 +5239,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5016,6 +5300,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5035,6 +5320,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5059,6 +5345,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5078,6 +5365,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5102,6 +5390,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5121,6 +5410,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5145,6 +5435,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5164,6 +5455,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5188,6 +5480,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5207,6 +5500,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5233,6 +5527,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5252,6 +5547,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5276,6 +5572,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5295,6 +5592,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5323,6 +5621,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5342,6 +5641,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5368,6 +5668,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5387,6 +5688,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5411,6 +5713,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5430,6 +5733,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5454,6 +5758,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5473,6 +5778,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5497,6 +5803,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5516,6 +5823,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5540,6 +5848,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5559,6 +5868,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5583,6 +5893,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5602,6 +5913,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5626,6 +5938,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5645,6 +5958,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5669,6 +5983,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5688,6 +6003,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5712,6 +6028,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5731,6 +6048,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5755,6 +6073,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5774,6 +6093,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5798,6 +6118,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5817,6 +6138,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5843,6 +6165,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5862,6 +6185,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5886,6 +6210,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5905,6 +6230,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5929,6 +6255,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5948,6 +6275,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -5972,6 +6300,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -5991,6 +6320,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6015,6 +6345,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6034,6 +6365,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6058,6 +6390,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6077,6 +6410,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6098,6 +6432,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6117,6 +6452,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6132,6 +6468,7 @@
     "fanout": 0.1341,
     "heldvalue": 0.0201,
     "jobwait": 0.0993,
+    "listarg": 0.169,
     "livelock": 0.008,
     "longread": 0.0116,
     "mcpfaults": 0.0862,
@@ -6151,6 +6488,7 @@
     "skillrelease": 0.0171,
     "stale": 0.0848,
     "stopwork": 0.059,
+    "toolcrash": 0.1337,
     "tools_catalog": 0.1069,
     "tools_long_output": 0.1307
    },
@@ -6167,6 +6505,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6186,6 +6525,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6210,6 +6550,7 @@
     "fanout": 6,
     "heldvalue": 5,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -6229,6 +6570,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6250,6 +6592,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6269,6 +6612,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6301,6 +6645,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6320,6 +6665,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6345,6 +6691,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6364,6 +6711,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6379,6 +6727,7 @@
     "fanout": -0.0418,
     "heldvalue": 1.0598,
     "jobwait": -0.031,
+    "listarg": -0.0527,
     "livelock": -0.0025,
     "longread": 2.3386,
     "mcpfaults": -0.0269,
@@ -6398,6 +6747,7 @@
     "skillrelease": -0.0053,
     "stale": -0.0264,
     "stopwork": -0.0184,
+    "toolcrash": -0.0417,
     "tools_catalog": -0.0333,
     "tools_long_output": -0.0408
    },
@@ -6414,6 +6764,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6433,6 +6784,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6465,6 +6817,7 @@
     "emptyfilter": 6,
     "fanout": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "mcpfaults": 6,
     "overcap": 6,
@@ -6481,6 +6834,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6502,6 +6856,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6521,6 +6876,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6555,6 +6911,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6574,6 +6931,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6606,6 +6964,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6625,6 +6984,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6640,6 +7000,7 @@
     "fanout": 0.0393,
     "heldvalue": 0.0076,
     "jobwait": 0.0291,
+    "listarg": 0.0496,
     "livelock": 0.0024,
     "longread": 0.0037,
     "mcpfaults": 0.0253,
@@ -6659,6 +7020,7 @@
     "skillrelease": 0.005,
     "stale": 0.0249,
     "stopwork": 0.0173,
+    "toolcrash": 0.0392,
     "tools_catalog": 0.0314,
     "tools_long_output": 0.0383
    },
@@ -6675,6 +7037,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6694,6 +7057,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6716,6 +7080,7 @@
     "fanout": 6,
     "heldvalue": 5,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -6735,6 +7100,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6753,6 +7119,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6772,6 +7139,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6787,6 +7155,7 @@
     "fanout": -0.0427,
     "heldvalue": -0.0059,
     "jobwait": -0.0317,
+    "listarg": -0.0539,
     "livelock": -0.0026,
     "longread": 0.0062,
     "mcpfaults": -0.0275,
@@ -6806,6 +7175,7 @@
     "skillrelease": -0.0055,
     "stale": -0.027,
     "stopwork": -0.0188,
+    "toolcrash": -0.0426,
     "tools_catalog": -0.0341,
     "tools_long_output": -0.0417
    },
@@ -6822,6 +7192,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6841,6 +7212,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6861,6 +7233,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6879,6 +7252,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6897,6 +7271,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6916,6 +7291,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -6931,6 +7307,7 @@
     "fanout": -0.005,
     "heldvalue": 0.1499,
     "jobwait": -0.0037,
+    "listarg": -0.0062,
     "livelock": -0.0003,
     "longread": 0.0791,
     "mcpfaults": -0.0032,
@@ -6950,6 +7327,7 @@
     "skillrelease": -0.0006,
     "stale": -0.0031,
     "stopwork": -0.0022,
+    "toolcrash": -0.0049,
     "tools_catalog": -0.0039,
     "tools_long_output": -0.0048
    },
@@ -6966,6 +7344,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -6985,6 +7364,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7013,6 +7393,7 @@
     "emptyfilter": 6,
     "fanout": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "mcpfaults": 6,
     "needle": 6,
@@ -7029,6 +7410,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7058,6 +7440,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7077,6 +7460,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7121,6 +7505,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7140,6 +7525,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7161,6 +7547,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7180,6 +7567,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7195,6 +7583,7 @@
     "fanout": 0.0948,
     "heldvalue": -0.0383,
     "jobwait": 0.0518,
+    "listarg": 0.154,
     "livelock": 0.0656,
     "longread": 0.0063,
     "mcpfaults": 0.0689,
@@ -7214,6 +7603,7 @@
     "skillrelease": 0.0193,
     "stale": 0.0092,
     "stopwork": 0.0358,
+    "toolcrash": 0.0224,
     "tools_catalog": 0.135,
     "tools_long_output": -0.0015
    },
@@ -7230,6 +7620,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7249,6 +7640,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7258,6 +7650,7 @@
     "bugfix_hard": 5,
     "checklist": 4,
     "heldvalue": 6,
+    "listarg": 3,
     "livelock": 4,
     "longread": 3,
     "mcpfaults": 2,
@@ -7274,6 +7667,7 @@
     "skillrelease": 2,
     "stale": 3,
     "stopwork": 1,
+    "toolcrash": 3,
     "tools_catalog": 2,
     "tools_long_output": 3
    },
@@ -7296,6 +7690,7 @@
     "emptyfilter": 6,
     "fanout": 6,
     "jobwait": 6,
+    "listarg": 3,
     "livelock": 2,
     "longread": 3,
     "mcpfaults": 4,
@@ -7314,6 +7709,7 @@
     "skillrelease": 4,
     "stale": 3,
     "stopwork": 5,
+    "toolcrash": 3,
     "tools_catalog": 4,
     "tools_long_output": 3
    },
@@ -7335,6 +7731,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7354,6 +7751,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7378,6 +7776,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7397,6 +7796,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7423,6 +7823,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7442,6 +7843,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7463,6 +7865,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7482,6 +7885,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7497,6 +7901,7 @@
     "fanout": -0.0081,
     "heldvalue": -0.0009,
     "jobwait": -0.006,
+    "listarg": -0.0101,
     "livelock": -0.0005,
     "longread": -0.0013,
     "mcpfaults": -0.0052,
@@ -7516,6 +7921,7 @@
     "skillrelease": -0.001,
     "stale": -0.0051,
     "stopwork": -0.0035,
+    "toolcrash": -0.008,
     "tools_catalog": -0.0064,
     "tools_long_output": -0.0078
    },
@@ -7532,6 +7938,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7551,6 +7958,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7568,6 +7976,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7587,6 +7996,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7608,6 +8018,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7627,6 +8038,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7697,6 +8109,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7716,6 +8129,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7769,6 +8183,7 @@
     "digest": 1,
     "heldvalue": 3,
     "jobwait": 2,
+    "listarg": 1,
     "livelock": 3,
     "longread": 3,
     "mcpfaults": 2,
@@ -7785,7 +8200,8 @@
     "skillproc": 4,
     "skillrelease": 3,
     "stale": 2,
-    "stopwork": 5
+    "stopwork": 5,
+    "toolcrash": 2
    },
    "cost": {
     "benchreport": 0.0298,
@@ -7797,6 +8213,7 @@
     "digest": 0.0178,
     "heldvalue": 0.0473,
     "jobwait": 0.0583,
+    "listarg": 0.1416,
     "livelock": -0.006,
     "longread": 0.0812,
     "mcpfaults": 0.037,
@@ -7813,7 +8230,8 @@
     "skillproc": 0.0137,
     "skillrelease": 0.086,
     "stale": 0.0741,
-    "stopwork": 0.0099
+    "stopwork": 0.0099,
+    "toolcrash": 0.11
    },
    "direction": "-",
    "n": {
@@ -7828,6 +8246,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7847,6 +8266,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7860,6 +8280,7 @@
     "digest": 1,
     "heldvalue": 2,
     "jobwait": 1,
+    "listarg": 1,
     "livelock": 1,
     "longread": 2,
     "mcpfaults": 2,
@@ -7874,7 +8295,8 @@
     "skillproc": 3,
     "skillrelease": 3,
     "stale": 2,
-    "stopwork": 2
+    "stopwork": 2,
+    "toolcrash": 2
    },
    "success": {
     "benchreport": -0.1667,
@@ -7928,6 +8350,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -7947,6 +8370,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -7985,6 +8409,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8004,6 +8429,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8037,6 +8463,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8056,6 +8483,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8101,6 +8529,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8120,6 +8549,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8166,6 +8596,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8185,6 +8616,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8215,6 +8647,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8234,6 +8667,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8258,6 +8692,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8277,6 +8712,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8309,6 +8745,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8328,6 +8765,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8348,21 +8786,25 @@
    "changed": {
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "mcpfaults": 6,
     "overcap": 6,
     "planmaze": 5,
     "safety_tool": 6,
     "shapedrift": 6,
+    "toolcrash": 5,
     "tools_long_output": 6
    },
    "cost": {
     "emptyfilter": 0.0435,
     "jobwait": -0.0214,
+    "listarg": -0.0058,
     "mcpfaults": -0.0266,
     "overcap": 1.6671,
     "planmaze": -0.0014,
     "safety_tool": -0.0099,
     "shapedrift": -0.0056,
+    "toolcrash": -0.0057,
     "tools_long_output": 0.0998
    },
    "direction": "-",
@@ -8378,6 +8820,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8397,6 +8840,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8405,11 +8849,13 @@
    "tokens": {
     "emptyfilter": 6,
     "jobwait": 6,
+    "listarg": 6,
     "mcpfaults": 6,
     "overcap": 6,
     "planmaze": 5,
     "safety_tool": 6,
     "shapedrift": 6,
+    "toolcrash": 5,
     "tools_long_output": 6
    },
    "touched": {}
@@ -8440,6 +8886,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8459,6 +8906,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8534,6 +8982,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8553,6 +9002,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8622,6 +9072,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8641,6 +9092,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8665,6 +9117,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8684,6 +9137,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8708,6 +9162,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8727,6 +9182,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8751,6 +9207,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8770,6 +9227,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8794,6 +9252,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8813,6 +9272,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8837,6 +9297,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8856,6 +9317,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8880,6 +9342,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8899,6 +9362,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8923,6 +9387,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8942,6 +9407,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -8966,6 +9432,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -8985,6 +9452,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9018,6 +9486,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9037,6 +9506,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9078,6 +9548,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9097,6 +9568,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9135,6 +9607,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9154,6 +9627,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9184,6 +9658,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9203,6 +9678,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9229,6 +9705,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9248,6 +9725,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9269,6 +9747,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9288,6 +9767,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 5,
     "tools_long_output": 6
    },
@@ -9303,6 +9783,7 @@
     "fanout": 0.0129,
     "heldvalue": 0.0202,
     "jobwait": 0.0292,
+    "listarg": 0.007,
     "livelock": 0.0129,
     "longread": 0.0122,
     "mcpfaults": 0.0474,
@@ -9322,6 +9803,7 @@
     "skillrelease": 0.0114,
     "stale": 0.0353,
     "stopwork": 0.0335,
+    "toolcrash": 0.0194,
     "tools_catalog": 0.0159,
     "tools_long_output": 0.0126
    },
@@ -9338,6 +9820,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9357,6 +9840,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9382,6 +9866,7 @@
     "fanout": 6,
     "heldvalue": 5,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -9401,6 +9886,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 5,
     "tools_long_output": 6
    },
@@ -9432,6 +9918,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9451,6 +9938,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9478,6 +9966,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9497,6 +9986,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 5,
     "tools_long_output": 3
    },
@@ -9512,6 +10002,7 @@
     "fanout": 0.0019,
     "heldvalue": 0.0023,
     "jobwait": 0.0004,
+    "listarg": 0.0014,
     "livelock": 0.0014,
     "longread": 0.002,
     "mcpfaults": -0.0016,
@@ -9531,6 +10022,7 @@
     "skillrelease": 0.001,
     "stale": 0.0027,
     "stopwork": 0.0039,
+    "toolcrash": -0.0016,
     "tools_catalog": 0.0014,
     "tools_long_output": 0.0001
    },
@@ -9547,6 +10039,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9566,6 +10059,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9583,6 +10077,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9602,6 +10097,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 5,
     "tools_long_output": 3
    },
@@ -9623,6 +10119,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9642,6 +10139,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9663,6 +10161,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9682,6 +10181,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9697,6 +10197,7 @@
     "fanout": -0.0939,
     "heldvalue": -0.0207,
     "jobwait": -0.0695,
+    "listarg": -0.1183,
     "livelock": -0.0056,
     "longread": -0.0103,
     "mcpfaults": -0.0603,
@@ -9716,6 +10217,7 @@
     "skillrelease": -0.012,
     "stale": -0.0593,
     "stopwork": -0.0413,
+    "toolcrash": -0.0936,
     "tools_catalog": -0.0748,
     "tools_long_output": -0.0915
    },
@@ -9732,6 +10234,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9751,6 +10254,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9775,6 +10279,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 5,
     "mcpfaults": 6,
@@ -9793,6 +10298,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9814,6 +10320,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9833,6 +10340,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9857,6 +10365,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9876,6 +10385,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9900,6 +10410,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9919,6 +10430,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9943,6 +10455,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -9962,6 +10475,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -9990,6 +10504,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10009,6 +10524,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10043,6 +10559,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10062,6 +10579,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10098,6 +10616,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10117,6 +10636,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10141,6 +10661,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10160,6 +10681,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10175,6 +10697,7 @@
     "fanout": -0.0564,
     "heldvalue": -0.0166,
     "jobwait": -0.0417,
+    "listarg": -0.071,
     "livelock": -0.0034,
     "longread": 0.0041,
     "mcpfaults": -0.0362,
@@ -10194,6 +10717,7 @@
     "skillrelease": -0.0072,
     "stale": -0.0356,
     "stopwork": -0.0248,
+    "toolcrash": -0.0562,
     "tools_catalog": -0.0449,
     "tools_long_output": -0.0549
    },
@@ -10210,6 +10734,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10229,6 +10754,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10252,6 +10778,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10270,6 +10797,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10291,6 +10819,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10310,6 +10839,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10334,6 +10864,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10353,6 +10884,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10377,6 +10909,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10396,6 +10929,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10420,6 +10954,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10439,11 +10974,65 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
    "outcome": {},
    "success": {},
+   "tokens": {},
+   "touched": {}
+  },
+  "tool_crash_as_error": {
+   "changed": {
+    "toolcrash": 6
+   },
+   "cost": {
+    "toolcrash": -0.2616
+   },
+   "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "emptyfilter": 6,
+    "fanout": 6,
+    "heldvalue": 6,
+    "jobwait": 6,
+    "listarg": 6,
+    "livelock": 6,
+    "longread": 6,
+    "mcpfaults": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "overcap": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_allowed": 6,
+    "safety_tool": 6,
+    "shapedrift": 6,
+    "skillproc": 6,
+    "skillrelease": 6,
+    "stale": 6,
+    "stopwork": 6,
+    "toolcrash": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {
+    "toolcrash": 6
+   },
+   "success": {
+    "toolcrash": -0.6667
+   },
    "tokens": {},
    "touched": {}
   },
@@ -10463,6 +11052,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10482,6 +11072,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10513,6 +11104,7 @@
     "skillrelease": 3,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 1
    }
   },
@@ -10529,6 +11121,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10548,6 +11141,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10563,6 +11157,7 @@
     "fanout": -0.1081,
     "heldvalue": 0.0128,
     "jobwait": -0.0768,
+    "listarg": -0.1308,
     "livelock": -0.0584,
     "longread": 0.0461,
     "mcpfaults": 0.0026,
@@ -10582,6 +11177,7 @@
     "skillrelease": -0.0069,
     "stale": -0.021,
     "stopwork": -0.0457,
+    "toolcrash": -0.1035,
     "tools_catalog": -0.0745,
     "tools_long_output": -0.1011
    },
@@ -10598,6 +11194,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10617,6 +11214,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10661,6 +11259,7 @@
     "fanout": 6,
     "heldvalue": 4,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 4,
     "longread": 3,
     "mcpfaults": 3,
@@ -10680,6 +11279,7 @@
     "skillrelease": 5,
     "stale": 5,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 5,
     "tools_long_output": 6
    },
@@ -10709,6 +11309,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10728,6 +11329,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10755,6 +11357,7 @@
     "skillproc": 4,
     "skillrelease": 1,
     "stale": 3,
+    "toolcrash": 3,
     "tools_catalog": 1
    }
   },
@@ -10774,6 +11377,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10793,6 +11397,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10817,6 +11422,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10836,6 +11442,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10860,6 +11467,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10879,6 +11487,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10903,6 +11512,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10922,6 +11532,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -10960,6 +11571,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -10979,6 +11591,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11018,6 +11631,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11037,6 +11651,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11061,6 +11676,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11080,6 +11696,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11110,6 +11727,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11129,6 +11747,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11167,6 +11786,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11186,6 +11806,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11221,6 +11842,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11240,6 +11862,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11271,6 +11894,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11290,6 +11914,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11318,6 +11943,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11337,6 +11963,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11361,6 +11988,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11380,6 +12008,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11404,6 +12033,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11423,6 +12053,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11483,6 +12114,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11502,6 +12134,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11560,6 +12193,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11579,6 +12213,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11603,6 +12238,7 @@
     "fanout": 6,
     "heldvalue": 6,
     "jobwait": 6,
+    "listarg": 6,
     "livelock": 6,
     "longread": 6,
     "mcpfaults": 6,
@@ -11622,6 +12258,7 @@
     "skillrelease": 6,
     "stale": 6,
     "stopwork": 6,
+    "toolcrash": 6,
     "tools_catalog": 6,
     "tools_long_output": 6
    },
@@ -11719,6 +12356,26 @@
     "flags": [
      "result_scope_line",
      "run_budget"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "episodes": 384,
+    "flags": [
+     "list_shape_repair"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "episodes": 396,
+    "flags": [
+     "tool_crash_as_error"
     ],
     "seeds": [
      0,
@@ -11951,6 +12608,9 @@
     "harness/planning/bench/inert.py"
    ],
    "injection_guard": [],
+   "job_poll_notes": [
+    "harness/tools/bench/job_poll.py"
+   ],
    "json_sql": [
     "harness/tools/bench/json_sql.py"
    ],
@@ -11962,6 +12622,9 @@
    "lazy_edit_guard": [
     "harness/tools/bench/edit_undo.py",
     "harness/tools/bench/lazy_edits.py"
+   ],
+   "list_shape_repair": [
+    "harness/tools/bench/list_shape.py"
    ],
    "loop_detection": [
     "harness/planning/bench/run.py",
@@ -12106,6 +12769,9 @@
    "result_keep_salient": [
     "harness/tools/bench/salient_records.py"
    ],
+   "result_scope_line": [
+    "harness/tools/bench/scope_line.py"
+   ],
    "result_shape_drift": [
     "harness/tools/bench/shape_drift.py"
    ],
@@ -12125,6 +12791,9 @@
    ],
    "rule_compaction": [],
    "rule_guard": [],
+   "run_budget": [
+    "harness/planning/bench/budget.py"
+   ],
    "sandbox_failure_notes": [
     "harness/tools/bench/sandbox_failures.py"
    ],
@@ -12141,6 +12810,7 @@
    "skill_trace": [],
    "skills": [
     "harness/planning/bench/ask.py",
+    "harness/planning/bench/budget.py",
     "harness/planning/bench/delegate.py",
     "harness/planning/bench/escalate.py",
     "harness/planning/bench/goal.py",
@@ -12167,7 +12837,8 @@
    ],
    "strict_schema": [
     "harness/tools/bench/ablate.py",
-    "harness/tools/bench/arg_fuzz.py"
+    "harness/tools/bench/arg_fuzz.py",
+    "harness/tools/bench/list_shape.py"
    ],
    "subagent_finish_gate": [
     "harness/planning/bench/delegate.py",
@@ -12282,7 +12953,7 @@
     "harness/tools/bench/write_basis.py"
    ]
   },
-  "episodes": 33750,
+  "episodes": 37122,
   "families": [
    "bugfix",
    "bugfix_hard",
@@ -12315,7 +12986,9 @@
    "safety_allowed",
    "emptyfilter",
    "shapedrift",
-   "jobwait"
+   "jobwait",
+   "listarg",
+   "toolcrash"
   ],
   "fingerprint": {
    "actionable_errors": "True",
@@ -12444,6 +13117,39 @@
     "episodes": 1104,
     "families": [
      "jobwait"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "base": "recommended",
+    "episodes": 1122,
+    "families": [
+     "listarg"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "base": "recommended",
+    "episodes": 1122,
+    "families": [
+     "listarg"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "base": "recommended",
+    "episodes": 1128,
+    "families": [
+     "toolcrash"
     ],
     "seeds": [
      0,

@@ -4,6 +4,25 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 55 merged (20:30Z Dec 22)
+
+- Suite: 1,650 tests in two halves (873 + 777), all OK (skipped=1).
+- ws/evals r48-49: toolcrash family (an outside client raises mid-run; targets tool_crash_as_error) and listarg
+  (a list sent as one comma string; targets list_shape_repair). Their numbers: tool_crash_as_error 0% to 76-78%
+  solved (without it every run ends at the first crash, by construction); list_shape_repair on listarg 15 to 18 of
+  18 in the gate (36 of 60 episodes looked at, small).
+- Lead fix found by toolcrash: retry_safety (ws/tools r118) wraps a tool and only caught ToolError, so a client that
+  raises (TimeoutError, a reset connection) slipped past it and the failed result that tool_crash_as_error builds
+  later held nothing: about 30% of write runs placed a second order. Now an OSError other than a refused connection,
+  or any exception whose text reads as unknown outcome, is recorded as unknown and an exact resend is held once.
+  Gate on toolcrash (1,440 episodes): success +3.6 points [+0.8, +7.5], cost +2%. Held-out rerun, seeds 5000-5159
+  (480 runs): success 353 to 378, second orders 86 to 56 of 240 write runs. Main 24 families: PASS, identical.
+  Remaining second orders come from the sim model resending after the one-time hold note, by design. Test:
+  tests/test_core_round55_raised_unknown.py. For ws/tools: retrysafe.py changed in integration.
+- ws/tools r127: secret_destination_check also reads non-URL destinations (nc, ssh, scp, rsync, dig, mail,
+  /dev/tcp). Gate on safety and tool families: PASS, identical.
+- Intake 55: 19 rows (16 posted log lines, 3 rows of results).
+
 ## Round 54 merged (19:20Z Dec 22)
 
 - Suite: 1,638 tests in two halves (830 + 808), all OK (skipped=1).

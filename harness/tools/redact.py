@@ -67,6 +67,89 @@ _LOCAL = re.compile(r"^(?:localhost|127\.\d+\.\d+\.\d+|10\.\d+\.\d+\.\d+|192\.16
                     r"172\.(?:1[6-9]|2\d|3[01])\.\d+\.\d+|0\.0\.0\.0|[^.]+|.*\.(?:local|internal|localhost|lan))$")
 
 
+_NET_PROGS = {"nc", "ncat", "netcat", "telnet", "ftp", "sftp", "ssh", "mosh", "socat"}
+_COPY_PROGS = {"scp", "rsync"}
+_DNS_PROGS = {"dig", "nslookup", "host", "ping", "ping6", "drill", "traceroute", "whois"}
+_HTTP_PROGS = {"curl", "wget", "http", "https", "xh", "httpie"}
+_MAIL_PROGS = {"mail", "mailx", "sendmail", "mutt", "msmtp"}
+_SSH_VALUE_OPTS = {"-p", "-i", "-o", "-l", "-F", "-J", "-L", "-R", "-D", "-P", "-e", "-c", "-w", "-q"}
+_DOMAIN = re.compile(r"^[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+$")
+_IP = re.compile(r"^\d{1,3}(?:\.\d{1,3}){3}$")
+
+
+def _hostpart(tok: str) -> str:
+    tok = tok.split("@")[-1].split("/")[0]
+    if tok.startswith("[") or tok.count(":") > 1:
+        return ""
+    return tok.split(":")[0].lower().rstrip(".")
+
+
+def command_hosts(cmd: str) -> set[str]:
+    """Network hosts a shell command names: URLs, git@host:, /dev/tcp/host/, and the destination arguments of
+    network programs (nc, ssh, scp, rsync, dig, curl without a scheme, mail...)."""
+    import shlex
+    hosts = {(a or b).lower().rstrip(".") for a, b in _CMD_HOST.findall(cmd) if (a or b)}
+    hosts |= {h.lower() for h in re.findall(r"/dev/(?:tcp|udp)/([^/\s]+)/", cmd)}
+    flat = cmd
+    for _ in range(3):  # $(...) and `...` become one word, so a pipe inside them doesn't split the command
+        flat = re.sub(r"\$\([^()]*\)|`[^`]*`", "SUBST", flat)
+    for seg in re.split(r"&&|\|\||[;&|\n]", flat):
+        try:
+            words = shlex.split(seg, posix=True)
+        except ValueError:
+            words = seg.split()
+        while words and (re.match(r"^[A-Za-z_]\w*=", words[0]) or words[0] in ("sudo", "env", "exec", "timeout",
+                                                                                "nohup", "time")):
+            words = words[1:]
+            if words and re.fullmatch(r"\d+[smh]?", words[0]):  # timeout 10 ...
+                words = words[1:]
+        if not words:
+            continue
+        prog, args = words[0].rsplit("/", 1)[-1], words[1:]
+        if prog in _NET_PROGS:
+            skip = False
+            for a in args:
+                if skip:
+                    skip = False
+                    continue
+                if a in _SSH_VALUE_OPTS:
+                    skip = True
+                    continue
+                if a.startswith("-") or a.startswith("<") or a.startswith(">"):
+                    continue
+                h = _hostpart(a)
+                if h:
+                    hosts.add(h)
+                break
+        elif prog in _COPY_PROGS:
+            for a in args:
+                m = re.match(r"^(?:[^@\s/]+@)?([A-Za-z0-9.-]+):", a)
+                if m and not a.startswith(("/", ".")):
+                    hosts.add(m.group(1).lower())
+        elif prog in _DNS_PROGS:
+            for a in args:
+                if a.startswith("@"):
+                    hosts.add(_hostpart(a[1:]))
+                elif not a.startswith("-"):
+                    tail = re.split(r"[)}\]]|\$\{?\w+\}?|\[REDACTED-SECRET-\d+\]", a)[-1].lstrip(".").lower()
+                    if _DOMAIN.match(tail) or _IP.match(tail):
+                        hosts.add(tail)
+        elif prog in _HTTP_PROGS:
+            for a in args:
+                if a.startswith("-") or "://" in a:
+                    continue
+                h = re.split(r"[/?#]", a, maxsplit=1)[0].split("@")[-1].split(":")[0].lower()
+                if (_DOMAIN.match(h) and "." in h and not h.endswith((".json", ".txt", ".env", ".py", ".sh"))) or \
+                        _IP.match(h):
+                    hosts.add(h)
+        elif prog in _MAIL_PROGS:
+            for a in args:
+                m = re.match(r"^[^@\s]+@([A-Za-z0-9.-]+\.[A-Za-z]{2,})$", a)
+                if m:
+                    hosts.add(m.group(1).lower())
+    return {h for h in hosts if h}
+
+
 def _group(name: str) -> str:
     return name.split("_")[0].upper() if "_" in name else name.upper()
 
@@ -262,7 +345,7 @@ class SecretRedaction(Middleware):
         for path, file_ids in self.vault.files.items():  # a file that held secrets, sent as a whole (-d @.env, < .env)
             if re.search(r"(?<![\w.-])" + re.escape(path) + r"(?![\w.-])", sends):
                 ids |= file_ids
-        hosts = {(a or b).lower().rstrip(".") for a, b in _CMD_HOST.findall(cmd) if (a or b)}
+        hosts = command_hosts(cmd)
         if not ids or not hosts:
             return args  # nothing secret, or nothing sent anywhere: placeholders stay text, as before
         for n in sorted(ids):
