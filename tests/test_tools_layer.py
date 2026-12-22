@@ -294,6 +294,12 @@ class ShapingTests(unittest.TestCase):
         t, calls = long_tool(read_only=False)
         m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
         res = Agent(m, ws(), HarnessConfig.full(), catalog=[t]).run("t")
+        self.assertEqual(len(calls), 1)  # round 110: fitted by structure, still whole JSON, still not re-run
+        self.assertIn("more list items not shown", outs(res)[0])
+        self.assertIn('response_format=\\"concise\\"', outs(res)[0].replace('"', '\\"'))
+        t, calls = long_tool(read_only=False)
+        m = ScriptedModel([[call("big_list", q="x", response_format="detailed")], [call("finish", summary="x")]])
+        res = Agent(m, ws(), HarnessConfig.full().without("result_fit_structure"), catalog=[t]).run("t")
         self.assertEqual(len(calls), 1)
         self.assertIn('output truncated', outs(res)[0])
         self.assertIn('response_format=\\"concise\\"', outs(res)[0].replace('"', '\\"'))

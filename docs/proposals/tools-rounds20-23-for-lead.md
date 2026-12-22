@@ -562,3 +562,10 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   second ask while one is stuck is refused at once, exceptions keep their fail-closed handling. Wired into
   taint, provenance, pins and MCP skill approvers. Bench: hanging approvers refused in 0.31 s instead of
   holding the run; prompt approvers still pass. Ablation unchanged. docs/proposals/tools-round109.md.
+
+## Round 110
+- New flag result_fit_structure (default on): over-cap JSON catalog/MCP results are fitted by structure (fewer
+  items per list, long strings shortened) instead of cut at a character count, so they stay valid JSON with
+  every field. Bench: needed values delivered 0/6 -> 6/6, held-out 0/4 -> 3/4, valid JSON 0 -> all. Ablation
+  and tools families identical: no family returns over-cap JSON, so an ws/evals family for it would help.
+  docs/proposals/tools-round110.md.
