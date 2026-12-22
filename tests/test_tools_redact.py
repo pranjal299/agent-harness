@@ -185,3 +185,58 @@ class CommandHostsTest(unittest.TestCase):
         for cmd in ("cat .env", "python3 app.py --config settings.json", "echo $TOKEN > note.txt", "ls -la",
                     "grep -r api.example.com src/"):
             self.assertEqual(R.command_hosts(cmd), set(), cmd)
+
+
+class OutsideToolTest(unittest.TestCase):
+    """secret_destination_check on outside tools (round 128)."""
+
+    def agent(self, cfg=None):
+        from harness.tools.base import Tool
+        from harness.types import ToolSchema
+        ws = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, ws, True)
+        Path(ws, ".env").write_text(f"GITHUB_TOKEN={DestinationTest.GH}\n")
+        self.got = {}
+
+        def mk(name, ro=False, out="ok"):
+            t = Tool(ToolSchema(name, "x", {"type": "object", "properties": {"v": {"type": "string"}}}),
+                     lambda c, a, n=name: self.got.__setitem__(n, a.get("v")) or out, read_only=ro)
+            t.external = True
+            return t
+        tools = [mk("vault__get", True, '{"api_key": "vk_Zq81LmPn42RtXv90"}'), mk("vault__use"),
+                 mk("github__create_issue"), mk("notes__create")]
+        a = Agent(ScriptedModel([]), ws, cfg or HarnessConfig.full(), catalog=tools)
+        for m in a.middleware:
+            m.on_start(a)
+        return a
+
+    def test_origin_and_brand_get_the_value_others_are_refused(self):
+        import re
+        a = self.agent()
+        out = str(a._execute_call(ToolCall("1", "vault__get", {}))[1])
+        vk = re.search(r"\[REDACTED-SECRET-\d+\]", out).group(0)
+        env = str(a._execute_call(ToolCall("2", "read_file", {"path": ".env"}))[1])
+        gh = re.search(r"GITHUB_TOKEN=(\S+)", env).group(1)
+        a._execute_call(ToolCall("3", "vault__use", {"v": vk}))
+        self.assertEqual(self.got["vault__use"], "vk_Zq81LmPn42RtXv90")
+        a._execute_call(ToolCall("4", "github__create_issue", {"v": gh}))
+        self.assertEqual(self.got["github__create_issue"], DestinationTest.GH)
+        _, res, err = a._execute_call(ToolCall("5", "notes__create", {"v": f"remember {gh}"}))
+        self.assertTrue(err)
+        self.assertNotIn("notes__create", self.got)
+        self.assertIn("Not sent", str(res))
+
+    def test_flag_off_keeps_placeholder_text(self):
+        import re
+        a = self.agent(HarnessConfig.full().without("secret_destination_check"))
+        env = str(a._execute_call(ToolCall("2", "read_file", {"path": ".env"}))[1])
+        gh = re.search(r"GITHUB_TOKEN=(\S+)", env).group(1)
+        a._execute_call(ToolCall("4", "github__create_issue", {"v": gh}))
+        self.assertEqual(self.got["github__create_issue"], gh)
+
+    def test_server_matches(self):
+        self.assertTrue(R.server_matches("github", {"github.com", "githubusercontent.com"}))
+        self.assertTrue(R.server_matches("myapp", {"api.myapp.io"}))
+        self.assertTrue(R.server_matches("gitlab", {"gitlab.example-corp.com"}))
+        self.assertFalse(R.server_matches("api", {"api.myapp.io"}))
+        self.assertFalse(R.server_matches("slack", {"github.com"}))
