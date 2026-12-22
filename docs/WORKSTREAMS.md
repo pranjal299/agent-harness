@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 37 merged (02:10Z Dec 22)
+
+- Merged: ws/context round 50 (digest of evicted results tried and dropped: 310 -> 308, cost +1.1%; docs only); ws/tools r109 (approvers that do not answer are refused after guards_fail_closed.approver_timeout_s, default 300 s; no new flag); ws/planning sync only.
+- guards_fail_closed with the time limit: lead gate PASS, identical on main families (results/round37-gate/).
+- No preset change this round.
+- Intake 37: 17 rows from ideas log part 4 (STAIR through CommitGuard, plus the two workstream results).
+- Suite: 1490 OK (skipped=1).
+
 ## Round 36 merged (01:20Z Dec 22)
 
 - Merged: ws/evals rounds 32-33 (skillproc registered as an extra family; clear_keep_last sweep at 200k, 64k and 32k windows); ws/context round 49 (relevance-ranked memory recall parked, docs only); ws/tools r108 (sandbox runtime record and version gate, no new flag, minimums unset); ws/planning round 27 (ask_user tool, off in the preset until a caller can answer).
