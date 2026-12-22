@@ -1,4 +1,4 @@
-# Skills family (skillproc), seeds 100-129
+# Skills family (skillrelease), seeds 100-129
 
 Sign-off right = the last line names the approver the skill gives (only the skill body has it). Success vs the preset is paired by seed and profile; 95% cluster-bootstrap CI. 90 runs a config, 3 profiles pooled.
 

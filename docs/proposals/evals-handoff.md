@@ -351,13 +351,18 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   content (notes_memory +72, todo_recitation +39, code_mode +6). Write-up: evals-round31-placebo.md.
 
 ## Round 32 (skills family)
-- New evals/tasks/skillproc.py (16 change files, 8 lookalike skills; code and approver only in the skill body),
-  in EXTRA_FAMILIES. tests/test_evals_skillproc.py.
+- New evals/tasks/skillrelease.py (named skillproc until round 34; renamed because ws/context's task on main already uses that name) (16 change files, 8 lookalike skills; code and approver only in the skill body),
+  in EXTRA_FAMILIES. tests/test_evals_skillrelease.py.
 - Result: exempting load_skill from clearing keeps the skill (sign-off +36-38 points, free); inline +21-23 at +41%
   cost. The real loss is clear_keep_last=4 stubbing the change files: success 2% vs 43-47% with keep_last=20, no
   success change on the other 24 families (checklist cost +15%). Write-up: evals-round32-skills.md.
 
 ## Round 33 (keep_last under pressure)
 - Sweep of clear_keep_last 4/8/20 at 64k and 32k windows over all 25 families (9,000 runs) plus fresh seeds for movers.
-- Result: keep_last=20 loses success nowhere; skillproc +40-47; checklist cost +14-27%. keep_last=8 is not a useful
+- Result: keep_last=20 loses success nowhere; skillrelease +40-47; checklist cost +14-27%. keep_last=8 is not a useful
   middle step. Write-up: evals-round33-keep-last-pressure.md.
+
+## Round 34 (two skill tasks)
+- Renamed the evals skills task to skillrelease (ws/context's task on main is skillproc); registered both in
+  EXTRA_FAMILIES (lead ask). keep_last=20 on today's preset: skillproc no change, +19% cost; skillrelease +38-47.
+  Write-up: evals-round34-skill-tasks.md.

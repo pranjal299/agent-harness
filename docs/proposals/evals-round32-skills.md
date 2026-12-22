@@ -1,9 +1,9 @@
-# Evals round 32: skills family (skillproc), for the context workstream
+# Evals round 32: skills family (skillrelease), for the context workstream
 
 Simulated runs only (SimModel weak, mid and strong). No real model was called.
 
 ## What the family tests
-`skillproc` (evals/tasks/skillproc.py, registered in EXTRA_FAMILIES): write release notes from 16 change files,
+`skillrelease` (evals/tasks/skillrelease.py, registered in EXTRA_FAMILIES): write release notes from 16 change files,
 following the team's release-notes skill. Eight skills are listed; the other seven are near neighbours. Only the
 skill body holds the release code (header line) and the approver (sign-off line), so a run that loses the skill
 gets those wrong. The grader checks the header, one line per change and the sign-off. The oracle solves it in
@@ -14,7 +14,7 @@ Smaller tasks (8 or 12 files) never reach the clearing threshold, so they show n
 is tied to the number of tool results, not their length, so the family keeps 16 files at 60 lines.
 
 ## Results (seeds 0-29 and 100-129, 90 runs a config each; paired by seed and profile, 95% CI)
-Data: evals/data/skillproc_seeds_0-29.md, skillproc_seeds_100-129.md.
+Data: evals/data/skillrelease_seeds_0-29.md, skillrelease_seeds_100-129.md.
 
 | setting | success | sign-off right | sign-off vs preset | success vs preset | cost |
 |---|---|---|---|---|---|
@@ -42,11 +42,11 @@ runs; treat "no harm" as "no harm on these tasks".
 
 ## Proposal
 - For the preset now: add load_skill to context.clear_skip_tools. Free, safe, keeps the skill.
-- For ws/context to decide: raise clear_keep_last from 4 (8 is a middle step; it gives +5 on skillproc, CI touches
+- For ws/context to decide: raise clear_keep_last from 4 (8 is a middle step; it gives +5 on skillrelease, CI touches
   0). Before changing it, a long-run family where clearing is needed would show the other side.
 - Caveat: the sim profiles never write notes while reading, so the size of the clearing loss is likely larger here
   than with a real model that writes notes as it goes. A paid real-model run would settle it; it needs Pranjal's yes.
-- Anchors (round 29): skillproc sits below the band on the preset (2%), by design of this finding. If keep_last
+- Anchors (round 29): skillrelease sits below the band on the preset (2%), by design of this finding. If keep_last
   rises, rerun evals/anchors.py.
 
 ## Update (round 33)

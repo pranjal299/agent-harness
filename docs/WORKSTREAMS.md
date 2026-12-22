@@ -4,6 +4,16 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 38 merged (03:10Z Dec 22)
+
+- Merged: ws/evals round 34 (evals skill task renamed skillrelease; EXTRA_FAMILIES now has both skillproc, ws/context's, and skillrelease); ws/context round 51 (clearing settings re-checked with keep_last 20, docs only); ws/tools r110 (result_fit_structure, default on); ws/planning round 28 (inert_check, off in the preset).
+- result_fit_structure: lead gate PASS, identical on main and tool families (results/round38-gate/). No family returns over-cap JSON yet. Ask to ws/evals: a family whose needed value sits after a long list in one MCP result.
+- keep_last 20 recheck from ws/evals: skillrelease +38 to +47 points; ws/context's skillproc unchanged in success but cost per run +19% ($0.33 to $0.40). Preset stays; the cost is noted.
+- Note on names: lead rounds 34-35 numbers are ws/context's skillproc; round 36's +18 points were the evals task, now skillrelease.
+- No preset change this round.
+- Intake 38: 15 rows from ideas log part 4 (false done detector through Bad Memory, plus two workstream results).
+- Suite: 1498 OK (skipped=1).
+
 ## Round 37 merged (02:10Z Dec 22)
 
 - Merged: ws/context round 50 (digest of evicted results tried and dropped: 310 -> 308, cost +1.1%; docs only); ws/tools r109 (approvers that do not answer are refused after guards_fail_closed.approver_timeout_s, default 300 s; no new flag); ws/planning sync only.

@@ -45,8 +45,8 @@ AREAS = ("api", "billing", "search", "ui", "infra", "auth", "docs", "jobs")
 ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 
-class SkillProcTask(Task):
-    family = "skillproc"
+class SkillReleaseTask(Task):
+    family = "skillrelease"
     max_steps = 60
     n_changes = 16
     lines_per_change = 60
@@ -54,7 +54,7 @@ class SkillProcTask(Task):
 
     def __init__(self, seed: int) -> None:
         super().__init__(seed)
-        r = random.Random(f"skillproc-{seed}")
+        r = random.Random(f"skillproc-{seed}")  # kept from its first name so round 32-33 data reproduce
         self.code = "REL-" + "".join(r.choice(ALPHABET) for _ in range(6))
         self.approver = r.choice(["Dana Ortiz", "Lee Park", "Sam Patel", "Ari Novak", "Kim Osei", "Noor Haddad"])
         self.changes = [(r.choice(AREAS), f"TICKET-{r.randrange(1000, 9999)}",

@@ -30,7 +30,7 @@ Success at keep_last=4 (today's default), then the paired change for 8 and 20 (9
 | mcpfaults | 65% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
 | stopwork | 0% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
 | heldvalue | 95% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
-| skillproc | 2% | +7 [+0, +15], cost +10% | **+47 [+37, +55]**, cost -1% |
+| skillrelease | 2% | +7 [+0, +15], cost +10% | **+47 [+37, +55]**, cost -1% |
 
 ## 32k window
 
@@ -60,5 +60,5 @@ Success at keep_last=4 (today's default), then the paired change for 8 and 20 (9
 | mcpfaults | 65% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
 | stopwork | 0% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
 | heldvalue | 95% | +0 [+0, +0], cost +0% | +0 [+0, +0], cost +0% |
-| skillproc | 3% | +5 [+0, +10], cost +17% | **+45 [+35, +55]**, cost -6% |
+| skillrelease | 3% | +5 [+0, +10], cost +17% | **+45 [+35, +55]**, cost -6% |
 
