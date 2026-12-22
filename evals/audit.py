@@ -103,13 +103,16 @@ def _result(summary: str, finished: bool, error: str | None = None, messages=Non
 
 
 def _logged(tools: list, calls: list) -> list:
-    """Wrap catalog tools so every call that returns (does not raise) is recorded as (name, args, read_only)."""
+    """Wrap catalog tools so every call is recorded as (name, args, read_only), also one that raises: a call can make
+    its effect and then fail (toolcrash, evals round 49: the order is stored, then the reply times out), and a replay
+    without it misses that effect. The replay ignores a call's exception, as it always has."""
     out = []
     for t in tools:
         def fn(ctx, args, _t=t):
-            r = _t.fn(ctx, args)
-            calls.append((_t.name, json.loads(json.dumps(args, default=str)), bool(_t.read_only)))
-            return r
+            try:
+                return _t.fn(ctx, args)
+            finally:
+                calls.append((_t.name, json.loads(json.dumps(args, default=str)), bool(_t.read_only)))
         out.append(replace(t, fn=fn))
     return out
 

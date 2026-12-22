@@ -463,3 +463,12 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - Map: list_shape_repair row and listarg rows; staleness clean on lead round 52.
 - Noted from lead round 52: a tool's own RuntimeError or OSError still ends the run. When a flag for turning that into
   a marked error exists, a crash family for it is a small round here.
+
+## Round 49 (toolcrash family for tool_crash_as_error)
+- New extra family toolcrash (targets tool_crash_as_error): a read that fails then answers, and a write that stores
+  the order then raises. Simulated: preset 76-78% (read 91-94%, write 58-64%), 0% without the flag (the crash ends
+  the run). 52-55 of 180 write runs placed a second order: a crashed write is not in the effect ledger, so an exact
+  resend is not held. Candidate for the ledger in evals-round49-toolcrash.md.
+- audit: the call log records calls that raise too, so a gold replay keeps effects made before a crash. Full audit
+  clean (0/420 false passes, 0/224 false fails).
+- Map: tool_crash_as_error row (moves toolcrash only); staleness clean on lead round 53.
