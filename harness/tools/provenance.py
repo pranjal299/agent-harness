@@ -414,8 +414,8 @@ class AuthorityProvenance(Middleware):
                 return
             self._bump(agent, "provenance_asks")
             try:
-                from .guards import approved
-                ok = approved(agent.config, self.approve(name, arg, raw, where))
+                from .guards import approved, ask
+                ok = approved(agent.config, ask(agent, self.approve, name, arg, raw, where))
             except Exception:  # noqa: BLE001  # a broken approver fails closed
                 ok = False
             if ok:

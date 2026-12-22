@@ -278,8 +278,8 @@ class McpSkills(Middleware):
         if key in self.approved:
             return True
         try:
-            from .guards import approved
-            ok = approved(self.agent.config, a(kind, server, uri, detail))
+            from .guards import approved, ask
+            ok = approved(self.agent.config, ask(self.agent, a, kind, server, uri, detail))
         except Exception:  # noqa: BLE001  an approver that fails says no
             ok = False
         if ok:
