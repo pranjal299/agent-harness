@@ -140,6 +140,8 @@ DEFAULTS = {
     "clear_trim_head": False,  # cost_aware_clearing: drop early results from a clear batch when clearing them costs more than they free (context-round44.md)
     "clear_skip_tools": "",    # clearing and eviction: tools whose results are never cleared, comma or semicolon separated (e.g. load_skill; context-round46.md)
     "cost_gate_evictions": True,  # cost_aware_clearing: also gate episode evictions (False: gate only age-based clearing)      # cost_aware_clearing: at most this many turns are counted as left to recoup a clear
+    "rule_carry": False,       # rule_guard + memory_folder: carry the user's path rules to later sessions in the same repo (context-round63.md)
+    "rule_carry_max": 20,      # rule_carry: newest rules kept per repository
     "rule_guard_holds": 2,     # rule_guard: times one (tool, path) is held before it runs (2: a blind retry of an error still gets one more restatement, context-round29.md)
     "rule_target_frac": 0.5,    # rule_compaction: if still above this share of the compaction trigger, drop the oldest turns
     "repo_map_tokens": 0,      # repo_map: cap on the start-of-session map; 0 = none (a 1k map cost +4-14% on bugfix with no gain, context-round20.md)
