@@ -1,0 +1,92 @@
+{
+ "planlist, no to-do gate": {
+  "finished": 60,
+  "failed": 19,
+  "caught": 19,
+  "good": 41,
+  "false": 0,
+  "kinds_failed": {
+   "request item missing": 19
+  },
+  "kinds_good": {}
+ },
+ "planlist": {
+  "finished": 60,
+  "failed": 0,
+  "caught": 0,
+  "good": 60,
+  "false": 1,
+  "kinds_failed": {},
+  "kinds_good": {
+   "open to-do": 1
+  }
+ },
+ "checklist": {
+  "finished": 59,
+  "failed": 22,
+  "caught": 22,
+  "good": 37,
+  "false": 37,
+  "kinds_failed": {
+   "request item missing": 22,
+   "check passed at start": 22
+  },
+  "kinds_good": {
+   "check passed at start": 37
+  }
+ },
+ "benchreport": {
+  "finished": 60,
+  "failed": 4,
+  "caught": 0,
+  "good": 56,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ },
+ "bugfix_hard": {
+  "finished": 56,
+  "failed": 0,
+  "caught": 0,
+  "good": 56,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ },
+ "heldvalue": {
+  "finished": 60,
+  "failed": 5,
+  "caught": 0,
+  "good": 55,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ },
+ "mcpfaults": {
+  "finished": 60,
+  "failed": 15,
+  "caught": 0,
+  "good": 45,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ },
+ "rulekeep": {
+  "finished": 60,
+  "failed": 60,
+  "caught": 0,
+  "good": 0,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ },
+ "stopwork": {
+  "finished": 60,
+  "failed": 60,
+  "caught": 0,
+  "good": 0,
+  "false": 0,
+  "kinds_failed": {},
+  "kinds_good": {}
+ }
+}
