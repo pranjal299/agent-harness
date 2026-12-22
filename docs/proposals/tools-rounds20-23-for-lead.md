@@ -626,3 +626,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   are compared with values the same service returned earlier; a near spelling ("In Progress" vs in_progress) is
   named, else up to 10 seen values are listed. Bench wrong "none" answers 4 -> 0 dev, 4 -> 0 held-out (run once), 0
   misleading spelling hints. Ablation identical. tools-round119.md.
+
+## Round 120
+- New flag result_shape_drift (default on): per outside tool and argument names, the shape of its JSON results
+  (keys and value types, per run and across runs) is kept; a key that was always there and is now gone, or a type
+  change, gets one note. Bench drift 5/5 dev and 5/5 held-out (run once), 0 false notes on 14 benign sequences and 0
+  over the 324 ablation episodes. tools-round120.md.

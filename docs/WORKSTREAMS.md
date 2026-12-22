@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 48 merged (13:10Z Dec 22)
+
+- Merged: ws/tools r120 (result_shape_drift, default on: the shape of each outside tool's JSON results is kept per run and across runs, and one note follows when a field that was always there is gone or changes type); ws/context round 59 (docs: triage of intake 46 candidates); ws/planning sync.
+- result_shape_drift: lead gate PASS, identical on main families plus mcpfaults, tools_catalog, catalog, heldvalue and overcap (results/round48-gate/). ws/tools' own bench: drift caught 5/5 dev and held out, 0 false notes on 14 benign sequences. What a model does with the note is not measured.
+- No preset change this round.
+- Intake 48: 12 rows from ideas log part 5 (EvoGraph through Agent Recovery Gone Wrong, plus one workstream result).
+- Suite: 1567 OK (skipped=1), two halves.
+
 ## Round 47 merged (12:10Z Dec 22)
 
 - Merged: ws/tools r119 (empty_result_value_hints, default on: when an outside read comes back empty, its string filter values are compared with values the same service returned earlier; the note names a near spelling, or lists up to 10 values seen so far); ws/evals rounds 40-41 (sensitivity map kept current; --add-missing adds rows for new flags while the preset is unchanged); ws/context round 58 (docs: skill lift with token cost; turning skills off inlines every body rather than removing them); ws/planning sync.
