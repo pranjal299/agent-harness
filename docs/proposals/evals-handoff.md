@@ -399,3 +399,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   bash stops all leaks but blocks the test run in 90-95% of runs and doubles cost. Write-up: evals-round39-safety-allowed.md.
 - Flaky test seen (not evals code): tests/test_tools_mcp_timeouts.py test_cancel_stops_the_job failed once in the
   two-half run and once in 3 solo runs (MCP initialize timed out); passed the other times. For ws/tools.
+
+## Round 40 (map kept current after lead round 44)
+- Added safety_allowed's rows for every flag (--merge) and a grep_scope row over all 29 families. grep_scope is blind
+  in the sim (the simulated model gains nothing from scope hints); safety_allowed is moved by permissions,
+  injection_guard, planner_pass, repair_tool_args, retry_backoff and tool_examples. staleness() is empty on e23b0bd.
+- Seen in the two-half run (not evals code): 4 tests in tests/test_tools_stalelock.py failed while both halves ran at
+  once and passed twice when run alone, so they look sensitive to running in parallel. For ws/tools and the lead's runner.
