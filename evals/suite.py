@@ -8,6 +8,7 @@ from harness.config import HarnessConfig
 from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.livelock import LivelockTask
+from evals.tasks.skillproc import SkillProcTask
 from evals.tasks.longread import HeldValueTask, LongReadTask
 from evals.tasks.mcpfaults import MCPFaultsTask
 from evals.tasks.checklist import ChecklistTask
@@ -53,6 +54,7 @@ FAMILIES = {
 # out: arms that force one failure on purpose.
 EXTRA_FAMILIES = {
     "livelock": LivelockTask,                # forced compaction livelock (ws/evals round 24, with ws/context)
+    "skillproc": SkillProcTask,              # skills: one of eight needed, its last steps used late (ws/context ask)
 }
 
 # Ideas that overlap: leave-one-out on a single member can't show their joint value.
