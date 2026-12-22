@@ -997,3 +997,40 @@ class RunBudgetTest(unittest.TestCase):
         res = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock()).run("t")
         self.assertTrue(res.finished)
         self.assertNotIn("budget_spent", res.stats)
+
+
+class ClaimProofTest(unittest.TestCase):
+    """Round 30: a finish with no check after the last edit is counted (and, if asked, sent back once)."""
+
+    def _run(self, steps, action=None, verifier=None):
+        cfg = HarnessConfig.full().with_("claim_proof_stat")
+        if action:
+            cfg.extra["claim_proof.action"] = action
+        script = [[s] for s in steps] + [[call("finish", summary="done")]]
+        return Agent(ScriptedModel(script), ws(), cfg, clock=SimClock(), verifier=verifier).run("fix it")
+
+    def test_edit_then_check_is_checked(self):
+        res = self._run([call("write_file", path="a.py", content="x = 1\n"),
+                         call("bash", command="python -m py_compile a.py")])
+        self.assertEqual(res.stats["claim_edits"], 1)
+        self.assertEqual(res.stats["claim_unchecked"], 0)
+        self.assertEqual(res.stats["claim_no_check_ever"], 0)
+
+    def test_edit_after_the_check_is_unchecked(self):
+        res = self._run([call("bash", command="python -m pytest -q || true"),
+                         call("write_file", path="a.py", content="x = 1\n")])
+        self.assertEqual(res.stats["claim_unchecked"], 1)
+        self.assertEqual(res.stats["claim_no_check_ever"], 0)
+
+    def test_no_edits_records_nothing(self):
+        res = self._run([call("bash", command="ls")])
+        self.assertNotIn("claim_edits", res.stats)
+
+    def test_nudge_once_only_without_a_task_check(self):
+        steps = [call("write_file", path="a.py", content="x = 1\n")]
+        res = self._run(steps + [], action="nudge")
+        self.assertTrue(res.finished)
+        texts = tool_texts(res)
+        self.assertEqual(sum("after your last check" in t for t in texts), 1)
+        res2 = self._run(steps, action="nudge", verifier=lambda: (True, ""))
+        self.assertFalse(any("after your last check" in t for t in tool_texts(res2)))
