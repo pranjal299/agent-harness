@@ -37,3 +37,11 @@ families acts as the main agent would and never returns spans. Needed from ws/ev
 
 With those, the measurement is what the paper claims: the main context stays small (fewer rot
 misses on long reads, cheaper turns), against the cost of the child's own reads and summary.
+
+## Related arm (intake 48): localizer sub-agent
+
+SHERLOC (arXiv 2606.24820): a read-only localizer hands the repair agent a structured diagnosis
+(file, function, line, why). Same blocker as the viewer: bugfix_hard's sim policy needs a
+sub-agent branch that, given "find the bug behind this failing test", returns the bug's path and
+line (rot applies as for the main agent). With that, a `localize` arm is the viewer tool with a
+fixed question, measured on bugfix_hard beside the viewer arms.
