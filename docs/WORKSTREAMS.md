@@ -11,7 +11,7 @@ Updated each round on main.
 - emptyfilter check of round 47's value hints: 3/12 solved with hints vs 0/12 without, cost per run +5%; stopped at look 2, small sample.
 - No preset change this round.
 - Intake 49: 15 rows from ideas log part 5 (ZoomInfo talk through The Framing Gap, plus two workstream results).
-- Suite: SUITE_PLACEHOLDER, two halves.
+- Suite: 1580 tests in two halves (866 + 714), one failure: test_tools_stalelock test_bench (3 != 4) under parallel load, passed 3/3 when run alone. Second time (round 47 too); ws/tools asked to make the bench less timing-sensitive.
 
 ## Round 48 merged (13:10Z Dec 22)
 
