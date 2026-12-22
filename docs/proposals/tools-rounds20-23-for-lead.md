@@ -614,3 +614,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   question it asked (or a read hit end of input), the result names the program, the question and the exit code, and
   says commands here get no input. Held-out first run 4/6 caught, 1/4 false; after fixes 6/6 and 0/4; simulated
   false "done" claims 6 to 1 of 14. Ablation identical. tools-round117.md.
+
+## Round 118
+- New flag retry_safety (default on): outside writes get their optional idempotency-key parameter filled from the
+  arguments (so the first send and a retry share it); after a timeout/reset/5xx on a key-less write, an identical
+  retry is held once until the service is read. Bench duplicates 4 -> 0 (dev), 8 -> 0 (held-out, run once), no
+  needless holds. tests/test_tools_taint.py ScopedApprovalTest now also turns this flag off. tools-round118.md.
