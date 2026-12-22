@@ -4,6 +4,26 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 50 merged (15:00Z Dec 22)
+
+- Suite: 1,595 tests in two halves (795 + 800), all OK (skipped=1); the stale lock bench passed this time.
+- ws/tools r122 job_poll_notes (default on): a repeated status check of a queued or running outside job that hasn't
+  moved gets a note with the check count, time unchanged and a suggested wait, and not to redo the work another way;
+  after 8 unchanged checks over 30 minutes it says the job may be stuck. Its own bench: duplicate work 5 to 0 on dev
+  and both held-out sets. Gate on main + tools_catalog, tools_long_output, mcpfaults, stopwork, heldvalue, livelock,
+  overcap: PASS, identical (no family polls a job). The note changes each check, so the loop detector's "same result
+  3 times" no longer fires on such polls; that is intended (its "try another way" caused the duplicates). The step
+  cap still bounds the polls (test below).
+- ws/planning: localizer arm added to the viewer sub-agent proposal (docs).
+- Lead: tests/test_core_round50_bounds.py (IAL-Scan, arXiv 2607.01641: every feedback loop needs a bound covering the
+  whole path). A model that never finishes, every flag on: a tool call every step, the same call, plain text, finish
+  refused by an open todo, a sub-agent or an 8-task fan-out every step, a script that calls a tool forever. All end
+  within the step cap and a bounded number of model calls. Gap found: run_code had only its 60 s timeout, so
+  `while True: tools.x()` made thousands of calls (writes included) first. Now capped at 1,000 tool calls per script
+  (`code_mode.max_calls`; `code_mode.timeout_s` also configurable); at the limit the script stops and the next call is
+  not made.
+- Intake 50: 14 rows (11 posted log lines, 2 candidates, 1 workstream result).
+
 ## Round 49 merged (14:10Z Dec 22)
 
 - Merged: ws/tools r121 (code_partial_effects, default on: when a run_code script fails, its error lists the outside writes that went through and those with unknown outcome); ws/evals rounds 42-43 (gate prints passes that stopped at a limit; emptyfilter extra family for empty_result_value_hints); ws/planning sync.

@@ -542,7 +542,10 @@ class Agent:
             if simulated is not None:
                 return simulated
         try:
-            output, err, n = codemode.run(code, self.execute_raw, str(self.workspace), guarded=self.config.permissions)
+            ex = self.config.extra
+            output, err, n = codemode.run(code, self.execute_raw, str(self.workspace), guarded=self.config.permissions,
+                                          timeout=float(ex.get("code_mode.timeout_s", 60)),
+                                          max_calls=int(ex.get("code_mode.max_calls", 1000)))
         except codemode.CodeError as e:
             raise ToolError(str(e), "Fix the script and run it again.")
         self.stats["tool_calls"] += n

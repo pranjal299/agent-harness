@@ -72,8 +72,13 @@ def screen(code: str) -> None:
 
 
 def run(code: str, call_tool: Callable[[str, dict], str], workspace: str, timeout: float = 60.0,
-        guarded: bool = True) -> tuple[str, str | None, int]:
-    """Run `code`; returns (printed_output, error_or_None, number_of_tool_calls)."""
+        guarded: bool = True, max_calls: int | None = None) -> tuple[str, str | None, int]:
+    """Run `code`; returns (printed_output, error_or_None, number_of_tool_calls).
+
+    `max_calls` bounds the tool calls one script may make (lead round 50, IAL-Scan arXiv 2607.01641: a loop whose
+    only exit is the script's own logic is not bounded). The timeout alone let `while True: tools.x()` make
+    thousands of calls, side effects included, before it fired. At the limit the script is stopped and the call
+    that would pass it is not made."""
     if guarded:
         screen(code)
     proc = subprocess.Popen([sys.executable, "-I", "-c", _RUNNER], stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -93,6 +98,9 @@ def run(code: str, call_tool: Callable[[str, dict], str], workspace: str, timeou
             msg = json.loads(line)
             if msg.get("done"):
                 return msg.get("output", ""), msg.get("error"), calls
+            if max_calls is not None and calls >= max_calls:
+                return "", (f"run_code stopped: the script reached the limit of {max_calls} tool calls per run; the "
+                            f"call to {msg.get('call')} and later ones were not made. Do the rest in smaller scripts."), calls
             calls += 1
             try:
                 result = call_tool(msg["call"], msg.get("args", {}))
