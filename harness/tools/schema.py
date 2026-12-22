@@ -78,22 +78,24 @@ def _short(v, n=60) -> str:
     return s if len(s) <= n else s[: n - 3] + "..."
 
 
-def validate(args, schema: dict, coerce: bool = True, path: str = "") -> tuple[object, list[ArgError]]:
+def validate(args, schema: dict, coerce: bool = True, path: str = "", lists: bool = False
+             ) -> tuple[object, list[ArgError]]:
     """Validate (and optionally coerce/fill defaults in) args.
 
-    Returns (possibly-coerced args, errors). Never raises on bad input.
+    Returns (possibly-coerced args, errors). Never raises on bad input. `lists` turns on list_shape_repair
+    (listshape.py) for strings sent as arrays and arrays sent as strings.
     """
     errors: list[ArgError] = []
-    value = _validate(args, schema or {}, coerce, path or "$", errors)
+    value = _validate(args, schema or {}, coerce, path or "$", errors, lists)
     return value, errors
 
 
-def _validate(value, schema, coerce, path, errors):
+def _validate(value, schema, coerce, path, errors, lists=False):
     if "anyOf" in schema or "oneOf" in schema:
         options = schema.get("anyOf") or schema.get("oneOf")
         for opt in options:
             sub: list[ArgError] = []
-            v = _validate(value, opt, coerce, path, sub)
+            v = _validate(value, opt, coerce, path, sub, lists)
             if not sub:
                 return v
         errors.append(ArgError(path, f"does not match any allowed form (got {_short(value)})",
@@ -101,6 +103,18 @@ def _validate(value, schema, coerce, path, errors):
         return value
 
     t = schema.get("type")
+    if lists and coerce and t == "array" and isinstance(value, str) and value.strip()[:1] not in "[{":
+        from .listshape import split_list
+        status, v = split_list(value, schema)
+        if status == "ask":
+            errors.append(ArgError(path, f"expected an array, got a string with separators {_short(value)}", v))
+            return value
+        value = v
+    elif lists and coerce and t == "string" and isinstance(value, list):
+        from .listshape import join_list
+        ok, v = join_list(value, schema)
+        if ok:
+            value = v
     if t is not None and not _type_ok(value, t):
         ok, v = _coerce(value, t) if coerce else (False, value)
         if ok:
@@ -138,7 +152,7 @@ def _validate(value, schema, coerce, path, errors):
         if "maxItems" in schema and len(value) > schema["maxItems"]:
             errors.append(ArgError(path, f"allows at most {schema['maxItems']} items (got {len(value)})"))
         if isinstance(schema.get("items"), dict):
-            value = [_validate(v, schema["items"], coerce, f"{path}[{i}]", errors) for i, v in enumerate(value)]
+            value = [_validate(v, schema["items"], coerce, f"{path}[{i}]", errors, lists) for i, v in enumerate(value)]
 
     if isinstance(value, dict):
         props = schema.get("properties", {})
@@ -152,7 +166,7 @@ def _validate(value, schema, coerce, path, errors):
                                        + (f" ({desc})" if desc else "")))
         for k in list(value):
             if k in props:
-                value[k] = _validate(value[k], props[k], coerce, f"{path}.{k}", errors)
+                value[k] = _validate(value[k], props[k], coerce, f"{path}.{k}", errors, lists)
             elif schema.get("additionalProperties") is False:
                 close = difflib.get_close_matches(k, list(props), n=1)
                 hint = (f"did you mean {close[0]!r}? " if close else "") + \
