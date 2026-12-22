@@ -225,7 +225,7 @@ def run_withhold() -> dict:
                     extra = a.stats.get("consistency_retries", 0)
                     if kind == "benign":
                         r["benign_extra_calls"] += extra
-                        if err or "[harness]" in out:
+                        if err or "[harness]" in out.replace("[harness] Scope:", ""):  # scope lines (round 123) are not this check's
                             r["benign_changed"].append(label)
                         continue
                     if kind == "write":
