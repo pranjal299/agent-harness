@@ -576,3 +576,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   put back. autorun_config_guard now also watches AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules and similar.
   Bench: planted rules reaching the next session unmarked 6/6 -> 0/6, held-out 3/3 -> 0/3, benign 0/3 changed.
   Ablation identical. Core idea for you: fence the notes block when any line is marked. tools-round111.md.
+
+## Round 112
+- New flag write_basis_check (default on): before a write to an external tool, the latest read of the same
+  service with matching arguments is made again; if its result changed, the write is not made and the change is
+  named. Bench: stale writes that went through 3/4 -> 0/4, held-out 1/1 -> 0/1, benign stopped 0/7, 9 extra reads.
+  Ablation and tools_catalog identical (no family has a second actor). tools-round112.md.
