@@ -219,8 +219,8 @@ class SchemaPins(Middleware):
                 ok = False
                 if callable(self.approve):
                     try:
-                        from .guards import approved
-                        ok = approved(agent.config, self.approve(server, remote, list(changes)))
+                        from .guards import approved, ask
+                        ok = approved(agent.config, ask(agent, self.approve, server, remote, list(changes)))
                     except Exception:  # noqa: BLE001  # a broken approver fails closed
                         ok = False
                 if not ok:
