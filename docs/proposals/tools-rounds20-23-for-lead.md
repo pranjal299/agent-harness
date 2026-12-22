@@ -658,3 +658,9 @@ parameter says comma-separated), otherwise sent back asking for a JSON array, in
 sent for a string is joined when the description names the separator. Silent wrong values 4 to 0 (dev) and 3 to 0
 (held-out, run once). Touches harness/tools/schema.py and strict.py (tools) and result_fields' parameter description.
 Suite, efficiency and ablations unchanged.
+
+## Round 125: result_scope_line follow-up (commit on ws/tools)
+The scope line you merged in round 51 now also reads page counts, last-page flags and records nested up to three levels
+(GraphQL edges, Spring, Laravel, OData count). Round 123's held-out miss is fixed (10 to 12 of 12); a new held-out set
+run once: 12/12 (first run 11, a bench bug), careful agent alone 7/12, no lines on complete results. Same flag; suite,
+efficiency and ablations unchanged.
