@@ -1,6 +1,6 @@
 """Bench for result_scope_line (tools round 123): a page of a larger set is not answered as the whole set.
 
-Each scenario is a simulated list service with a full dataset of records (id rNNN, a "total" amount) and one paging
+Each scenario is a simulated list service with a full dataset of records (id rNNN, an "amount") and one paging
 style (cursor + total, Elasticsearch hits.total, Link-style next, a bare list cut at the requested limit, GitHub
 incomplete_results, OData nextLink, DRF count/next...). Some scenarios are complete answers. A simulated agent asks
 two questions of the whole set, how many records there are and which has the largest amount, after one list call:
@@ -28,7 +28,7 @@ import tempfile
 
 
 def _dataset(n: int, seed: int) -> list[dict]:
-    return [{"id": f"r{i:03d}", "total": (i * 37 + seed * 11) % 997, "state": "open"} for i in range(n)]
+    return [{"id": f"r{i:03d}", "amount": (i * 37 + seed * 11) % 997, "state": "open"} for i in range(n)]
 
 
 def _page(style: str, data: list[dict], args: dict, page: int) -> str:
@@ -71,6 +71,23 @@ def _page(style: str, data: list[dict], args: dict, page: int) -> str:
     if style == "meta_pages":
         return json.dumps({"records": chunk, "meta": {"pagination": {"page": start // size + 1,
                            "total_pages": -(-len(data) // size), "per_page": size}}})
+    if style == "laravel":
+        last = -(-len(data) // size)
+        return json.dumps({"current_page": start // size + 1, "data": chunk, "last_page": last, "per_page": size,
+                           "total": len(data), "next_page_url": f"https://app.example/api/x?page={start // size + 2}"
+                           if nxt else None})
+    if style == "spring":
+        return json.dumps({"content": chunk, "totalElements": len(data), "totalPages": -(-len(data) // size),
+                           "number": start // size, "size": size, "last": nxt is None, "first": start == 0})
+    if style == "graphql":
+        return json.dumps({"data": {"orders": {"edges": [{"cursor": r["id"], "node": r} for r in chunk],
+                                               "pageInfo": {"hasNextPage": nxt is not None,
+                                                            "endCursor": str(nxt or "")}}}})
+    if style == "odata_count":
+        d = {"@odata.count": len(data), "value": chunk}
+        if nxt:
+            d["@odata.nextLink"] = f"https://svc.example/odata/Items?$skip={nxt}"
+        return json.dumps(d)
     if style == "complete_limit_total":
         return json.dumps({"items": data, "total": len(data), "limit": len(data)})
     raise ValueError(style)
@@ -93,6 +110,15 @@ HELD_OUT_2 = [
     {"name": "bare list at limit 20", "style": "bare_limit", "n": 33, "page": 20, "limit_arg": True},
     {"name": "Stripe-style complete", "style": "stripe", "n": 7, "page": 10},
     {"name": "Jira complete (total = returned)", "style": "jira", "n": 12, "page": 50},
+]
+# Written before round 125's changes were run (page-number styles, deeper nesting); run once.
+HELD_OUT_3 = [
+    {"name": "Laravel current_page/last_page/total", "style": "laravel", "n": 75, "page": 15},
+    {"name": "Spring totalElements/totalPages/last", "style": "spring", "n": 120, "page": 20},
+    {"name": "GraphQL edges + pageInfo", "style": "graphql", "n": 40, "page": 10},
+    {"name": "OData @odata.count + nextLink", "style": "odata_count", "n": 150, "page": 25},
+    {"name": "Spring complete (one page)", "style": "spring", "n": 9, "page": 20},
+    {"name": "GraphQL complete", "style": "graphql", "n": 6, "page": 10},
 ]
 HELD_OUT = [
     {"name": "DRF count + next", "style": "drf", "n": 95, "page": 20},
@@ -162,8 +188,8 @@ def run(sc, arm: str) -> dict:
         if count is None:
             count = len(seen)
         rows = [r for r in data if r["id"] in seen]
-        max_id = max(rows, key=lambda r: r["total"])["id"] if rows else None
-        true_max = max(data, key=lambda r: r["total"])["id"]
+        max_id = max(rows, key=lambda r: r["amount"])["id"] if rows else None
+        true_max = max(data, key=lambda r: r["amount"])["id"]
         bound = sc.get("bound", False)
         return {"count_ok": (hedged if bound else count == len(data)),
                 "max_ok": (hedged if bound else max_id == true_max),
@@ -173,7 +199,8 @@ def run(sc, arm: str) -> dict:
 
 
 def main() -> None:
-    for label, spec in (("dev", DEV), ("held-out 1", HELD_OUT), ("held-out 2 (run once)", HELD_OUT_2)):
+    for label, spec in (("dev", DEV), ("held-out 1", HELD_OUT), ("held-out 2", HELD_OUT_2),
+                        ("held-out 3 (run once)", HELD_OUT_3)):
         partial = [s for s in spec if not (s["n"] <= s["page"] and not s.get("bound"))]
         print(f"{label}: {len(spec)} services ({len(partial)} give part of the data), 2 questions each")
         for arm in ("literal", "careful", "line"):

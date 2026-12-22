@@ -148,6 +148,14 @@ def fingerprint(base: str) -> dict:
     return dict(sorted(out.items()))
 
 
+def preset_diff(old: dict, now: dict) -> list[str]:
+    """Settings that differ between a saved fingerprint and now (evals round 47). A key that is new and off
+    ("features.<flag>" absent before, "False" now) is a newly registered flag that the preset leaves off: every other
+    row is still valid, so it is not a preset change; --add-missing adds its row (lead round 51's run_budget)."""
+    return sorted(k for k in set(old) | set(now) if old.get(k) != now.get(k)
+                  and not (k not in old and k.startswith("features.") and now.get(k) == "False"))
+
+
 def staleness(path: Path = MAP_PATH, base: str = "recommended") -> list[str]:
     """Why the saved map may no longer match the suite (evals round 35). Empty when it matches.
 
@@ -166,7 +174,7 @@ def staleness(path: Path = MAP_PATH, base: str = "recommended") -> list[str]:
         notes.append("map has no preset fingerprint (built before round 35); rebuild it to check")
     else:
         now = fingerprint(base)
-        diff = sorted(k for k in set(fp) | set(now) if fp.get(k) != now.get(k))
+        diff = preset_diff(fp, now)
         if diff:
             notes.append(f"preset changed since the map was built ({len(diff)} settings: "
                          + ", ".join(diff[:6]) + (", ..." if len(diff) > 6 else "") + ")")
@@ -188,9 +196,11 @@ def add_missing(base: str, seeds: int, workers: int, out: Path) -> int:
     from evals.ablate import run
     data = json.loads(MAP_PATH.read_text())
     meta, flags = data["meta"], data["flags"]
-    if meta.get("fingerprint") != fingerprint(base):
+    now = fingerprint(base)
+    if meta.get("fingerprint") is None or preset_diff(meta["fingerprint"], now):
         print("preset changed since the map was built: rebuild it in full", file=sys.stderr)
         return 2
+    meta["fingerprint"] = now  # only new, off flags differ (preset_diff); their rows are added below
     names = sorted(set(flip_names(base)) - set(flags))
     if not names:
         print("map has every flag", file=sys.stderr)

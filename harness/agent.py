@@ -84,6 +84,9 @@ TEXT_LOOPS = register_flag(
 # reply was cut, so its arguments may be cut off. Partial arguments can still parse (a closing brace added by
 # repair, a number cut from 30 to 3, a file body that ends mid-way), and running them would act on something
 # the model never asked for. The earlier calls of the reply are complete and run as usual.
+TOOL_CRASH_AS_ERROR = register_flag(
+    "tool_crash_as_error", "An unexpected exception from a tool's own code (not a hook or the harness) becomes a "
+    "failed result for that call instead of ending the run", area="core")
 CAP_CUT_CALL = register_flag(
     "capped_call_guard",
     "When a reply with tool calls hits the output cap, do not run its last call (its arguments may be cut off); "
@@ -479,7 +482,7 @@ class Agent:
                 self.stats["repaired_args"] += 1
             args = validate(tool.schema, args)
             call.args = args
-            out = tool.fn(self.ctx, args)
+            out = self._run_tool_fn(tool, call, args)
             hook = self.ctx.task_hooks.get("after_tool")
             if hook is not None:
                 hook(call.name, args, out)
@@ -494,6 +497,33 @@ class Agent:
         except (KeyError, TypeError, ValueError) as e:
             self.stats["tool_errors"] += 1
             return call, f"Error: {type(e).__name__}: {e}", True
+
+    # Exceptions a tool may raise on purpose to end the run (budget, early stop, test crash simulations). Everything
+    # else a tool's own code raises becomes a failed result for that one call (flag tool_crash_as_error).
+    _ENDS_RUN = {"SimulatedCrash", "BudgetStop", "StuckStop"}
+
+    def _run_tool_fn(self, tool, call: ToolCall, args: dict):
+        """Lead round 53. A tool that raised anything but ToolError, KeyError, TypeError or ValueError used to end
+        the whole run (round 27 treated it as a harness bug). Most such errors come from the tool's own outside
+        world: an OSError from a client, a connection reset, a parser that chokes on a reply. Ending the run for one
+        call throws away the work done; a failed result lets the model try another way (arXiv 2612.10809 and
+        OpenHands SDK V1 in the ideas log). Hooks and middleware still end the run on an unexpected error: those
+        are the harness's own code."""
+        if not self.config.on(TOOL_CRASH_AS_ERROR):
+            return tool.fn(self.ctx, args)
+        try:
+            return tool.fn(self.ctx, args)
+        except (ToolError, KeyError, TypeError, ValueError):
+            raise
+        except Exception as e:  # noqa: BLE001
+            if type(e).__name__ in self._ENDS_RUN or getattr(e, "ends_run", False):
+                raise
+            self.stats["tool_crashes"] = self.stats.get("tool_crashes", 0) + 1
+            detail = str(e)[:300]
+            raise ToolError(f"{call.name} failed unexpectedly ({type(e).__name__}: {detail}). This is a fault in the "
+                            "tool or the service behind it, not necessarily in your call; it may or may not have "
+                            "had effects before it failed.",
+                            "Check whether it had any effect before calling it again, or use another way.")
 
     def execute_raw(self, name: str, args: dict) -> str:
         """Execute a tool for code mode / call_tool: policy + validation, no context post-processing."""
