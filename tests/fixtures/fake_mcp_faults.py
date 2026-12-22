@@ -39,6 +39,11 @@ for line in sys.stdin:
             text = open(REPLY).read()
         except OSError:
             text = "{}"
+        if "\n<<<NEXT>>>\n" in text:  # a sequence: the n-th call gets the n-th part (round 106)
+            parts = text.split("\n<<<NEXT>>>\n")
+            CALLS = globals().get("CALLS", 0)
+            text = parts[min(CALLS, len(parts) - 1)]
+            globals()["CALLS"] = CALLS + 1
         r = {"content": [{"type": "text", "text": text}]}
     else:
         r = {}

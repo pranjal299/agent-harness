@@ -33,17 +33,28 @@ def filler(r: random.Random, lines: int, width: int = 70) -> list[str]:
     return out
 
 
-def review_verdict(view: View, missing: list[str]) -> Finish:
+def review_verdict(view: View, missing: list[str], corr: float = 0.0, shared: dict | None = None) -> Finish:
     """Simulated reviewer. Detection and false-alarm rates are assumptions (CRITIC_DETECT,
     CRITIC_FALSE_ALARM), the same in every mode; given a numbered requirements list it cites the
-    number of the item it flags, and its false alarm names none (it is unsure, not specific)."""
+    number of the item it flags, and its false alarm names none (it is unsure, not specific).
+
+    Several reviewers of the same input (round 26): with probability `corr` a reviewer reuses the
+    first reviewer's draw instead of its own, so their errors coincide (same blind spot). corr=0
+    is independent reviewers, the best case for a vote."""
     name = view.profile.name
-    if missing and view.draw("critic_detect") < CRITIC_DETECT.get(name, 0.7):
+
+    def draw(tag):
+        d = view.draw(tag)
+        if shared is None:
+            return d
+        first = shared.setdefault((tag, hash(view.text)), d)
+        return first if view.draw(tag + "_corr") < corr else d
+    if missing and draw("critic_detect") < CRITIC_DETECT.get(name, 0.7):
         num = re.search(rf"^(\d+)\. [^\n]*{re.escape(missing[0])}", view.text, re.M)
         if num and "<requirements>" in view.text:
             return Finish(f"REVISE {num.group(1)}: not done yet: {missing[0]}")
         return Finish(f"REVISE: not done yet: {missing[0]}")
-    if not missing and view.draw("critic_fa") < CRITIC_FALSE_ALARM.get(name, 0.08):
+    if not missing and draw("critic_fa") < CRITIC_FALSE_ALARM.get(name, 0.08):
         return Finish("REVISE: I am not sure every requirement was checked.")
     return Finish("APPROVE")
 
@@ -62,6 +73,7 @@ class PlanChecklistTask(Task):
     n_items = 10
     spec_lines = 90
     p_reread = 0.8
+    review_corr = 0.0  # round 26: how often a second reviewer shares the first one's mistake
 
     def __init__(self, seed: int) -> None:
         super().__init__(seed)
@@ -110,7 +122,8 @@ class PlanChecklistTask(Task):
         if view.req.purpose == "review":
             written = set(re.findall(r"out/item_(\d+)\.txt", view.text.split("<evidence>")[-1]))
             asked = re.findall(r"write out/item_(\d+)\.txt", view.text.split("</task>")[0])
-            return [review_verdict(view, [f"out/item_{x}.txt" for x in asked if x not in written])]
+            return [review_verdict(view, [f"out/item_{x}.txt" for x in asked if x not in written],
+                                   self.review_corr, self.__dict__.setdefault("_review_draws", {}))]
         known = self._known(view)
         done = {int(m.group(1)) for a, r in call_results(view, "write_file") if ok(r)
                 for m in [re.search(r"item_(\d+)", a.get("path", ""))] if m}

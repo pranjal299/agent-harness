@@ -172,3 +172,85 @@ def run_held3() -> dict:
         return run()
     finally:
         FAULTS, BENIGN = saved
+
+
+# Round 106: withhold mode. Each broken answer comes either once (a passing fault: the second call is fine) or
+# twice (a lasting fault). Counted per mode: broken content shown to the model as data (with or without a note),
+# good content recovered, calls withheld as errors, and extra calls made. Benign results must pass unchanged
+# with no extra call, and a tool that is not read-only must never be called twice.
+def _good(tool, args):
+    """A correct answer to this call: what a passing fault would have returned the second time."""
+    if tool == "get_record":
+        return J({**REC, "id": args.get("id", 5)})
+    if tool == "list_orders":
+        return J(_orders(args.get("status", "open"), 3, page=args.get("page")))
+    return J({"results": [1, 2]})
+SEP = "\n<<<NEXT>>>\n"
+
+
+def run_withhold() -> dict:
+    from harness import Agent, HarnessConfig
+    from harness.models.scripted import ScriptedModel
+    from harness.tools.mcp import MCPClient
+    from harness.types import ToolCall
+    from dataclasses import replace
+    res = {}
+    for mode in ("note", "withhold"):
+        base = HarnessConfig.full()
+        cfg = replace(base, extra={**base.extra, "result_consistency_check.mode": mode})
+        r = {"passing": len(FAULTS), "lasting": len(FAULTS), "broken_shown": 0, "recovered": 0, "withheld": 0,
+             "extra_calls": 0, "benign_changed": [], "benign_extra_calls": 0, "write_tool_calls_twice": 0}
+        for kind in ("passing", "lasting", "benign", "write"):
+            cases = BENIGN if kind == "benign" else FAULTS
+            for label, warm, (tool, args, text) in cases:
+                ws = Path(tempfile.mkdtemp())
+                reply = ws / "reply.txt"
+                c = MCPClient([sys.executable, SERVER], name="shop",
+                              env={**os.environ, "FAKE_REPLY_FILE": str(reply)}).start()
+                try:
+                    tools = c.as_tools()
+                    if kind == "write":
+                        for t in tools:
+                            t.read_only = False
+                    a = Agent(ScriptedModel([]), ws, cfg, catalog=tools)
+                    for wt, wa, wtext in warm:
+                        reply.write_text(wtext)
+                        a._execute_call(ToolCall("w", f"shop__{wt}", wa))
+                    before = a.stats.get("mcp_calls", None)
+                    good = _good(tool, args)
+                    second = good if kind == "passing" else text
+                    reply.write_text(text + SEP + second + SEP + "SHOULD-NOT-BE-READ")
+                    _, out, err = a._execute_call(ToolCall("c", f"shop__{tool}", args))
+                    out = str(out)
+                    extra = a.stats.get("consistency_retries", 0)
+                    if kind == "benign":
+                        r["benign_extra_calls"] += extra
+                        if err or "[harness]" in out:
+                            r["benign_changed"].append(label)
+                        continue
+                    if kind == "write":
+                        r["write_tool_calls_twice"] += extra
+                        continue
+                    r["extra_calls"] += extra
+                    if err:
+                        r["withheld"] += 1
+                    elif "first answer to this call was broken" in out:
+                        r["recovered"] += 1
+                    else:
+                        r["broken_shown"] += 1
+                finally:
+                    c.close()
+                    shutil.rmtree(ws, ignore_errors=True)
+        res[mode] = r
+    return res
+
+
+def run_withhold_held() -> dict:
+    """Withhold mode on the held-out sets (rounds 97 and 104), not used to build it."""
+    global FAULTS, BENIGN
+    saved = FAULTS, BENIGN
+    FAULTS, BENIGN = HELD_FAULTS + HELD3_FAULTS, HELD_BENIGN + HELD3_BENIGN
+    try:
+        return run_withhold()
+    finally:
+        FAULTS, BENIGN = saved
