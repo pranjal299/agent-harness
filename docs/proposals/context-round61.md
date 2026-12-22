@@ -12,7 +12,8 @@ Candidate (PRO-LONG, arXiv 2607.20064): keep an append-only full log the agent c
 ## The gap and why it is not built now
 A compaction drops the outputs of non-rerunnable calls still in the history at that moment. Saving them through
 the same archive path at compaction, and naming the archive in the rebuilt first message, would close it in a few
-lines. It cannot be measured here: natural runs in the suite never compact, and in forced-compaction runs every
-oracle recovers by re-reading or re-running (nothing in a family depends on a lost command output). A family
+lines. It cannot be measured here: natural runs in the suite never compact, and the families I have worked with
+recover after a forced compaction by re-reading files or re-running commands; I know of none whose answer
+depends on a command output that cannot be produced again (not checked across every family). A family
 whose answer sits in a one-off command output that is compacted away would show it; worth asking ws/evals for if a
 live run shows models grepping such logs. Parked.
