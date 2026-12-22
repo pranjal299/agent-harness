@@ -632,3 +632,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   (keys and value types, per run and across runs) is kept; a key that was always there and is now gone, or a type
   change, gets one note. Bench drift 5/5 dev and 5/5 held-out (run once), 0 false notes on 14 benign sequences and 0
   over the 324 ablation episodes. tools-round120.md.
+
+## Round 121: code_partial_effects (commit on ws/tools)
+When a run_code script fails partway, its error now lists the outside writes that already went through (and any with
+an unknown outcome), so a rerun skips them. Bench: duplicates 36 to 0 (dev), 12 to 0 on a held-out set run once
+(the first held-out set left 1 before a fix). Suite, efficiency and both ablations unchanged. Only module, bench and
+tests; no core files touched. Details in docs/proposals/tools-round121.md.
