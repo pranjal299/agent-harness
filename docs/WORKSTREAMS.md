@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 42 merged (07:10Z Dec 22)
+
+- Merged: ws/context round 54 (path recall at compaction: a stat on how many read and written paths are still named after each compaction, on; a written-files list carried across compactions, off); ws/tools r114 (schema_from_prose, default on: a closed list or numeric range stated only in an external tool's parameter description becomes an enum or bounds, so a wrong value gets an honest error before the call); ws/planning proposal for a viewer sub-agent arm (docs only, needs sim support from ws/evals).
+- schema_from_prose: lead gate PASS, identical on main families plus mcpfaults and tools_catalog (results/round42-gate/). No family states allowed values only in prose, so the evidence is ws/tools' own bench: silent empty results 5/5 to 0/5, right values refused 0/3.
+- ledger_writes stays off: held out, skillproc cost -31% but 4 more failures, because the oracle stops redoing earlier writes, wrong ones included. Worth a live arm.
+- No preset change this round.
+- Intake 42: 15 rows from ideas log part 4 (DeepDiscovery through AmPermBench, plus two workstream results).
+- Suite: 1528 OK (skipped=1), two halves.
+
 ## Round 41 merged (06:10Z Dec 22)
 
 - Merged: ws/evals rounds 35-36 (sensitivity map rebuilt on today's preset with stale-map notes; overcap family, the lead's ask from round 38); ws/context round 53 (skill_trace, default on, observability only); ws/tools r113 (sandbox_failure_notes, default on: a bash failure caused by the OS sandbox says which limit and what to do); ws/planning sync.

@@ -588,3 +588,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   (read-only file system, network off, hidden secret path, /proc) gets one line naming the limit and saying to
   report rather than work around it. Bench: named 0/6 -> 6/6, held-out 0/2 -> 2/2, wrong notes 0/8. Ablation
   identical (no family hits a sandbox limit). tools-round113.md.
+
+## Round 114
+- New flag schema_from_prose (default on): a closed list ("one of a, b, c") or numeric range stated only in an
+  external tool's parameter description becomes enum / minimum / maximum, so strict_schema refuses a wrong value
+  before the call. Bench: silent empty results from near-miss values 5/5 -> 0/5 (honest errors 5/5), right values
+  refused 0/3; extraction 21/21 and held-out 6/6, 0 wrong. Ablation identical. tools-round114.md.
