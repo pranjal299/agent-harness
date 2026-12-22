@@ -19,6 +19,11 @@ class PresetRound31(unittest.TestCase):
         self.assertIs(param(recommended(), "evict_keep_reused"), True)
         self.assertIs(param(HarnessConfig.full(), "evict_keep_reused"), False)
 
+    def test_preset_keeps_twenty_recent_results(self):  # lead round 36
+        self.assertEqual(recommended().clear_keep_last, 20)
+        self.assertEqual(HarnessConfig.full().clear_keep_last, 4)
+        self.assertNotIn("clear_keep_last", recommended().extra)
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -198,9 +198,17 @@ RECOMMENDED_ON: tuple[str, ...] = (
 # is for coverage of other shared inputs. All 24 families, 5 fresh seeds x 3 profiles: identical (317 done right,
 # cost -0.1%); main gate PASS, identical (results/round35-gate/). load_skill stays named: a skill read once and
 # not yet reused is still protected, which evict_keep_reused alone does not promise.
+# clear_keep_last=20 (lead, round 36; ws/evals rounds 32-33): age-based clearing leaves the newest 20 tool results
+# whole instead of 4. ws/evals: all 25 families at 200k, 64k and 32k windows, seeds 0-19 and 100-119: no family loses
+# success; skillproc (evals version, eight skills) +40-47 points; checklist cost +14-15% at 64k and +24-27% at 32k,
+# everything else within 1% at 200k. Lead rerun on fresh seeds 1800-1804, all 24 families plus skillproc, 3 profiles:
+# 310 -> 315 solved, W/L 5/0 (all skillproc), cost -0.1%, checklist cost within 1% at the default window. Main gate
+# PASS (results/round36-gate/). Caveats: the skillproc gain may be partly a simulated-model artifact (the sim never
+# takes notes while reading), and tight windows cost more on checklist-like work; a live run should check both.
 RECOMMENDED_SETTINGS: dict[str, object] = {
     "placeholder_check.scope": "all",
     "context.clear_trim_head": True,
     "context.clear_skip_tools": "load_skill",
     "context.evict_keep_reused": True,
+    "clear_keep_last": 20,
 }

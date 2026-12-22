@@ -549,3 +549,10 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   deployment rather than a default. docs/proposals/tools-round107.md.
 - Fixed harness/tools/bench/ablate.py: since round 96 every episode there was a harness bug (fixed-path mkdtemp
   did not take `dir`). evals/ablate was not affected.
+
+## Round 108
+- Your intake 33: sandbox runtime record (kernel, unshare version, user namespaces) in OsSandbox state, so
+  checkpoints carry it; optional `bash_os_sandbox.min_kernel` / `min_unshare` (closed refuses, open keeps the
+  old sandbox with a note); a note on resume when the runtime changed. Bench: unnoted runs in a too-old sandbox
+  5/5 -> 0/5, changes noted 4/4, false notes 0/3. Suggest adding sandbox.runtime() to episode records in
+  evals/runner.py (yours). Please run test_old_checkpoints after merging. docs/proposals/tools-round108.md.

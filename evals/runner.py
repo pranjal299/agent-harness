@@ -216,6 +216,7 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             rec["scope"] = score(task.scope(), task.state.get("scope_calls", []))
         from evals.process import process
         rec["process"] = process(task.state.get("scope_calls", []), getattr(task, "check_commands", None))
+        rec["sandbox_runtime"] = _sandbox_runtime()  # lead round 36: which sandbox the run was made under
         return rec
     except Exception:
         return {"family": task.family, "seed": seed, "repeat": repeat, "profile": profile, "success": False, "finished": False,
@@ -228,6 +229,15 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             task.close()  # e.g. an MCP server the task started (mcpfaults)
         if not keep_ws:
             shutil.rmtree(ws, ignore_errors=True)
+
+
+def _sandbox_runtime() -> dict:
+    """The bash sandbox's runtime record (ws/tools round 108), cached per process; {} if it can't be read."""
+    try:
+        from harness.tools.sandbox import runtime
+        return dict(runtime())
+    except Exception:
+        return {}
 
 
 def _spy_claims(agent, task, ws: Path, claims: list) -> None:

@@ -157,7 +157,8 @@ class TaintTriggerTests(Base):
         self.assertEqual(agent.ctx.__dict__.get("sandbox_tainted_by"), ["fetch_page"])
         self.assertEqual(agent.stats.get("sandbox_calls"), 1)
         mw = next(m for m in agent.middleware if isinstance(m, sandbox.OsSandbox))
-        self.assertEqual(mw.state(), {"tainted_by": ["fetch_page"]})
+        self.assertEqual(mw.state()["tainted_by"], ["fetch_page"])
+        self.assertIn("kernel", mw.state()["runtime"])  # round 108: the runtime record travels with the state
 
 
 class WaitTests(unittest.TestCase):
