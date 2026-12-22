@@ -55,6 +55,9 @@ def run_child(parent: "Agent", task: str, clock=None) -> tuple[str, int]:
                          skills=parent.skills, task_hooks=parent.ctx.task_hooks, clock=clock or parent.clock,
                          depth=parent.depth + 1, seed=parent.rng.randint(0, 10**9))
     child.ctx.read_state = dict(parent.ctx.read_state)
+    if getattr(parent, "run_budget_ledger", None) is not None:  # round 29: helpers spend from the run's budget
+        child.run_budget_ledger = parent.run_budget_ledger
+        child.budget_parent = parent
     limit_words = parent.config.subagent_summary_tokens * 3 // 4
     res = child.run(f"{task}\n\nWhen done, call finish with a summary of at most {limit_words} words that "
                     "contains everything the caller needs (exact values, paths, names). Do not modify files unless the task says so.")
