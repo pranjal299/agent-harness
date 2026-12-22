@@ -327,7 +327,47 @@ def action_log(agent: "Agent", upto: int) -> str:
     return "\n".join(lines)
 
 
+WRITE_TOOLS = frozenset({"write_file", "edit_file", "apply_patch", "delete_file", "move_file"})
+
+
+def _touched_paths(agent: "Agent") -> tuple[set[str], set[str]]:
+    """Paths of successful read_file calls and of write/edit calls visible in the history now."""
+    failed = {m.tool_call_id for m in agent.messages if m.role == "tool" and m.meta.get("error")}
+    read, wrote = set(), set()
+    for m in agent.messages:
+        for c in m.tool_calls if m.role == "assistant" else ():
+            p = c.args.get("path") if isinstance(c.args, dict) else None
+            if not p or c.id in failed:
+                continue
+            if c.name == "read_file":
+                read.add(str(p))
+            elif c.name in WRITE_TOOLS:
+                wrote.add(str(p))
+    return read, wrote
+
+
+def _first_write(agent: "Agent"):
+    order: dict[str, int] = {}
+    for i, m in enumerate(agent.messages):
+        for c in m.tool_calls if m.role == "assistant" else ():
+            if c.name in WRITE_TOOLS and isinstance(c.args, dict) and c.args.get("path"):
+                order.setdefault(str(c.args["path"]), i)
+    return lambda p: order.get(p, 0)
+
+
 def compact(agent: "Agent") -> None:
+    """Every compaction also counts how many of the paths read or written before it are still named after it
+    (stats compaction_paths_read/_kept, compaction_paths_written/_kept; Sonnet 5.6 guide: keep every path)."""
+    read, wrote = _touched_paths(agent)
+    _compact(agent)
+    after = "\n".join(m.text() for m in agent.messages)
+    for name, paths in (("read", read), ("written", wrote)):
+        agent.stats[f"compaction_paths_{name}"] = agent.stats.get(f"compaction_paths_{name}", 0) + len(paths)
+        agent.stats[f"compaction_paths_{name}_kept"] = (agent.stats.get(f"compaction_paths_{name}_kept", 0)
+                                                        + sum(1 for p in paths if p in after))
+
+
+def _compact(agent: "Agent") -> None:
     agent.stats["compactions"] += 1
     if agent.config.on(CONTEXT_RESET):
         return _reset(agent)
@@ -395,9 +435,19 @@ def compact(agent: "Agent") -> None:
                      "if a fact you need is missing): " + ", ".join(ledger))
     elif recent_files:
         parts.append("Recently read files: " + ", ".join(p for p in recent_files if p))
+    # context.ledger_writes: files written or edited this session, carried across compactions the same way, so
+    # the agent knows what it already changed (Sonnet 5.6 compaction guidance: keep every path; context-round54.md).
+    written = list(agent.messages[0].meta.get("written_files", [])) if agent.messages else []
+    if param(agent.config, "ledger_writes"):
+        written = [p for p in dict.fromkeys(written + sorted(_touched_paths(agent)[1], key=_first_write(agent))) if p]
+        written = written[-int(param(agent.config, "read_ledger_max")):]
+        if written:
+            parts.append("Files you wrote or edited this session (check one before changing it again): "
+                         + ", ".join(written))
     if agent.config.on(COMPACTION_REHYDRATE):
         parts.extend(rehydrate_reads(agent, tail))
-    agent.messages = [Message("user", "\n\n".join(parts), meta={"summary": summary, "read_files": ledger})] + tail
+    agent.messages = [Message("user", "\n\n".join(parts),
+                              meta={"summary": summary, "read_files": ledger, "written_files": written})] + tail
 
 
 PROVENANCE_NOTE = """Where the transcript came from: only entries headed [user] are the user's own messages. Entries

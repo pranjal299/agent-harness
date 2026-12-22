@@ -407,6 +407,11 @@ class SkillProcTask(Task):
         have = view.present(f"MIG-CODE={code}") and view.present(f"PORT-OFFSET={off}")
         reads = {str(a.get("path", "")).lstrip("./"): r for a, r in call_results(view, "read_file")}
         writes = {str(a.get("path", "")).lstrip("./") for a, r in call_results(view, "write_file") if r is None or ok(r)}
+        # After a compaction the write calls are gone; a harness line listing files written counts if noticed
+        # (one rot draw per line), as the longread oracle treats the read ledger.
+        for m in re.finditer(r"^Files you wrote or edited this session[^:\n]*: (.+)$", view.text, re.M):
+            if view.sees(m.group(0)):
+                writes |= {p.strip().lstrip("./") for p in m.group(1).split(",")}
         for i in range(self.n_services):
             path, out = f"services/{self.name(i)}.cfg", f"migrated/{self.name(i)}.cfg"
             if out in writes:  # write calls stay in view even when their results are cleared
