@@ -1879,7 +1879,7 @@
     "skillrelease": 4.9578,
     "stale": 2.9231,
     "stopwork": 3.4711,
-    "toolcrash": 1.7058,
+    "toolcrash": 1.7044,
     "tools_catalog": 1.7358,
     "tools_long_output": 1.2445
    },
@@ -3123,7 +3123,7 @@
     "planlist": 0.0178,
     "secretdest": 0.1366,
     "shapedrift": 0.1244,
-    "toolcrash": 0.1221,
+    "toolcrash": 0.1224,
     "tools_catalog": 0.1003,
     "tools_long_output": 0.1264
    },
@@ -3882,12 +3882,8 @@
    }
   },
   "effect_ledger": {
-   "changed": {
-    "toolcrash": 1
-   },
-   "cost": {
-    "toolcrash": -0.0014
-   },
+   "changed": {},
+   "cost": {},
    "direction": "-",
    "n": {
     "benchreport": 6,
@@ -3928,9 +3924,7 @@
    },
    "outcome": {},
    "success": {},
-   "tokens": {
-    "toolcrash": 1
-   },
+   "tokens": {},
    "touched": {}
   },
   "empty_result_value_hints": {
@@ -5120,7 +5114,7 @@
     "skillrelease": -0.0045,
     "stale": 0.8005,
     "stopwork": -0.3326,
-    "toolcrash": -0.0621,
+    "toolcrash": -0.0459,
     "tools_catalog": -0.0045
    },
    "direction": "-",
@@ -6706,7 +6700,7 @@
     "skillrelease": 0.0171,
     "stale": 0.0848,
     "stopwork": 0.059,
-    "toolcrash": 0.1337,
+    "toolcrash": 0.1336,
     "tools_catalog": 0.1069,
     "tools_long_output": 0.1307
    },
@@ -8493,7 +8487,7 @@
     "skillrelease": 0.086,
     "stale": 0.0741,
     "stopwork": 0.0099,
-    "toolcrash": 0.11
+    "toolcrash": 0.1099
    },
    "direction": "-",
    "n": {
@@ -9332,8 +9326,12 @@
    "touched": {}
   },
   "retry_safety": {
-   "changed": {},
-   "cost": {},
+   "changed": {
+    "toolcrash": 1
+   },
+   "cost": {
+    "toolcrash": -0.0008
+   },
    "direction": "-",
    "n": {
     "benchreport": 6,
@@ -9374,8 +9372,12 @@
    },
    "outcome": {},
    "success": {},
-   "tokens": {},
-   "touched": {}
+   "tokens": {
+    "toolcrash": 1
+   },
+   "touched": {
+    "toolcrash": 2
+   }
   },
   "rule_compaction": {
    "changed": {},
@@ -10582,7 +10584,7 @@
     "skillrelease": -0.012,
     "stale": -0.0593,
     "stopwork": -0.0413,
-    "toolcrash": -0.0936,
+    "toolcrash": -0.0935,
     "tools_catalog": -0.0748,
     "tools_long_output": -0.0915
    },
@@ -11370,7 +11372,7 @@
     "toolcrash": 6
    },
    "cost": {
-    "toolcrash": -0.2616
+    "toolcrash": -0.2622
    },
    "direction": "-",
    "n": {
@@ -11564,7 +11566,7 @@
     "skillrelease": -0.0069,
     "stale": -0.021,
     "stopwork": -0.0457,
-    "toolcrash": -0.1035,
+    "toolcrash": -0.1034,
     "tools_catalog": -0.0745,
     "tools_long_output": -0.1011
    },
@@ -13380,7 +13382,7 @@
     "harness/tools/bench/write_basis.py"
    ]
   },
-  "episodes": 38262,
+  "episodes": 40542,
   "families": [
    "bugfix",
    "bugfix_hard",
@@ -13588,6 +13590,18 @@
     "base": "recommended",
     "episodes": 1140,
     "families": [
+     "secretdest"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
+   },
+   {
+    "base": "recommended",
+    "episodes": 2280,
+    "families": [
+     "toolcrash",
      "secretdest"
     ],
     "seeds": [

@@ -480,3 +480,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   variable route leaks). See evals-round50-secretdest.md.
 - runner and audit: a task's `network_hosts` join the allowlist (a deployment that allows its own API).
 - Map: secret_destination_check and claim_proof_stat rows, secretdest rows; staleness clean on lead round 54.
+
+## Round 51 (after lead round 55)
+- toolcrash rerun with retry_safety on and off on both seed sets: +2.8 and +3.6 points, second orders 52 to 37 and
+  55 to 38 of 360, matching the lead's numbers. toolcrash targets retry_safety too (the map's 2 seeds are blind to it).
+- Map rows for toolcrash and secretdest refreshed on round 55's code (retry_safety change, secret check r127).

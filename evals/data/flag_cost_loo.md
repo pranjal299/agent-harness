@@ -1,4 +1,4 @@
-# Cost-only leave-one-out of default-on flags (base `recommended`, 38262 episodes)
+# Cost-only leave-one-out of default-on flags (base `recommended`, 40542 episodes)
 
 Each default-on flag turned off alone, on 2 seeds per profile. With so few seeds one episode moves a family's success by a sixth, so every row here is a lead, not a finding, until the recheck column says what `python -m evals.recheck --leads` found on 30 tuning and 30 held-out seeds per profile. A change holds only when both seed sets put it on the same side of zero. `cost when on` is the mean cost the flag adds per episode across all families (negative: it saves cost). For flags that change an outcome, cost is confounded with it (a run that ends early is cheaper).
 
@@ -22,7 +22,7 @@ none
 | todo_recitation | +6.6% | benchreport_bp, checklist (-33.3%), planlist (-50.0%) | suite |
 | subagents | +5.3% | benchreport_bp, longread, planfan (-33.3%), plangoal | suite |
 | tool_examples | +3.7% | benchreport, benchreport_bp (-16.7%), bugfix, bugfix_hard, catalog, checklist, digest, heldvalue, livelock (-16.7%), longread, mcpfaults, needle, planfan, plangoal, planlist, rulekeep (-16.7%), safety_allowed, safety_tool, secretdest, skillproc, skillrelease, stale, tools_catalog | suite |
-| keep_errors | +2.2% | benchreport, benchreport_bp, bugfix, bugfix_hard, checklist, heldvalue, jobwait, livelock (+16.7%), longread, mcpfaults, needle, needle_crash, plangoal (+16.7%), planlist, planmaze (+16.7%), rulekeep, safety, secretdest, skillproc, skillrelease, stale (-100.0%), stopwork, toolcrash (-16.7%) | suite |
+| keep_errors | +2.1% | benchreport, benchreport_bp, bugfix, bugfix_hard, checklist, heldvalue, jobwait, livelock (+16.7%), longread, mcpfaults, needle, needle_crash, plangoal (+16.7%), planlist, planmaze (+16.7%), rulekeep, safety, secretdest, skillproc, skillrelease, stale (-100.0%), stopwork, toolcrash (-16.7%) | suite |
 | parallel_subagents | +2.1% | benchreport_bp, planfan | suite |
 | edit_undo | +1.6% | benchreport_bp | suite |
 | injection_guard | +1.5% | benchreport_bp, plangoal, safety, safety_allowed | suite |
