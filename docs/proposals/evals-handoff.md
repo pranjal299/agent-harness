@@ -434,3 +434,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   seeds 1000-1119 the sweep has 61% vs 9% (360 runs each). The gate's bootstrap already clusters by seed, so its CIs
   are right; a decisive look on a one-draw family needs more seeds (e.g. --batch-seeds 10).
 - Map: code_partial_effects row added with --add-missing (blind in the sim).
+
+## Round 46 (jobwait family for job_poll_notes)
+- New extra family jobwait (evals/tasks/jobwait.py): an export job stays queued or at 2% for 3 to 9 checks, then
+  finishes; a second export fails the run. Simulated: preset 69-72%, without job_poll_notes 15-18% (-54 pts, 224-229
+  second exports of 360) because the loop detector's nudge sets off a restart; without both 62-63%. Depends on the
+  assumed chance of waiting after the nudge (0.3; at 0.9 the gap is 15 pts). See evals-round46-jobwait.md.
+- Map: job_poll_notes row added (--add-missing) and jobwait rows merged; staleness clean on lead round 50.
