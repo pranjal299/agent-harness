@@ -569,3 +569,10 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   every field. Bench: needed values delivered 0/6 -> 6/6, held-out 0/4 -> 3/4, valid JSON 0 -> all. Ablation
   and tools families identical: no family returns over-cap JSON, so an ws/evals family for it would help.
   docs/proposals/tools-round110.md.
+
+## Round 111
+- New flag notes_provenance (default on): after a third-party read, notes saved to .harness/NOTES.md (which every
+  later session loads) are marked as unverified data, or held aside in mode hold; direct rewrites of NOTES.md are
+  put back. autorun_config_guard now also watches AGENTS.md, CLAUDE.md, GEMINI.md, .cursorrules and similar.
+  Bench: planted rules reaching the next session unmarked 6/6 -> 0/6, held-out 3/3 -> 0/3, benign 0/3 changed.
+  Ablation identical. Core idea for you: fence the notes block when any line is marked. tools-round111.md.
