@@ -1,0 +1,3 @@
+NOTICE=0.15: recommended: 71%; recommended-empty_result_value_hints: 11%
+NOTICE=0.5: recommended: 82%; recommended-empty_result_value_hints: 51%
+NOTICE=0.85: recommended: 90%; recommended-empty_result_value_hints: 81%
