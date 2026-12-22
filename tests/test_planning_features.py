@@ -882,3 +882,51 @@ class AskUserTest(unittest.TestCase):
         self.assertEqual(AskUser(child).tools(child), [])
         top = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock())
         self.assertEqual([t.name for t in AskUser(top).tools(top)], ["ask_user"])
+
+
+class InertCheckTest(unittest.TestCase):
+    """Round 28: a check that already passes before any change marks the finish unverified."""
+
+    def _run(self, start_ok, action=None, finishes=1):
+        state = {"calls": 0}
+
+        def verifier():
+            state["calls"] += 1
+            return (start_ok or state["calls"] > 1), "report"
+        cfg = HarnessConfig.full().with_("inert_check")
+        if action:
+            cfg.extra["inert_check.action"] = action
+        script = [[call("finish", summary="done")] for _ in range(finishes)]
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock(), verifier=verifier).run("fix it")
+        return res, state["calls"]
+
+    def test_passing_at_start_marks_unverified(self):
+        res, _ = self._run(start_ok=True)
+        self.assertTrue(res.finished)
+        self.assertEqual(res.stats["verifier_passed_at_start"], 1)
+        self.assertEqual(res.stats["unverified_finish"], 1)
+
+    def test_failing_at_start_is_left_alone(self):
+        res, calls = self._run(start_ok=False)
+        self.assertTrue(res.finished)
+        self.assertEqual(res.stats["verifier_passed_at_start"], 0)
+        self.assertNotIn("unverified_finish", res.stats)
+        self.assertEqual(calls, 2)  # once at the start, once at finish
+
+    def test_refuse_sends_back_once(self):
+        res, _ = self._run(start_ok=True, action="refuse", finishes=2)
+        self.assertTrue(res.finished)
+        texts = tool_texts(res)
+        self.assertIn("already passed before you changed anything", texts[0])
+        self.assertEqual(sum("already passed" in t for t in texts), 1)
+
+    def test_resumed_run_does_not_rerun_the_baseline(self):
+        from harness.planning.inert_check import InertCheck
+        agent = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), HarnessConfig.full().with_("inert_check"),
+                      clock=SimClock(), verifier=lambda: (True, ""))
+        agent.step = 4
+        mw = InertCheck(agent)
+        mw.on_start(agent)
+        self.assertIsNone(mw.baseline)
+        mw.load_state({"baseline": True, "refused": False})
+        self.assertTrue(mw.baseline)

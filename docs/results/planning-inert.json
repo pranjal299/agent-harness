@@ -1,0 +1,182 @@
+{
+ "bugfix|normal|off|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 11.066666666666666,
+  "cost": 0.04247367
+ },
+ "bugfix|normal|off|held-out": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 12.266666666666667,
+  "cost": 0.04743847
+ },
+ "bugfix|normal|note|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 11.066666666666666,
+  "cost": 0.04247367
+ },
+ "bugfix|normal|note|held-out": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 12.266666666666667,
+  "cost": 0.04743847
+ },
+ "bugfix|normal|refuse|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 11.066666666666666,
+  "cost": 0.04247367
+ },
+ "bugfix|normal|refuse|held-out": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 12.266666666666667,
+  "cost": 0.04743847
+ },
+ "bugfix|inert|off|tuning": {
+  "success": 0.0,
+  "unverified": 0.0,
+  "steps": 2.033333333333333,
+  "cost": 0.01011509
+ },
+ "bugfix|inert|off|held-out": {
+  "success": 0.0,
+  "unverified": 0.0,
+  "steps": 2.1333333333333333,
+  "cost": 0.010308045
+ },
+ "bugfix|inert|note|tuning": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 2.033333333333333,
+  "cost": 0.01011509
+ },
+ "bugfix|inert|note|held-out": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 2.1333333333333333,
+  "cost": 0.010308045
+ },
+ "bugfix|inert|refuse|tuning": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 3.033333333333333,
+  "cost": 0.01238499
+ },
+ "bugfix|inert|refuse|held-out": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 3.1333333333333333,
+  "cost": 0.012581255000000001
+ },
+ "bugfix_hard|normal|off|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 23.066666666666666,
+  "cost": 0.10659044999999999
+ },
+ "bugfix_hard|normal|off|held-out": {
+  "success": 0.9333333333333333,
+  "unverified": 0.0,
+  "steps": 22.433333333333334,
+  "cost": 0.10519283
+ },
+ "bugfix_hard|normal|note|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 23.066666666666666,
+  "cost": 0.10659044999999999
+ },
+ "bugfix_hard|normal|note|held-out": {
+  "success": 0.9333333333333333,
+  "unverified": 0.0,
+  "steps": 22.433333333333334,
+  "cost": 0.10519283
+ },
+ "bugfix_hard|normal|refuse|tuning": {
+  "success": 1.0,
+  "unverified": 0.0,
+  "steps": 23.066666666666666,
+  "cost": 0.10659044999999999
+ },
+ "bugfix_hard|normal|refuse|held-out": {
+  "success": 0.9333333333333333,
+  "unverified": 0.0,
+  "steps": 22.433333333333334,
+  "cost": 0.10519283
+ },
+ "bugfix_hard|inert|off|tuning": {
+  "success": 0.0,
+  "unverified": 0.0,
+  "steps": 2.1,
+  "cost": 0.010243045000000001
+ },
+ "bugfix_hard|inert|off|held-out": {
+  "success": 0.0,
+  "unverified": 0.0,
+  "steps": 2.1,
+  "cost": 0.010243485
+ },
+ "bugfix_hard|inert|note|tuning": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 2.1,
+  "cost": 0.010243045000000001
+ },
+ "bugfix_hard|inert|note|held-out": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 2.1,
+  "cost": 0.010243485
+ },
+ "bugfix_hard|inert|refuse|tuning": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 3.1,
+  "cost": 0.012514995
+ },
+ "bugfix_hard|inert|refuse|held-out": {
+  "success": 0.0,
+  "unverified": 1.0,
+  "steps": 3.1,
+  "cost": 0.012515515
+ },
+ "checklist|normal|off|tuning": {
+  "success": 0.7666666666666667,
+  "unverified": 0.0,
+  "steps": 35.766666666666666,
+  "cost": 0.365779315
+ },
+ "checklist|normal|off|held-out": {
+  "success": 0.6666666666666666,
+  "unverified": 0.0,
+  "steps": 36.43333333333333,
+  "cost": 0.372874245
+ },
+ "checklist|normal|note|tuning": {
+  "success": 0.7666666666666667,
+  "unverified": 1.0,
+  "steps": 35.766666666666666,
+  "cost": 0.365779315
+ },
+ "checklist|normal|note|held-out": {
+  "success": 0.6666666666666666,
+  "unverified": 1.0,
+  "steps": 36.43333333333333,
+  "cost": 0.372874245
+ },
+ "checklist|normal|refuse|tuning": {
+  "success": 0.7666666666666667,
+  "unverified": 1.0,
+  "steps": 36.766666666666666,
+  "cost": 0.377278985
+ },
+ "checklist|normal|refuse|held-out": {
+  "success": 0.6666666666666666,
+  "unverified": 1.0,
+  "steps": 37.46666666666667,
+  "cost": 0.38477900500000006
+ }
+}
