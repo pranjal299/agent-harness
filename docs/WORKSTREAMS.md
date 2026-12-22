@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 47 merged (12:10Z Dec 22)
+
+- Merged: ws/tools r119 (empty_result_value_hints, default on: when an outside read comes back empty, its string filter values are compared with values the same service returned earlier; the note names a near spelling, or lists up to 10 values seen so far); ws/evals rounds 40-41 (sensitivity map kept current; --add-missing adds rows for new flags while the preset is unchanged); ws/context round 58 (docs: skill lift with token cost; turning skills off inlines every body rather than removing them); ws/planning sync.
+- empty_result_value_hints: lead gate PASS, identical on main families plus mcpfaults, tools_catalog, catalog, heldvalue and overcap (results/round47-gate/). ws/tools' own bench: wrong "none" answers 4 to 0 on dev and held out, 0 misleading hints.
+- No preset change this round.
+- Intake 47: 16 rows from ideas log part 5 (Arbor through ZTAC, plus two workstream results).
+- Suite: 1562 tests; one failure in the two-half run, tests/test_tools_stalelock.py test_bench (3 of 4 stale locks recovered), passed 3 of 3 when rerun alone. Timing-sensitive under parallel load, like the MCP slow-server test; left to ws/tools.
+
 ## Round 46 merged (11:10Z Dec 22)
 
 - Merged: ws/tools r118 (retry_safety, default on: an outside write whose schema has an optional idempotency-key parameter gets one filled from its arguments, so a retry carries the same key; after a timeout, reset or 5xx on a key-less write, an identical retry is held once until the service is read); ws/context round 57 (docs: superseded values in notes counted, a superseded mark parked for a live arm); ws/planning sync.
