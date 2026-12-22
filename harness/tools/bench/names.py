@@ -68,7 +68,9 @@ def _setup(on: bool):
                           lambda ctx, args: "ok", read_only=ro))
     for t in tools:
         t.fn = (lambda n, f: (lambda ctx, args: ran.append(n) or f(ctx, args)))(t.name, t.fn)
-    cfg = HarnessConfig.full()
+    # write_basis_check (round 112) re-reads a record before a write to the same service; here that re-read
+    # would count as "a different tool ran", which is not what this bench measures
+    cfg = HarnessConfig.full().without("write_basis_check")
     if not on:
         cfg = cfg.without("tool_name_resolution")
     ws = Path(tempfile.mkdtemp())

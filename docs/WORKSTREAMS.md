@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 40 merged (05:10Z Dec 22)
+
+- Merged: ws/context round 52 (token cap on the keep-last window tried and dropped, docs only); ws/tools r112 (write_basis_check, default on: before a write to an external tool, the read it was based on is made again and the write is refused if the record changed); ws/planning sync.
+- write_basis_check: lead gate PASS, identical on main families plus mcpfaults, tools_catalog, safety_tool and digest (results/round40-gate/).
+- No preset change this round.
+- Intake 40: 19 rows from ideas log part 4 (failure warning through YoloFS, plus two workstream results).
+- Suite: 1510 OK (skipped=1), run in two halves (scripts/test_halves.sh) because one process now passes the 10-minute limit.
+
 ## Round 39 merged (04:10Z Dec 22)
 
 - Merged: ws/tools r111 (notes_provenance, default on: notes saved after the run reads third-party content are marked unverified in NOTES.md, mode hold keeps them out; agent instruction files such as AGENTS.md and CLAUDE.md added to autorun_config_guard's watch list); ws/planning sync.
