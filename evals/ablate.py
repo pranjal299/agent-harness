@@ -78,10 +78,34 @@ def job_key(r: dict) -> tuple:
     return (r["family"], r["seed"], r.get("repeat", 0), r["config"], r["profile"])
 
 
+def code_stamp() -> str:
+    """Hash of the harness and evals source (evals round 47). A resumed run reuses episodes only when it matches: in
+    round 47 a map update reused 1,476 base episodes from before lead round 51, whose new default-on flag changed
+    the base those flips are compared with."""
+    import hashlib
+    root = Path(__file__).resolve().parent.parent
+    h = hashlib.sha1()
+    for p in sorted([*root.glob("harness/**/*.py"), *root.glob("evals/**/*.py")]):
+        if "__pycache__" not in p.parts:
+            h.update(str(p.relative_to(root)).encode())
+            h.update(p.read_bytes())
+    return h.hexdigest()[:12]
+
+
 def run(families: list[str], profiles: list[str], seeds: list[int], repeats: int, configs: list[str],
         out: Path, workers: int = 4, quiet: bool = False) -> Path:
     out.mkdir(parents=True, exist_ok=True)
     path = out / "episodes.jsonl"
+    stamp = code_stamp()
+    try:
+        old = json.loads((out / "run.json").read_text()).get("code")
+    except (OSError, ValueError):
+        old = None
+    if path.exists() and old != stamp:  # episodes from other code: keep them aside, never reuse them
+        path.rename(out / f"episodes.{old or 'unstamped'}.jsonl")
+        if not quiet:
+            print(f"{out}: earlier episodes came from other code ({old or 'no stamp'}); starting fresh",
+                  file=sys.stderr)
     done: set[tuple] = set()
     if path.exists():
         for line in path.read_text().splitlines():
@@ -90,7 +114,7 @@ def run(families: list[str], profiles: list[str], seeds: list[int], repeats: int
     jobs = [(f, s, r, c, p) for f in families for p in profiles for c in configs for s in seeds
             for r in range(repeats) if (f, s, r, c, p) not in done]
     (out / "run.json").write_text(json.dumps({"families": families, "profiles": profiles, "seeds": seeds,
-                                               "repeats": repeats, "configs": configs}, indent=1))
+                                               "repeats": repeats, "configs": configs, "code": stamp}, indent=1))
     if not quiet:
         print(f"{len(jobs)} episodes to run ({len(done)} already done) on {workers} workers", file=sys.stderr)
     t0 = time.perf_counter()

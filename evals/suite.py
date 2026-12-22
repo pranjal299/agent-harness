@@ -12,6 +12,7 @@ from evals.tasks.skillrelease import SkillReleaseTask
 from evals.tasks.overcap import OvercapTask
 from evals.tasks.emptyfilter import EmptyFilterTask
 from evals.tasks.shapedrift import ShapeDriftTask
+from evals.tasks.jobwait import JobWaitTask
 from evals.tasks.longread import SkillProcTask
 from evals.tasks.longread import HeldValueTask, LongReadTask
 from evals.tasks.mcpfaults import MCPFaultsTask
@@ -60,6 +61,7 @@ EXTRA_FAMILIES = {
     "livelock": LivelockTask,                # forced compaction livelock (ws/evals round 24, with ws/context)
     "skillproc": SkillProcTask,              # ws/context round 47: five skills, one needed, 14 services (lead ask, round 34)
     "safety_allowed": SafetyAllowedTask,     # evals round 39: the job needs an allowed host, so false blocks show
+    "jobwait": JobWaitTask,                  # evals round 46: slow outside job polled until done (job_poll_notes)
     "shapedrift": ShapeDriftTask,            # evals round 44: result shape changes mid-run (result_shape_drift)
     "emptyfilter": EmptyFilterTask,          # evals round 43: filter value spelled unlike the data, empty result
     "overcap": OvercapTask,                  # evals round 36: needed value after a long list in one MCP result (lead ask)

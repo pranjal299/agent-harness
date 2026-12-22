@@ -1,0 +1,4 @@
+jobwait, seeds 0-59 x weak/mid/strong (180 runs a cell); WAIT = chance the model keeps waiting after the loop note
+waits by itself after a loop note 0.3: recommended: 73%; recommended-job_poll_notes: 18%
+waits by itself after a loop note 0.6: recommended: 73%; recommended-job_poll_notes: 29%
+waits by itself after a loop note 0.9: recommended: 73%; recommended-job_poll_notes: 58%
