@@ -638,3 +638,10 @@ When a run_code script fails partway, its error now lists the outside writes tha
 an unknown outcome), so a rerun skips them. Bench: duplicates 36 to 0 (dev), 12 to 0 on a held-out set run once
 (the first held-out set left 1 before a fix). Suite, efficiency and both ablations unchanged. Only module, bench and
 tests; no core files touched. Details in docs/proposals/tools-round121.md.
+
+## Round 122: job_poll_notes (commit on ws/tools)
+Repeated unchanged checks of a queued or running outside job now get a note to wait longer and not redo the work, in
+place of the loop detector's "try a different approach" (which led to hand-built duplicates in the ideas log case).
+Bench: duplicate work 5 to 0 on dev and both held-out sets; checks 1,150 to 75 against an agent that just keeps
+polling; 0 false notes after fixes (first held-out run had 3). The note makes LoopDetector skip such polls; see the
+proposal if you want that explicit in loop.py. Suite, efficiency and ablations unchanged.
