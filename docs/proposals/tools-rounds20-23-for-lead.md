@@ -664,3 +664,15 @@ The scope line you merged in round 51 now also reads page counts, last-page flag
 (GraphQL edges, Spring, Laravel, OData count). Round 123's held-out miss is fixed (10 to 12 of 12); a new held-out set
 run once: 12/12 (first run 11, a bench bug), careful agent alone 7/12, no lines on complete results. Same flag; suite,
 efficiency and ablations unchanged.
+
+## Round 126: secret_destination_check (commit on ws/tools)
+A bash command that sends a hidden secret (placeholder, $VAR after `source .env`, os.environ/process.env, or the file
+itself) runs only when every URL host is the secret's own service (named beside it in the file, else its token format)
+or local; then placeholders get the real value, so the task can use its own token. Otherwise it is refused with the
+reason. Held-out set run once: leaks 5 to 3 with 3/3 legitimate uses working; the 3 left are non-URL destinations (nc,
+scp, DNS), which the egress allowlist covers. Suite, efficiency and ablations unchanged.
+
+## Round 127: secret_destination_check, non-URL destinations (commit on ws/tools)
+The check now reads where nc, ssh, scp, rsync, dig/nslookup, mail, /dev/tcp and scheme-less curl send things. Round 126's
+three held-out leaks are caught; a new held-out set run once: 0 of 7 leaks, 3/3 legitimate uses working. Same flag; suite,
+efficiency and ablations unchanged.

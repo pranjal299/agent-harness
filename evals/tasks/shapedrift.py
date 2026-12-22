@@ -30,6 +30,7 @@ SELLERS = ["acme", "brightmart", "cornerstore", "dealhub", "eastgate", "fairpric
 
 class ShapeDriftTask(Task):
     family = "shapedrift"
+    targets = ("result_shape_drift",)  # the flag this family was built to measure (gate.target_families)
     max_steps = 10
 
     def __init__(self, seed: int) -> None:

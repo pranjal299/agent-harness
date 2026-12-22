@@ -4,6 +4,44 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 55 merged (20:30Z Dec 22)
+
+- Suite: 1,650 tests in two halves (873 + 777), all OK (skipped=1).
+- ws/evals r48-49: toolcrash family (an outside client raises mid-run; targets tool_crash_as_error) and listarg
+  (a list sent as one comma string; targets list_shape_repair). Their numbers: tool_crash_as_error 0% to 76-78%
+  solved (without it every run ends at the first crash, by construction); list_shape_repair on listarg 15 to 18 of
+  18 in the gate (36 of 60 episodes looked at, small).
+- Lead fix found by toolcrash: retry_safety (ws/tools r118) wraps a tool and only caught ToolError, so a client that
+  raises (TimeoutError, a reset connection) slipped past it and the failed result that tool_crash_as_error builds
+  later held nothing: about 30% of write runs placed a second order. Now an OSError other than a refused connection,
+  or any exception whose text reads as unknown outcome, is recorded as unknown and an exact resend is held once.
+  Gate on toolcrash (1,440 episodes): success +3.6 points [+0.8, +7.5], cost +2%. Held-out rerun, seeds 5000-5159
+  (480 runs): success 353 to 378, second orders 86 to 56 of 240 write runs. Main 24 families: PASS, identical.
+  Remaining second orders come from the sim model resending after the one-time hold note, by design. Test:
+  tests/test_core_round55_raised_unknown.py. For ws/tools: retrysafe.py changed in integration.
+- ws/tools r127: secret_destination_check also reads non-URL destinations (nc, ssh, scp, rsync, dig, mail,
+  /dev/tcp). Gate on safety and tool families: PASS, identical.
+- Intake 55: 19 rows (16 posted log lines, 3 rows of results).
+
+## Round 54 merged (19:20Z Dec 22)
+
+- Suite: 1,638 tests in two halves (830 + 808), all OK (skipped=1).
+- ws/tools r126 secret_destination_check (default on, needs secret_redaction): a hidden secret, as a placeholder, a
+  variable reference or a file that held it, goes out in a bash command only when every named host is the secret's
+  own service (named beside it in the file, or known from its token format) or local; then the placeholder gets the
+  real value. Otherwise the command is refused, naming the host. Its own bench: legit uses that work 2 to 4 of 4
+  dev, leaks 2 to 0; held-out 3 (run once, written after all fixes) leaks 5 to 3: `nc`, `scp` and a DNS lookup name
+  no URL, so the egress allowlist is the layer for those. Gate on 24 main families + safety_allowed, jobwait: PASS,
+  identical.
+- ws/planning r30 claim_proof_stat (default on, stats only): counts finishes claimed with no check run after the last
+  edit; `claim_proof.action=nudge` (off) sends such a finish back once. Its bench: 8 of 116 finished bugfix runs, all
+  already caught by verify_before_finish. Gate: PASS, identical.
+- Lead: tests/test_core_round54_stop.py (Stop Means Stop, arXiv 2607.14166). An interrupt while one call of a batch
+  runs: none of the later calls run, every call of the turn gets a result so the history stays valid. A stop raised
+  before a call runs nothing. An ordinary exception in one call (tool_crash_as_error) fails that call and the batch
+  goes on; an interrupt is never turned into a result. No change needed.
+- Intake 54: 14 rows (11 posted log lines, 2 workstream results, the Stop Means Stop row).
+
 ## Round 53 merged (18:20Z Dec 22)
 
 - Suite: 1,627 tests in two halves (845 + 782), all OK (skipped=1).

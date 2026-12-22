@@ -141,6 +141,20 @@ class RetrySafety(Middleware):
                     self.held.discard(ck)
                     self._bump("retry_safety_unknown")
                 raise
+            except Exception as e:  # noqa: BLE001
+                # Lead round 55: a client that raises (TimeoutError, a reset connection) instead of returning an
+                # error never reached the ToolError branch, so tool_crash_as_error's failed result held nothing and
+                # the evals toolcrash family placed a second order in about 30% of write runs. An OSError other
+                # than a refused connection, or any message that reads as unknown outcome, counts as unknown.
+                text = f"{type(e).__name__}: {e}"
+                if isinstance(e, ConnectionRefusedError) or getattr(e, "ends_run", False):
+                    raise
+                if isinstance(e, OSError) or unknown_outcome(text):
+                    m = _UNKNOWN.search(text)
+                    self.unknown[ck] = (server, self.reads.get(server, 0), m.group(0) if m else type(e).__name__)
+                    self.held.discard(ck)
+                    self._bump("retry_safety_unknown")
+                raise
             self.unknown.pop(ck, None)
             self.held.discard(ck)
             return out
