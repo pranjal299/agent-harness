@@ -676,3 +676,9 @@ scp, DNS), which the egress allowlist covers. Suite, efficiency and ablations un
 The check now reads where nc, ssh, scp, rsync, dig/nslookup, mail, /dev/tcp and scheme-less curl send things. Round 126's
 three held-out leaks are caught; a new held-out set run once: 0 of 7 leaks, 3/3 legitimate uses working. Same flag; suite,
 efficiency and ablations unchanged.
+
+## Round 128: secret_destination_check on outside tools (commit on ws/tools)
+A hidden secret in an outside (MCP/catalog) tool call now gets its real value when the server is where it came from or is
+named for its service (github / github.com), and is refused otherwise. Before, outside tools only ever got placeholder
+text. Held-out set run once: 3 of 4 legitimate uses work (0 before), 0 leaks; moving a vault key to another server is
+refused by design. Same flag; suite, efficiency and ablations unchanged.
