@@ -237,8 +237,8 @@ class TaintGuard(Middleware):
                 self.approved.pop(key, None)
             self._bump(agent, "taint_asks")
             try:
-                from .guards import approved
-                ok = approved(agent.config, self.approve(name, args, sources))
+                from .guards import approved, ask
+                ok = approved(agent.config, ask(agent, self.approve, name, args, sources))
             except Exception:  # noqa: BLE001  # a broken approver must fail closed
                 ok = False
             if ok:

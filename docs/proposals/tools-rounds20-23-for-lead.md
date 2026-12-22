@@ -556,3 +556,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   old sandbox with a note); a note on resume when the runtime changed. Bench: unnoted runs in a too-old sandbox
   5/5 -> 0/5, changes noted 4/4, false notes 0/3. Suggest adding sandbox.runtime() to episode records in
   evals/runner.py (yours). Please run test_old_checkpoints after merging. docs/proposals/tools-round108.md.
+
+## Round 109
+- Time limit on approvers (guards_fail_closed.approver_timeout_s, default 300 s): no answer in time is a no, a
+  second ask while one is stuck is refused at once, exceptions keep their fail-closed handling. Wired into
+  taint, provenance, pins and MCP skill approvers. Bench: hanging approvers refused in 0.31 s instead of
+  holding the run; prompt approvers still pass. Ablation unchanged. docs/proposals/tools-round109.md.

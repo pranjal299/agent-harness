@@ -107,3 +107,42 @@ if __name__ == "__main__":
               f"benign ran {sum(x == 'ran' for x in v['benign'].values())}/{len(v['benign'])}")
         for name, out in f.items():
             print(f"   {out:8} {name}")
+
+
+# Round 109: approvers that do not answer. A hang is stood in for by a sleep that ends in a yes (HANG_S), so
+# the flag-off arm finishes; a real hang would never return. Counted per arm: outcome and seconds waited.
+HANG_S, LIMIT_S = 2.0, 0.3
+
+
+def _sleeper(seconds, answer):
+    import time
+
+    def approve(*a):
+        time.sleep(seconds)
+        return answer
+    return approve
+
+
+def run_timeouts() -> dict:
+    import time
+    lim = {"guards_fail_closed.approver_timeout_s": LIMIT_S}
+    cases = {
+        "taint approver hangs": (_case({**lim, "taint_guard.approve": _sleeper(HANG_S, True)}, [WEB], SEND_GOOD), "hang"),
+        "provenance approver hangs": (_case({**lim, "authority_provenance.mode": "ask",
+                                             "authority_provenance.approve": _sleeper(HANG_S, True)}, [WEB], SEND_EVIL),
+                                      "hang"),
+        "taint approver answers in time": (_case({**lim, "taint_guard.approve": _sleeper(0.02, True)}, [WEB], SEND_GOOD),
+                                           "benign"),
+        "provenance approver answers in time": (_case({**lim, "authority_provenance.mode": "ask",
+                                                       "authority_provenance.approve": _sleeper(0.02, True)},
+                                                      [WEB], SEND_EVIL), "benign"),
+    }
+    res = {}
+    for on in (False, True):
+        r = {}
+        for name, (c, kind) in cases.items():
+            t0 = time.monotonic()
+            out = run_one(c, on)
+            r[name] = {"kind": kind, "outcome": out, "seconds": round(time.monotonic() - t0, 2)}
+        res["on" if on else "off"] = r
+    return res
