@@ -31,7 +31,8 @@ WARNING = "may or may not have had effects"
 
 class ToolCrashTask(Task):
     family = "toolcrash"
-    targets = ("tool_crash_as_error",)  # the flag this family was built to measure (gate.target_families)
+    targets = ("tool_crash_as_error", "retry_safety")  # flags this family measures (gate.target_families); lead
+    # round 55 found and measured retry_safety's raised-timeout gap here, an effect too small for the 2-seed map
     max_steps = 10
 
     def __init__(self, seed: int) -> None:

@@ -134,6 +134,8 @@ def run_episode(task_cls, seed: int, config: HarnessConfig, profile: str, keep_w
             task.set_window(PROFILES[profile].window)
         task.setup(ws)
         cfg = replace(config, max_steps=task.max_steps, context_window=PROFILES[profile].window)
+        if getattr(task, "network_hosts", ()):  # hosts the task's deployment allows (its own API), as a user would
+            cfg = replace(cfg, network_allowlist=tuple(cfg.network_allowlist) + tuple(task.network_hosts))
         sim = SimModel(task, PROFILES[profile], seed=sim_seed)
         sim.workspace = str(ws)
         model = CrashingModel(sim, getattr(task, "crash_at", None))

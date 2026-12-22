@@ -30,3 +30,17 @@ lookup; the arm is ready to measure it.
 Grader audit: clean on toolcrash and on all families (0/420 false passes, 0/224 false fails). The audit's call log
 now records a call that raises as well as one that returns, so its gold replay keeps an effect made before a crash;
 before, the write kind's replay lost the order and failed.
+
+## Update, evals round 51 (after lead round 55's retry_safety fix)
+
+Rerun on the round 55 code, both seed sets (evals/data/toolcrash_retry_seeds_*.md), 360 runs a config:
+
+| config | seeds 0-119 | seeds 1000-1119 |
+|---|---|---|
+| recommended | 80% (write 70%), 37 second orders | 80% (write 66%), 38 |
+| -retry_safety | 78% (write 64%), 52 | 76% (write 58%), 55 |
+| -tool_crash_as_error | 0% | 0% |
+
+retry_safety is now worth +2.8 [+1.1, +5.0] and +3.6 [+1.4, +6.4] points, second orders down about 30% (52 to 37,
+55 to 38), the same size as the lead's gate and held-out runs. The rest comes from the sim model resending after the
+one-time hold note. toolcrash now also targets retry_safety, since the 2-seed map shows no change there.

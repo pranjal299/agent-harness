@@ -12,6 +12,7 @@ class ToolCrashTests(unittest.TestCase):
         self.assertIs(EXTRA_FAMILIES["toolcrash"], ToolCrashTask)
         self.assertNotIn("toolcrash", FAMILIES)
         self.assertIn("toolcrash", gate.target_families()["tool_crash_as_error"])
+        self.assertIn("toolcrash", gate.target_families()["retry_safety"])
 
     def test_oracle_survives_both_kinds_with_the_flag(self):
         for seed in range(4):
