@@ -4,6 +4,15 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 49 merged (14:10Z Dec 22)
+
+- Merged: ws/tools r121 (code_partial_effects, default on: when a run_code script fails, its error lists the outside writes that went through and those with unknown outcome); ws/evals rounds 42-43 (gate prints passes that stopped at a limit; emptyfilter extra family for empty_result_value_hints); ws/planning sync.
+- code_partial_effects: lead gate PASS, identical on main families plus fanout, mcpfaults, tools_catalog, heldvalue and emptyfilter (results/round49-gate/). ws/tools' own bench: duplicate writes 36 to 0 (dev), 12 to 0 (held out, run once).
+- emptyfilter check of round 47's value hints: 3/12 solved with hints vs 0/12 without, cost per run +5%; stopped at look 2, small sample.
+- No preset change this round.
+- Intake 49: 15 rows from ideas log part 5 (ZoomInfo talk through The Framing Gap, plus two workstream results).
+- Suite: SUITE_PLACEHOLDER, two halves.
+
 ## Round 48 merged (13:10Z Dec 22)
 
 - Merged: ws/tools r120 (result_shape_drift, default on: the shape of each outside tool's JSON results is kept per run and across runs, and one note follows when a field that was always there is gone or changes type); ws/context round 59 (docs: triage of intake 46 candidates); ws/planning sync.
