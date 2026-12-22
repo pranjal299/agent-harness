@@ -414,6 +414,29 @@ class HeavyModeTest(unittest.TestCase):
             best, atts = heavy_run(ws, 3, run_one, verify, stop_on_pass=True)
             self.assertEqual((best.index, len(atts)), (1, 2))
 
+    def test_retry_gets_a_note_from_the_failed_attempt(self):
+        # round 31: the second attempt's request carries what the first one saw fail
+        from pathlib import Path
+        from harness.planning.heavy import LESSONS_HEAD, abstract_attempts, heavy_run
+        script = [[call("read_file", path="missing.txt")], [call("write_file", path="out.txt", content="x")],
+                  [call("finish", summary="done")]]
+        hints = []
+        with tempfile.TemporaryDirectory() as d:
+            ws = Path(d)
+
+            def run_one(k, w, hint=None):
+                hints.append(hint)
+                res = Agent(ScriptedModel(list(script)), w, HarnessConfig.full(), clock=SimClock()).run("t")
+                return res, {}
+            best, atts = heavy_run(ws, 2, run_one, lambda w: (False, ""), stop_on_pass=True,
+                                   hint_from=abstract_attempts)
+        self.assertEqual(len(atts), 2)
+        self.assertIsNone(hints[0])
+        self.assertTrue(hints[1].startswith(LESSONS_HEAD))
+        self.assertIn("read_file(path=missing.txt)", hints[1])
+        self.assertIn("out.txt", hints[1])
+        self.assertIn("finished, but the task's check failed", hints[1])
+
     def test_no_verifier_takes_first_finished(self):
         from harness.planning.heavy import Attempt, pick
         from types import SimpleNamespace as NS
