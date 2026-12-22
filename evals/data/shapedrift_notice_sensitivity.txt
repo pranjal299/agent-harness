@@ -1,0 +1,3 @@
+self-notice rename 0.3, retype 0.1: recommended: 54%; recommended-result_shape_drift: 17%
+self-notice rename 0.6, retype 0.4: recommended: 68%; recommended-result_shape_drift: 37%
+self-notice rename 0.9, retype 0.8: recommended: 81%; recommended-result_shape_drift: 70%

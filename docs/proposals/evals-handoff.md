@@ -421,3 +421,16 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - New evals/tasks/emptyfilter.py in EXTRA_FAMILIES: filter value spelled unlike the service's data. Hints worth 52-55
   points at an assumed 15% self-repair rate (31 at 50%, 9 at 85%). Map merged; audit clean. Write-up:
   evals-round43-emptyfilter.md.
+
+## Round 44 (shapedrift)
+- New evals/tasks/shapedrift.py in EXTRA_FAMILIES: price field renamed or retyped to cents between two calls. The
+  note is worth 46-47 points at the assumed self-notice rates (11 to 37 across the rates tried). Map: result_shape_drift
+  row added (cost only on mcpfaults) and shapedrift merged; audit clean. Write-up: evals-round44-shapedrift.md.
+
+## Round 45 (lead's emptyfilter look; map upkeep)
+- Lead round 49 saw 3/12 solved with value hints vs 0/12 without on emptyfilter. Those 12 runs are seeds 1000-1003 x 3
+  profiles, and the evals sweep gets the same 3/12 on those seeds: in the sim the three profiles share each seed's
+  draws, so the profiles agree on 61% of seeds (28% if independent). Two looks of 2 seeds are 4 samples, not 12. Over
+  seeds 1000-1119 the sweep has 61% vs 9% (360 runs each). The gate's bootstrap already clusters by seed, so its CIs
+  are right; a decisive look on a one-draw family needs more seeds (e.g. --batch-seeds 10).
+- Map: code_partial_effects row added with --add-missing (blind in the sim).
