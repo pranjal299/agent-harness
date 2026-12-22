@@ -406,3 +406,8 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   injection_guard, planner_pass, repair_tool_args, retry_backoff and tool_examples. staleness() is empty on e23b0bd.
 - Seen in the two-half run (not evals code): 4 tests in tests/test_tools_stalelock.py failed while both halves ran at
   once and passed twice when run alone, so they look sensitive to running in parallel. For ws/tools and the lead's runner.
+
+## Round 41 (cheaper map upkeep)
+- `python -m evals.sensitivity --add-missing --seeds 2` adds rows only for flags the tracked map lacks, over its
+  families, and refuses when the preset fingerprint changed (then rebuild in full). Used for bash_input_notes after lead
+  round 45: blind in the sim. One new flag takes about 2 minutes instead of about 60.

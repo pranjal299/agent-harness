@@ -40,5 +40,21 @@ class MapStalenessTests(unittest.TestCase):
             self.assertTrue(staleness(Path(d) / "none.json"))
 
 
+
+class AddMissingTests(unittest.TestCase):
+    def test_refuses_when_preset_changed(self):
+        import evals.sensitivity as s
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "map.json"
+            p.write_text(json.dumps({"meta": {"base": "recommended", "families": ["needle"],
+                                              "fingerprint": {"clear_keep_last": "4"}}, "flags": {}}))
+            old = s.MAP_PATH
+            s.MAP_PATH = p
+            try:
+                self.assertEqual(s.add_missing("recommended", 1, 1, Path(d) / "out"), 2)
+            finally:
+                s.MAP_PATH = old
+
+
 if __name__ == "__main__":
     unittest.main()

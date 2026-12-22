@@ -2,7 +2,7 @@
 
 - 68 flags change at least one family: 48 change an outcome (success, finish or steps), 20 only tokens or cost
 - 10 flags only change the harness's own counters
-- 99 flags change nothing on any family
+- 100 flags change nothing on any family
 
 | flag | flip | families with an outcome change (episodes) | token-only families | success delta where nonzero | cost change where nonzero |
 |---|---|---|---|---|---|
@@ -120,6 +120,7 @@ Blind, with the benches or probes that measure the flag:
 - bash_background_ok: harness/tools/bench/shell_background.py
 - bash_egress_proxy: harness/tools/bench/egress.py, harness/tools/bench/sandbox_failures.py, harness/tools/bench/sandbox_probes.py
 - bash_exit_meaning: no bench names it
+- bash_input_notes: no bench names it
 - bash_job_logs: harness/tools/bench/shell_jobs.py
 - bash_keep_services: harness/tools/bench/bash_keep.py
 - bash_os_sandbox: harness/tools/bench/sandbox_failures.py, harness/tools/bench/sandbox_probes.py, harness/tools/bench/sandbox_runtime.py, harness/tools/bench/state_guard.py
