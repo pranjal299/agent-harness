@@ -41,6 +41,7 @@ DATASETS = ["orders_2026", "returns_q4", "inventory_daily", "shipments_eu", "ven
 
 class JobWaitTask(Task):
     family = "jobwait"
+    targets = ("job_poll_notes",)  # the flag this family was built to measure (gate.target_families)
     max_steps = 30
 
     def __init__(self, seed: int) -> None:

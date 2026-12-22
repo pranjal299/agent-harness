@@ -452,3 +452,14 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   matches; otherwise it moves them to episodes.<stamp>.jsonl and starts fresh. Found when a map update resumed in
   results/sensitivity and reused 1,476 base episodes from before round 51 (the new default-on result_scope_line had
   changed that base). The rows were redone in a fresh folder; they did not change (both flags blind either way).
+
+## Round 48 (listarg family for list_shape_repair; target families in the gate)
+- New extra family listarg: a list argument sent as one comma string (prob. 0.3, assumed). Simulated: preset 99%,
+  without list_shape_repair 74-79% (-20 to -25 pts; 74-91 of 360 stored a wrong one-item list with no error).
+  -strict_schema also 99%: the silent wrap is strict_schema's coercion, which the repair fixes. See
+  evals-round48-listarg.md.
+- Gate: a family's `targets` names the flag it was built for; families_for always runs it when that flag changes
+  (the map's 2 seeds missed listarg's draw). Set on listarg, jobwait, shapedrift, emptyfilter, overcap.
+- Map: list_shape_repair row and listarg rows; staleness clean on lead round 52.
+- Noted from lead round 52: a tool's own RuntimeError or OSError still ends the run. When a flag for turning that into
+  a marked error exists, a crash family for it is a small round here.

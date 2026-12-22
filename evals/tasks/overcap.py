@@ -41,6 +41,7 @@ ASK = {"trailing": "the code of the warning at the end of the report",
 
 class OvercapTask(Task):
     family = "overcap"
+    targets = ("result_fit_structure",)  # the flag this family was built to measure (gate.target_families)
     max_steps = 10
 
     def __init__(self, seed: int) -> None:
