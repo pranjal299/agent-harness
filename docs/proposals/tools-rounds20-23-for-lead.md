@@ -651,3 +651,10 @@ A list result that is one page of a larger set gets a line saying how many recor
 bound, and that whole-set answers need paging or a count query. Bench: a careful agent 7 to 10 of 12 right on a held-out
 set run once (literal agent 4/12); no lines on complete results; one paging style (total_pages two levels down) missed.
 Suite, efficiency and ablations unchanged; the consistency bench's benign check now ignores scope lines.
+
+## Round 124: list_shape_repair (commit on ws/tools)
+A comma string sent for a list is split only when every part is plainly one item (enum, number, pattern, format, or the
+parameter says comma-separated), otherwise sent back asking for a JSON array, instead of being stored as one item; a list
+sent for a string is joined when the description names the separator. Silent wrong values 4 to 0 (dev) and 3 to 0
+(held-out, run once). Touches harness/tools/schema.py and strict.py (tools) and result_fields' parameter description.
+Suite, efficiency and ablations unchanged.
