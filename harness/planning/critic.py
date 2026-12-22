@@ -77,7 +77,7 @@ def trajectory(agent, chars: int) -> str:
             out = observed(m)
             if out is not None:
                 lines.append(f"[{m.name}] {out[:1500]}")
-        elif m.role == "user" and not m.content.startswith(("[harness]", "[plan]")):
+        elif m.role == "user" and not m.meta.get("harness_note") and not m.content.startswith(("[harness]", "[plan]")):
             lines.append(f"[user] {m.content[:500]}")  # a later turn of the user's, not a harness note
     text = "\n".join(lines)
     return text[-chars:]

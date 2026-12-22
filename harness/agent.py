@@ -87,6 +87,15 @@ TEXT_LOOPS = register_flag(
 TOOL_CRASH_AS_ERROR = register_flag(
     "tool_crash_as_error", "An unexpected exception from a tool's own code (not a hook or the harness) becomes a "
     "failed result for that call instead of ending the run", area="core")
+# Lead round 56 (Anthropic Haiku 5.5 prompting guide): harness notices should reach the model as their own text
+# after the tool results, not inside a tool_result, which a model trained against injected tool output may treat
+# as untrusted data and ignore. Off by default: the simulated models cannot show that effect, so the flag waits on
+# a live three-placement check (inside the last result / own block after the results / none).
+NOTES_AFTER_RESULTS = register_flag(
+    "notes_after_results",
+    "Tail notes (budget warnings, loop nudges, plan recitation, middleware notes) go as their own text after the "
+    "tool results, not appended inside the last tool result",
+    area="core", default=False)
 CAP_CUT_CALL = register_flag(
     "capped_call_guard",
     "When a reply with tool calls hits the output cap, do not run its last call (its arguments may be cut off); "
@@ -413,10 +422,12 @@ class Agent:
                 self.messages.pop()  # the whole turn failed: drop it as if it never happened
         tail = self._tail_notes(nudges)
         if tail:
-            if self.messages and self.messages[-1].role == "tool":
+            if self.messages and self.messages[-1].role == "tool" and not self.config.on(NOTES_AFTER_RESULTS):
                 self.messages[-1].content += "\n\n" + tail
             else:
-                self.messages.append(Message("user", tail))
+                if self.messages and self.messages[-1].role == "tool":
+                    self.stats["notes_after_results"] = self.stats.get("notes_after_results", 0) + 1
+                self.messages.append(Message("user", tail, meta={"harness_note": True}))
 
     def _handle_text_only(self, text: str) -> None:
         """A reply without tool calls is a claim of completion."""
@@ -711,7 +722,7 @@ class Agent:
             "read_state": self.ctx.read_state, "loaded_tools": sorted(self.ctx.loaded_tools),
             "middleware": {type(m).__name__: m.state() for m in self.middleware},
             "messages": [{"role": m.role, "content": m.content, "tool_call_id": m.tool_call_id, "name": m.name,
-                          "meta": {k: v for k, v in m.meta.items() if k in ("cleared", "error", "spill", "args")},
+                          "meta": {k: v for k, v in m.meta.items() if k in ("cleared", "error", "spill", "args", "harness_note")},
                           "tool_calls": [{"id": t.id, "name": t.name, "args": t.args} for t in m.tool_calls]}
                          for m in self.messages],
         }

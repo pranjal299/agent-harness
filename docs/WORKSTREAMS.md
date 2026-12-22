@@ -4,6 +4,36 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 56 merged (21:20Z Dec 22)
+
+- Suite: 1,659 tests in two halves (823 + 836). Two preset tests failed until notes_after_results was listed as off
+  in RECOMMENDED_OFF; they and the known stalelock flake pass on rerun (skipped=1).
+- Lead: notes_after_results (core, off by default). Tail notes (budget warnings, loop nudges, plan recitation,
+  middleware notes) were appended inside the last tool result; with the flag they go as their own text after the
+  results (Anthropic: one user turn, tool_result blocks first, then the note as a text block), marked
+  meta harness_note so the critic and checkpoints never take one for the user's words. Source: Anthropic's Haiku
+  5.5 guide says a model may treat text inside a tool_result as untrusted and ignore it (no figures). Gate on 20
+  families: PASS, success +0.0 [-1.7, +1.7], cost -0%. The simulated models read notes wherever they are, so they
+  cannot show the claimed effect; the flag stays off until a live three-placement check (inside the result / own
+  text after it / no note) runs, which needs a key and the user's yes. Test: tests/test_core_round56_note_placement.py.
+  For ws/evals: simmodel's doom-loop branch requires the last message to be the failed tool result, so a separate
+  note after it hides that branch; a fair placement arm needs the branch to look at the last tool result in the
+  final user turn.
+- Lead check: with cache_friendly on (preset) the prompt has no date at all; the date line exists only in the
+  cache-unfriendly ablation, inside the system prompt. For ws/context: if a family needs today's date, put it once in
+  the first message, never in the system prompt.
+- ws/context round 62 proposal (scoped rule files): accepted. Build behind a default-off flag: root AGENTS.md (and
+  CLAUDE.md) read once at start, capped, fenced as repository instructions below the user's words; a nested file shown
+  once on first touch of its directory as a tail note; files written during the run never loaded; "never / do not"
+  rules with a path feed rule_guard scoped to that directory. ws/evals first builds the family with a root rule, a
+  nested rule and lookalike paths, so scoping errors and cost are the numbers, not rule keeping.
+- ws/tools r128: secret_destination_check for outside tools (a key goes only to the server whose result held it, or
+  a server named for the key's service). Gate on safety, safety_tool, tools_catalog, mcpfaults, safety_allowed,
+  shapedrift: PASS, identical.
+- ws/planning r31: heavy_run(hint_from=...) passes a note from the failed attempt to the next one (weak planmaze 55
+  to 60 of 60 at lower cost per solve; edit text kept out of the note). Opt-in, no preset change.
+- Intake 56: 21 rows (17 from log lines, 4 rows of decisions and results).
+
 ## Round 55 merged (20:30Z Dec 22)
 
 - Suite: 1,650 tests in two halves (873 + 777), all OK (skipped=1).
