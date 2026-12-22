@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 44 merged (09:10Z Dec 22)
+
+- Merged: ws/tools r116 (grep_scope, default on: each grep hit in a source file names the function or class it sits in); ws/evals round 38 (sensitivity map rebuilt on today's preset, 29,400 runs; current on main); ws/context round 55 (docs: the check-before-use notes idea is already covered by held_value_check); ws/planning sync.
+- grep_scope: lead gate PASS, identical on main families plus bugfix_hard, needle_crash, catalog, tools_long_output and skillproc (results/round44-gate/). No family's greps land inside a function, so the gate cannot see it. Cost to watch on a live run: grep output +17% on code searches, against reads it may save.
+- No preset change this round.
+- Intake 44: 19 rows from ideas log part 5 (Strands tuner through LANCET, plus two workstream results).
+- Suite: 1540 OK (skipped=1), two halves.
+
 ## Round 43 merged (08:10Z Dec 22)
 
 - Merged: ws/tools r115 (server_budget, default on: calls and result tokens counted per outside server; past a soft limit a result that asks for another call says the request is the server's, not the task's; at a hard limit that server is refused); ws/evals round 37 (the grader audit now covers the extra families: 0 false passes, 0 false fails); ws/planning sync.

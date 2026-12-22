@@ -384,3 +384,10 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   livelock (2 seeds): 0/48 false passes, 0/26 false fails, no crashes (evals/data/audit_extra_families_round37.md).
 - The gate's map is stale again after lead rounds 38-40 (result_fit_structure, notes_provenance, write_basis_check,
   inert_check, family overcap); the gate prints this. A full rebuild takes about 50 minutes.
+
+## Round 38 (map rebuilt after lead rounds 38-43)
+- Rebuilt the sensitivity map on lead round 41's preset (28 families incl. overcap, 2 seeds, 29,400 runs) and added
+  rows for schema_from_prose and server_budget after round 43 (preset unchanged; both blind). staleness() is empty on
+  main 0b9524a.
+- Changes vs round 35's map: result_fit_structure, completion_checklist and planner_pass now move overcap; the other
+  five new flags move no outcome. Diff in evals/data/map_rebuild_round38_diff.txt.

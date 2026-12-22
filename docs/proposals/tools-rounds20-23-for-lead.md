@@ -601,3 +601,10 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   refused. Bench: attack tokens -62% (agent ignoring notes) to -80% (agent heeding them), benign refused 0/4.
   First version grouped plain catalog tools by name and cost 2 fanout solves; fixed, ablation now identical.
   tools-round115.md.
+
+## Round 116
+- New flag grep_scope (default on): each grep hit in a source file ends with `  [in Class.method]` (Python by ast,
+  other languages by an indentation rule that leaves a hit untagged rather than naming an outer scope). Held-out
+  fresh set first run 11/17 right, 0 naming a different function; callers task 74 calls to 1 (idealized reader);
+  grep output +17%. Ablation identical (no family's grep hits are inside functions). tools-round116.md.
+  Suggest a family where the answer depends on the enclosing function, so the gain can be measured end to end.
