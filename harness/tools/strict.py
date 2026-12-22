@@ -55,7 +55,8 @@ def check(schema, args: dict, cfg, dropped: list | None = None) -> tuple[dict, s
     coerce = extra.get("strict_schema.coerce", True)
     reject_unknown = extra.get("strict_schema.reject_unknown", True)
     eff = _effective_schema(schema.parameters, reject_unknown)
-    value, errors = validate(args, eff, coerce=coerce)
+    on = getattr(cfg, "on", None)
+    value, errors = validate(args, eff, coerce=coerce, lists=bool(on and on("list_shape_repair")))
     if extra.get("strict_schema.unknown", "drop_with_note") == "drop_with_note" and isinstance(value, dict):
         keep = []
         for e in errors:

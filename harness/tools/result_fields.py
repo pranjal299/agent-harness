@@ -168,8 +168,8 @@ class ResultFields(Middleware):
             if not paths:
                 continue
             props[ARG] = {"type": "array", "items": {"type": "string"},
-                          "description": "Optional: return only these output fields (dot paths); the full "
-                                         "result is saved to a file"}
+                          "description": "Optional: return only these output fields (dot paths, a list or "
+                                         "comma-separated); the full result is saved to a file"}
             params["properties"] = props
             listed = ", ".join(paths[: self.max_paths]) + (", ..." if len(paths) > self.max_paths else "")
             t.schema = replace(t.schema, parameters=params,
