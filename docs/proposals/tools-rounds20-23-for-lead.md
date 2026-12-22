@@ -682,3 +682,6 @@ A hidden secret in an outside (MCP/catalog) tool call now gets its real value wh
 named for its service (github / github.com), and is refused otherwise. Before, outside tools only ever got placeholder
 text. Held-out set run once: 3 of 4 legitimate uses work (0 before), 0 leaks; moving a vault key to another server is
 refused by design. Same flag; suite, efficiency and ablations unchanged.
+
+## Round 129
+sensitive_arg_check (harness/tools/sensitive.py): private-data fields on outside write tools pass only when the task holds the value or names the data; optional dropped with a note, required refused. Held-out first run transfers 4 to 1 (free-text field left). No core change needed. Ablations unchanged.
