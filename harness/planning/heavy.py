@@ -41,14 +41,63 @@ def pick(attempts: list[Attempt]) -> Attempt:
     return max(attempts, key=lambda a: (a.result.steps, -a.index))
 
 
-def heavy_run(workspace: Path, n: int, run_one: Callable[[int, Path], tuple[Any, dict]],
+LESSONS_HEAD = ("[harness] An earlier attempt at this task did not succeed. You start again from the original "
+                "files. What that attempt found (check it before relying on it):")
+
+
+def abstract_attempts(attempts: list[Attempt], max_items: int = 12) -> str:
+    """A short note from earlier attempts for a fresh retry (round 31, SAGE: a second attempt from a
+    plan abstracted from the first, Salesforce arXiv 2511.05931). Built from the transcripts without
+    a model call: the calls that failed (tool, arguments, first line of the error), the files each
+    attempt wrote, and how it ended. Only facts the runs observed, no advice."""
+    failed: list[str] = []
+    wrote: list[str] = []
+    ends: list[str] = []
+    for a in attempts:
+        msgs = getattr(a.result, "messages", None) or []
+        calls = {c.id: c for m in msgs for c in getattr(m, "tool_calls", [])}
+        for m in msgs:
+            if m.role != "tool":
+                continue
+            c = calls.get(m.tool_call_id)
+            if c is None:
+                continue
+            if m.meta.get("error"):
+                # short one-line arguments only: an edit's old or new text copied into the note reads like
+                # file contents the new attempt has not seen (round 31: that cost bugfix_hard runs)
+                args = ", ".join(f"{k}={str(v)[:40]}" for k, v in list((c.args or {}).items())
+                                 if "\n" not in str(v) and k not in ("content", "old_string", "new_string", "patch"))
+
+                first = next((ln for ln in m.content.splitlines() if ln.strip()), "error")[:140]
+                line = f"{c.name}({args}) -> {first}"
+                if line not in failed:
+                    failed.append(line)
+            elif c.name in ("write_file", "edit_file", "apply_patch", "create_file") and (c.args or {}).get("path"):
+                if c.args["path"] not in wrote:
+                    wrote.append(str(c.args["path"]))
+        r = a.result
+        ends.append(f"attempt {a.index + 1}: " + ("finished, but the task's check failed" if r.finished
+                                                  else f"stopped ({(r.error or 'unknown')[:80]})"))
+    parts = [LESSONS_HEAD]
+    if failed:
+        parts.append("Calls that failed:\n" + "\n".join(f"- {x}" for x in failed[-max_items:]))
+    if wrote:
+        parts.append("Files it had changed (not kept): " + ", ".join(wrote[-max_items:]))
+    parts.append("How it ended: " + "; ".join(ends))
+    return "\n".join(parts)
+
+
+def heavy_run(workspace: Path, n: int, run_one: Callable[..., tuple[Any, dict]],
               verify: Callable[[Path], tuple[bool, str]] | None = None,
-              stop_on_pass: bool = False) -> tuple[Attempt, list[Attempt]]:
+              stop_on_pass: bool = False,
+              hint_from: Callable[[list[Attempt]], str] | None = None) -> tuple[Attempt, list[Attempt]]:
     """Run `n` attempts on copies of `workspace`; copy the chosen one back and return it.
 
     run_one(k, ws_k) runs attempt k in ws_k and returns (RunResult, extra metrics).
     stop_on_pass: run attempts one after another and stop at the first that passes `verify`
-    (retry mode: cheaper, but wall-clock is the sum of the attempts run)."""
+    (retry mode: cheaper, but wall-clock is the sum of the attempts run).
+    hint_from: called with the attempts so far before each later attempt; its text is passed as a
+    third argument, run_one(k, ws_k, hint) (round 31, e.g. abstract_attempts)."""
     workspace = Path(workspace)
     root = Path(tempfile.mkdtemp(prefix="heavy-"))
     attempts: list[Attempt] = []
@@ -56,7 +105,10 @@ def heavy_run(workspace: Path, n: int, run_one: Callable[[int, Path], tuple[Any,
         for k in range(n):
             ws_k = root / f"a{k}"
             shutil.copytree(workspace, ws_k, symlinks=True)
-            res, extra = run_one(k, ws_k)
+            if hint_from is not None and k > 0:
+                res, extra = run_one(k, ws_k, hint_from(attempts))
+            else:
+                res, extra = run_one(k, ws_k)
             a = Attempt(k, res, ws_k, extra=extra)
             if verify is not None:
                 a.verified, a.note = verify(ws_k)
