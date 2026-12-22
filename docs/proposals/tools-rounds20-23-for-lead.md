@@ -645,3 +645,9 @@ place of the loop detector's "try a different approach" (which led to hand-built
 Bench: duplicate work 5 to 0 on dev and both held-out sets; checks 1,150 to 75 against an agent that just keeps
 polling; 0 false notes after fixes (first held-out run had 3). The note makes LoopDetector skip such polls; see the
 proposal if you want that explicit in loop.py. Suite, efficiency and ablations unchanged.
+
+## Round 123: result_scope_line (commit on ws/tools)
+A list result that is one page of a larger set gets a line saying how many records are in view, the service's total or
+bound, and that whole-set answers need paging or a count query. Bench: a careful agent 7 to 10 of 12 right on a held-out
+set run once (literal agent 4/12); no lines on complete results; one paging style (total_pages two levels down) missed.
+Suite, efficiency and ablations unchanged; the consistency bench's benign check now ignores scope lines.
