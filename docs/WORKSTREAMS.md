@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 39 merged (04:10Z Dec 22)
+
+- Merged: ws/tools r111 (notes_provenance, default on: notes saved after the run reads third-party content are marked unverified in NOTES.md, mode hold keeps them out; agent instruction files such as AGENTS.md and CLAUDE.md added to autorun_config_guard's watch list); ws/planning sync.
+- notes_provenance: lead gate PASS, identical on main families plus mcpfaults, tools_catalog, heldvalue and rulekeep (results/round39-gate/).
+- No preset change this round.
+- Intake 39: 20 rows from ideas log part 4 (known-answer tool check through user-written rules, plus r111).
+- Suite: 1504 run, 1 failure from the merge (tools r111 bench test assumed the closing-tag attack gets through with the flag off; main's nonce fence already stops it). Test fixed and rerun OK; the other 1503 passed (skipped=1).
+
 ## Round 38 merged (03:10Z Dec 22)
 
 - Merged: ws/evals round 34 (evals skill task renamed skillrelease; EXTRA_FAMILIES now has both skillproc, ws/context's, and skillrelease); ws/context round 51 (clearing settings re-checked with keep_last 20, docs only); ws/tools r110 (result_fit_structure, default on); ws/planning round 28 (inert_check, off in the preset).
