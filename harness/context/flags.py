@@ -134,6 +134,7 @@ DEFAULTS = {
     "clear_pressure_frac": 0.5,  # cost_aware_clearing: above this share of the window every clear is made (0.45 to 1.0 measured the same; 0.3 lost the checklist saving)
     "check_user_claims": True,  # summary_provenance: mark summary sentences that attribute to the user what no user message says
     "clear_horizon": 25,
+    "ledger_writes": False,      # summary compaction: also list every file written or edited this session (context-round54.md)
     "evict_keep_reused": False,  # eviction and clearing: keep a result whose values the newest action or several later actions used (context-round48.md)
     "evict_reuse_min": 2,        # evict_keep_reused: later actions using it that mark it as in reuse
     "clear_trim_head": False,  # cost_aware_clearing: drop early results from a clear batch when clearing them costs more than they free (context-round44.md)
