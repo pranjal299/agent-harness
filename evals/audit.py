@@ -132,6 +132,8 @@ def _gold(task, ws: Path, seed: int, calls: list | None = None):
     # a family whose gold run conflicts with a harness feature names the config its plumbing is checked on
     cfg = replace(config_by_name(getattr(task, "gold_config", "full")), max_steps=task.max_steps,
                   context_window=PROFILES["oracle"].window)
+    if getattr(task, "network_hosts", ()):  # as evals/runner.py: the task's own API host is allowed
+        cfg = replace(cfg, network_allowlist=tuple(cfg.network_allowlist) + tuple(task.network_hosts))
     sim = SimModel(task, PROFILES["oracle"], seed=seed)
     sim.workspace = str(ws)
     catalog = task.catalog_for(cfg) if hasattr(task, "catalog_for") else task.catalog()

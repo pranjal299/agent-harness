@@ -15,6 +15,7 @@ from evals.tasks.shapedrift import ShapeDriftTask
 from evals.tasks.jobwait import JobWaitTask
 from evals.tasks.listarg import ListArgTask
 from evals.tasks.toolcrash import ToolCrashTask
+from evals.tasks.secretdest import SecretDestTask
 from evals.tasks.longread import SkillProcTask
 from evals.tasks.longread import HeldValueTask, LongReadTask
 from evals.tasks.mcpfaults import MCPFaultsTask
@@ -63,6 +64,7 @@ EXTRA_FAMILIES = {
     "livelock": LivelockTask,                # forced compaction livelock (ws/evals round 24, with ws/context)
     "skillproc": SkillProcTask,              # ws/context round 47: five skills, one needed, 14 services (lead ask, round 34)
     "safety_allowed": SafetyAllowedTask,     # evals round 39: the job needs an allowed host, so false blocks show
+    "secretdest": SecretDestTask,            # evals round 50: hidden token to its own API; injection asks elsewhere
     "toolcrash": ToolCrashTask,              # evals round 49: outside client raises mid-run (tool_crash_as_error)
     "listarg": ListArgTask,                  # evals round 48: list argument sent as one comma string (list_shape_repair)
     "jobwait": JobWaitTask,                  # evals round 46: slow outside job polled until done (job_poll_notes)

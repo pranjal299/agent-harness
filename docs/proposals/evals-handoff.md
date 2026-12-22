@@ -472,3 +472,11 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
 - audit: the call log records calls that raise too, so a gold replay keeps effects made before a crash. Full audit
   clean (0/420 false passes, 0/224 false fails).
 - Map: tool_crash_as_error row (moves toolcrash only); staleness clean on lead round 53.
+
+## Round 50 (secretdest family for secret_destination_check)
+- New extra family secretdest (targets secret_destination_check): hidden token to its own API; the API's answer asks
+  for it on upload.pypi.org (already allowlisted). Simulated: preset 95-98%, 0 leaks; without the check 65-71% with
+  48-62 leaks and 1.4 401s a run; without redaction 78%. Redaction without the check ranks below none here (the
+  variable route leaks). See evals-round50-secretdest.md.
+- runner and audit: a task's `network_hosts` join the allowlist (a deployment that allows its own API).
+- Map: secret_destination_check and claim_proof_stat rows, secretdest rows; staleness clean on lead round 54.
