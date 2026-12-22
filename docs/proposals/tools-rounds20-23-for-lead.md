@@ -608,3 +608,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   fresh set first run 11/17 right, 0 naming a different function; callers task 74 calls to 1 (idealized reader);
   grep output +17%. Ablation identical (no family's grep hits are inside functions). tools-round116.md.
   Suggest a family where the answer depends on the enclosing function, so the gain can be measured end to end.
+
+## Round 117
+- New flag bash_input_notes (default on, one call added in shell.bash): when a command's last output line is a
+  question it asked (or a read hit end of input), the result names the program, the question and the exit code, and
+  says commands here get no input. Held-out first run 4/6 caught, 1/4 false; after fixes 6/6 and 0/4; simulated
+  false "done" claims 6 to 1 of 14. Ablation identical. tools-round117.md.
