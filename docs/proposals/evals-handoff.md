@@ -372,3 +372,9 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   12 flags and 3 families; 16 flags now move extra families; 14 one-flag-off gate runs would pick different families.
 - Map meta stores a preset fingerprint; evals.sensitivity.staleness() and "stale map:" notes in the gate.
   Write-up: evals-round35-map-staleness.md.
+
+## Round 36 (overcap)
+- New evals/tasks/overcap.py in EXTRA_FAMILIES (lead ask): value after a long list in one MCP result, decoys, a
+  section option. tests/test_evals_overcap.py.
+- Result: -result_fit_structure -26 to -30 points (decoys 25-28%), +16% cost; no cap or no shaping keeps success but
+  costs 1.5x and 2.4x. Write-up: evals-round36-overcap.md.
