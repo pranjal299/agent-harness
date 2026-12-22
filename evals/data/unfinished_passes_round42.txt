@@ -1,0 +1,26 @@
+episodes 29400 exit reasons [('done_right', 24433), ('done_wrong', 3097), ('step_cap', 1778), ('model_error', 84), ('other_error', 8)]
+
+Preset, by family: successes / of which not finished (exit_reason)
+ bugfix_hard: 6/6 pass, 1 unfinished: Counter({'step_cap': 1})
+
+All configs: 170 of 24606 passes (0.7%) did not finish
+
+config-family cells: 4872; sign changes between state and finished-only scoring: 0
+cells whose delta moves by 15+ points: 17
+   ('recommended+planner_pass', 'bugfix_hard', -17, 0)
+   ('recommended+planner_pass', 'planmaze', 0, -17)
+   ('recommended+status_footer', 'needle_crash', 0, -17)
+   ('recommended-backtrack', 'bugfix_hard', 0, 17)
+   ('recommended-budget_warnings', 'bugfix_hard', -17, 0)
+   ('recommended-cache_friendly', 'checklist', 0, -17)
+   ('recommended-edit_lint', 'bugfix_hard', -50, -33)
+   ('recommended-env_bootstrap', 'bugfix_hard', -17, 0)
+   ('recommended-keep_errors', 'bugfix_hard', 0, 17)
+   ('recommended-loop_detection', 'bugfix_hard', -17, 0)
+   ('recommended-parallel_tools', 'heldvalue', -67, -83)
+   ('recommended-read_window', 'bugfix_hard', 0, 17)
+   ('recommended-repo_map', 'bugfix_hard', -17, 0)
+   ('recommended-retry_backoff', 'bugfix_hard', -100, -83)
+   ('recommended-tool_examples', 'checklist', 0, -17)
+   ('recommended-tool_output_cap', 'needle_crash', 0, -17)
+   ('recommended-verify_before_finish', 'bugfix_hard', -67, -50)
