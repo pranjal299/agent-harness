@@ -1057,3 +1057,32 @@ class ClaimProofTest(unittest.TestCase):
         self.assertEqual(sum("after your last check" in t for t in texts), 1)
         res2 = self._run(steps, action="nudge", verifier=lambda: (True, ""))
         self.assertFalse(any("after your last check" in t for t in tool_texts(res2)))
+
+
+class FinishDisclosureTest(unittest.TestCase):
+    """Round 32: the harness lists what it knows is open or unverified after the final summary."""
+
+    def test_missing_request_items_and_open_todos_are_listed(self):
+        script = [[call("todo_write", items=[{"content": "write b.txt", "status": "pending"}])],
+                  [call("write_file", path="a.txt", content="1")], [call("finish", summary="All done.")]]
+        cfg = HarnessConfig.full().with_("finish_disclosure").without("todo_gate", "request_checklist", "completion_checklist")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("Do these:\n- write a.txt\n- write b.txt")
+        self.assertTrue(res.finished)
+        self.assertIn("All done.\n\n[harness] Not done or not verified:", res.summary)
+        self.assertIn("1 to-do item(s) still open", res.summary)
+        self.assertIn("1 of 2 items in the request have no evidence on disk", res.summary)
+        self.assertEqual(len(res.stats["disclosures"]), 2)
+
+    def test_clean_run_is_unchanged(self):
+        script = [[call("write_file", path="a.txt", content="1")], [call("write_file", path="b.txt", content="2")],
+                  [call("finish", summary="All done.")]]
+        cfg = HarnessConfig.full().with_("finish_disclosure")
+        res = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock()).run("Do these:\n- write a.txt\n- write b.txt")
+        self.assertEqual(res.summary, "All done.")
+        self.assertEqual(res.stats["disclosures"], [])
+
+    def test_check_passed_at_start_is_listed(self):
+        cfg = HarnessConfig.full().with_("finish_disclosure", "inert_check")
+        res = Agent(ScriptedModel([[call("finish", summary="ok")]]), ws(), cfg, clock=SimClock(),
+                    verifier=lambda: (True, "")).run("t")
+        self.assertIn("already passed before any change", res.summary)
