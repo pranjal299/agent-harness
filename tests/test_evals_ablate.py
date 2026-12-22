@@ -32,6 +32,17 @@ class AblateTests(unittest.TestCase):
             ablate.run(["bugfix"], ["strong"], [0], 1, ["full", "minimal"], out, workers=1, quiet=True)
             self.assertEqual(len((out / "episodes.jsonl").read_text().splitlines()), 2)  # nothing re-run
 
+    def test_episodes_from_other_code_are_not_reused(self):
+        with tempfile.TemporaryDirectory() as d:
+            out = Path(d)
+            ablate.run(["bugfix"], ["strong"], [0], 1, ["full"], out, workers=1, quiet=True)
+            meta = json.loads((out / "run.json").read_text())
+            self.assertEqual(meta["code"], ablate.code_stamp())
+            (out / "run.json").write_text(json.dumps(dict(meta, code="older")))
+            ablate.run(["bugfix"], ["strong"], [0], 1, ["full"], out, workers=1, quiet=True)
+            self.assertEqual(len((out / "episodes.jsonl").read_text().splitlines()), 1)  # run again, not reused
+            self.assertTrue((out / "episodes.older.jsonl").exists())
+
 
 if __name__ == "__main__":
     unittest.main()

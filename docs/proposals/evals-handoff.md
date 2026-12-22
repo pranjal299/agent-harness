@@ -441,3 +441,14 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   second exports of 360) because the loop detector's nudge sets off a restart; without both 62-63%. Depends on the
   assumed chance of waiting after the nudge (0.3; at 0.9 the gap is 15 pts). See evals-round46-jobwait.md.
 - Map: job_poll_notes row added (--add-missing) and jobwait rows merged; staleness clean on lead round 50.
+
+## Round 47 (map upkeep after lead round 51; resumed runs never reuse old code's episodes)
+- Map: rows for result_scope_line and run_budget (both blind in the sim; result_scope_line has its own bench).
+  Staleness is clean on lead round 51.
+- sensitivity.preset_diff: a setting that is new and off (features.run_budget appeared as "False") is a newly
+  registered flag the preset leaves off, not a preset change, so --add-missing adds its row instead of demanding a
+  full 34k-episode rebuild. A new flag that is on, or any changed value, still counts as a change.
+- ablate.run stamps run.json with a hash of harness/ and evals/ source and reuses earlier episodes only when it
+  matches; otherwise it moves them to episodes.<stamp>.jsonl and starts fresh. Found when a map update resumed in
+  results/sensitivity and reused 1,476 base episodes from before round 51 (the new default-on result_scope_line had
+  changed that base). The rows were redone in a fresh folder; they did not change (both flags blind either way).

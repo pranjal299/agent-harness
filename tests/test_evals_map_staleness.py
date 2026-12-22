@@ -56,5 +56,18 @@ class AddMissingTests(unittest.TestCase):
                 s.MAP_PATH = old
 
 
+    def test_new_off_flag_is_not_a_preset_change(self):
+        from evals.sensitivity import preset_diff
+        now = fingerprint("recommended")
+        off = [k for k, v in now.items() if k.startswith("features.") and v == "False"]
+        self.assertTrue(off)
+        old = {k: v for k, v in now.items() if k != off[0]}
+        self.assertEqual(preset_diff(old, now), [])
+        on = [k for k, v in now.items() if k.startswith("features.") and v == "True"][0]
+        self.assertEqual(preset_diff({k: v for k, v in now.items() if k != on}, now), [on])  # a new flag that is on
+        changed = dict(now, **{on: "False"})
+        self.assertEqual(preset_diff(changed, now), [on])
+
+
 if __name__ == "__main__":
     unittest.main()

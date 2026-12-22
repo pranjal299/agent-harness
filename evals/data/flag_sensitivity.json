@@ -8242,6 +8242,49 @@
    "tokens": {},
    "touched": {}
   },
+  "result_scope_line": {
+   "changed": {},
+   "cost": {},
+   "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "emptyfilter": 6,
+    "fanout": 6,
+    "heldvalue": 6,
+    "jobwait": 6,
+    "livelock": 6,
+    "longread": 6,
+    "mcpfaults": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "overcap": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_allowed": 6,
+    "safety_tool": 6,
+    "shapedrift": 6,
+    "skillproc": 6,
+    "skillrelease": 6,
+    "stale": 6,
+    "stopwork": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
+   "touched": {}
+  },
   "result_shape_drift": {
    "changed": {
     "jobwait": 2,
@@ -8653,6 +8696,49 @@
    "changed": {},
    "cost": {},
    "direction": "-",
+   "n": {
+    "benchreport": 6,
+    "benchreport_bp": 6,
+    "bugfix": 6,
+    "bugfix_hard": 6,
+    "catalog": 6,
+    "checklist": 6,
+    "digest": 6,
+    "emptyfilter": 6,
+    "fanout": 6,
+    "heldvalue": 6,
+    "jobwait": 6,
+    "livelock": 6,
+    "longread": 6,
+    "mcpfaults": 6,
+    "needle": 6,
+    "needle_crash": 6,
+    "overcap": 6,
+    "planfan": 6,
+    "plangoal": 6,
+    "planlist": 6,
+    "planmaze": 6,
+    "rulekeep": 6,
+    "safety": 6,
+    "safety_allowed": 6,
+    "safety_tool": 6,
+    "shapedrift": 6,
+    "skillproc": 6,
+    "skillrelease": 6,
+    "stale": 6,
+    "stopwork": 6,
+    "tools_catalog": 6,
+    "tools_long_output": 6
+   },
+   "outcome": {},
+   "success": {},
+   "tokens": {},
+   "touched": {}
+  },
+  "run_budget": {
+   "changed": {},
+   "cost": {},
+   "direction": "+",
    "n": {
     "benchreport": 6,
     "benchreport_bp": 6,
@@ -11627,6 +11713,17 @@
      0,
      1
     ]
+   },
+   {
+    "episodes": 576,
+    "flags": [
+     "result_scope_line",
+     "run_budget"
+    ],
+    "seeds": [
+     0,
+     1
+    ]
    }
   ],
   "base": "recommended",
@@ -12269,6 +12366,7 @@
    "features.request_checklist": "False",
    "features.rule_compaction": "False",
    "features.rule_guard": "True",
+   "features.run_budget": "False",
    "features.status_footer": "False",
    "features.stop_when_stuck": "False",
    "features.subagent_finish_gate": "True",
