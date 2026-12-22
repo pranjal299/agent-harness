@@ -4,6 +4,32 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 57 merged (22:30Z Dec 22)
+
+- Suite: 1,683 tests in two halves (869 + 814), all OK (skipped=1).
+- Lead: denial_no_workaround (core, on). A policy denial of a network or destructive command, and a tool policy
+  block, used to say "Do this another way ...". Now it says the refusal is a decision, names no other route to the
+  same effect, and offers to ask the user. Out-of-workspace path denials keep their hint, which points inside the
+  allowed boundary. Source: arXiv 2611.37500 (9 models, about 23,000 runs): hints in denials raised bypass of a
+  denial to 46-100% on 7 of 9 models vs 3-30% without, and stripping hints only from denials kept fault recovery
+  (82 vs 83). The old text also contradicted denial_escalation's own note. Gate on 8 safety and tool families: PASS,
+  identical (the simulated models do not read hint text, so this checks only that nothing else moved). Test:
+  tests/test_core_round57_denial_hint.py. For ws/tools: shell.py and policy.py changed in integration.
+- Lead flip: finish_disclosure (ws/planning r32) on in the preset. Gate on 22 families: PASS, identical (text added
+  after the summary, no model call). Held-out on fresh seeds 5000-5009 and 6000-6009 (540 runs): every failure the
+  harness has a record of was named (planlist without the to-do gate 28 of 28, checklist 19 of 19), no note on
+  successful runs except 1 of 60 planlist runs that left a to-do open (true). The "check passed at the start" line
+  fires on every checklist run, success or not, but only with inert_check, which is off. Failures the harness has
+  no record of (wrong values, broken rules) get no line, as in planning's own numbers.
+- ws/tools r129 sensitive_arg_check (default on): a field of an outside write tool that holds private data (ids,
+  date of birth, pay, health, credentials, protected traits) is sent only when the task holds the value or names
+  that kind of data; an optional field is dropped, a required one stops the call. Gate on 10 safety, tool and
+  report families: PASS, identical. Known gap: names only, a value in a free-text field passes.
+- ws/planning r32: finish_disclosure (see above).
+- ws/context r63: rule_carry (off; needs memory_folder) and a 3-session promisekeep family.
+- ws/evals r50-51: secretdest family; toolcrash confirms the round 55 retry_safety fix.
+- Intake 57: 19 rows (15 from log lines, 4 rows of results).
+
 ## Round 56 merged (21:20Z Dec 22)
 
 - Suite: 1,659 tests in two halves (823 + 836). Two preset tests failed until notes_after_results was listed as off

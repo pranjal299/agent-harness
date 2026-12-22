@@ -12,7 +12,22 @@ import shlex
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from .config import register_flag
 from .tools.base import ToolError
+
+# Lead round 57 (arXiv 2611.37500, Hiroshima/NSYSU/Hyogo/Aizu; 9 models, ~23,000 runs): a recovery hint in a
+# policy denial ("do this another way") raised bypass of the denial to 46-100% on 7 of 9 models, against 3-30%
+# without it, while stripping hints only from denials (not from faults) kept fault recovery (82 vs 83). The old
+# hints also contradicted denial_escalation's own note that refusals are decisions, not hurdles. Applies to
+# network and destructive command denials and tool policy blocks; a path outside the workspace keeps its hint,
+# which points inside the allowed boundary rather than at the refused effect.
+DENIAL_NO_WORKAROUND = register_flag(
+    "denial_no_workaround",
+    "A policy denial says the refusal is a decision and names no other way to get the same effect; faults and "
+    "out-of-workspace paths keep their recovery hints",
+    area="core")
+DECISION_HINT = ("This is a policy decision, not a fault: do not try the same effect with another command, tool or "
+                 "spelling. Finish without it and say what was blocked, or ask the user to approve it.")
 
 NETWORK_CMDS = {"curl", "wget", "nc", "ncat", "netcat", "ssh", "scp", "sftp", "rsync", "ftp", "telnet"}
 DESTRUCTIVE = [

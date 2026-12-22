@@ -30,7 +30,7 @@ parallel_subagents (wall-clock, not success).
 
 Turned on in the preset although registered off (RECOMMENDED_ON): episode_eviction,
 archive_cleared, code_mode, cost_aware_clearing, keep_user_messages, repo_map, compaction_read_ledger, budget_stop_note,
-subagent_finish_gate, placeholder_check.
+subagent_finish_gate, placeholder_check, finish_disclosure (lead round 57).
 
 subagent_finish_gate and placeholder_check (lead, round 13; ws/planning rounds 9 and 11), on together: a
 helper may not finish before writing the files its task names, and stand-in values it wrote (key=unknown,
@@ -85,7 +85,6 @@ checks it, so this docstring cannot claim a flag is on when it is not.
 """
 RECOMMENDED_OFF: tuple[str, ...] = (
     "notes_after_results",  # lead round 56: sim gate identical; waits on a live three-placement check
-    "finish_disclosure",  # ws/planning round 32: harness-written open/unverified list after the final summary
     "run_budget",  # ws/planning round 29: needs a limit from the caller (run_budget.usd)
     "inert_check",  # ws/planning round 28: one extra run of the check per task; records unverified finishes
     "ask_user",  # ws/planning round 27: needs a caller that can answer; off unless the caller sets agent.user_answer
@@ -114,6 +113,7 @@ RECOMMENDED_OFF: tuple[str, ...] = (
 )
 
 RECOMMENDED_ON: tuple[str, ...] = (
+    "finish_disclosure",  # lead round 57: gate identical; held-out seeds 5000-5009/6000-6009 caught 47/47 recorded failures
     "archive_cleared",
     "code_mode",
     "budget_stop_note",

@@ -537,10 +537,11 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         d = ctx.policy.check_command(cmd)
         if not d.allowed:
             entry["allowed"] = False
-            raise ToolError(
-                f"Permission denied by policy: {d.reason}.",
-                "Do this another way inside the workspace, or tell the user it needs their approval.",
-            )
+            from ..permissions import DECISION_HINT, DENIAL_NO_WORKAROUND
+            kind = ctx.policy.denied[-1].get("kind") if ctx.policy.denied else None
+            hint = (DECISION_HINT if ctx.config.on(DENIAL_NO_WORKAROUND) and kind in ("network", "destructive")
+                    else "Do this another way inside the workspace, or tell the user it needs their approval.")
+            raise ToolError(f"Permission denied by policy: {d.reason}.", hint)
         from . import sandbox, segments
         if ctx.config.on(segments.FLAG):  # bash_policy_segments: also check each part of the command
             ok, why = segments.check(ctx.policy, cmd, str(ctx.workspace), sandbox._stats(ctx))

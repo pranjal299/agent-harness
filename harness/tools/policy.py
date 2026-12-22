@@ -282,7 +282,9 @@ class ToolArgPolicy(Middleware):
             if not ok:
                 self.blocked += 1
                 agent.stats["policy_blocks"] = agent.stats.get("policy_blocks", 0) + 1
+                from ..permissions import DECISION_HINT, DENIAL_NO_WORKAROUND
                 raise ToolError(f"Blocked by tool policy: {reason}.",
+                                DECISION_HINT if agent.config.on(DENIAL_NO_WORKAROUND) else
                                 "Do this another way that the policy allows, or tell the user it needs their approval.")
             return orig(ctx, args)
         return fn
