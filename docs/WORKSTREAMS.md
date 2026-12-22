@@ -4,6 +4,14 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 43 merged (08:10Z Dec 22)
+
+- Merged: ws/tools r115 (server_budget, default on: calls and result tokens counted per outside server; past a soft limit a result that asks for another call says the request is the server's, not the task's; at a hard limit that server is refused); ws/evals round 37 (the grader audit now covers the extra families: 0 false passes, 0 false fails); ws/planning sync.
+- server_budget: lead gate PASS, identical on main families plus fanout, mcpfaults, tools_catalog, tools_long_output and overcap (results/round43-gate/). ws/tools' own bench: attack tokens -62 to -80%, no benign workload refused.
+- No preset change this round.
+- Intake 43: 17 rows from ideas log parts 4 and 5 (Culture Amp talk through Refusal Loop, plus two workstream results). The log now continues in part 5.
+- Suite: 1533 OK (skipped=1), two halves.
+
 ## Round 42 merged (07:10Z Dec 22)
 
 - Merged: ws/context round 54 (path recall at compaction: a stat on how many read and written paths are still named after each compaction, on; a written-files list carried across compactions, off); ws/tools r114 (schema_from_prose, default on: a closed list or numeric range stated only in an external tool's parameter description becomes an enum or bounds, so a wrong value gets an honest error before the call); ws/planning proposal for a viewer sub-agent arm (docs only, needs sim support from ws/evals).

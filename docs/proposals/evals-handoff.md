@@ -378,3 +378,9 @@ state isn't in notes (checkpointing); repeats >= 3 for pass^k; live-model runs o
   section option. tests/test_evals_overcap.py.
 - Result: -result_fit_structure -26 to -30 points (decoys 25-28%), +16% cost; no cap or no shaping keeps success but
   costs 1.5x and 2.4x. Write-up: evals-round36-overcap.md.
+
+## Round 37 (audit covers extra families)
+- evals/audit.py resolves EXTRA_FAMILIES by name and takes --extra. Audit of overcap, skillrelease, skillproc and
+  livelock (2 seeds): 0/48 false passes, 0/26 false fails, no crashes (evals/data/audit_extra_families_round37.md).
+- The gate's map is stale again after lead rounds 38-40 (result_fit_structure, notes_provenance, write_basis_check,
+  inert_check, family overcap); the gate prints this. A full rebuild takes about 50 minutes.
