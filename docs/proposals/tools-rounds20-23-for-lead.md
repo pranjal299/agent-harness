@@ -594,3 +594,10 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   external tool's parameter description becomes enum / minimum / maximum, so strict_schema refuses a wrong value
   before the call. Bench: silent empty results from near-miss values 5/5 -> 0/5 (honest errors 5/5), right values
   refused 0/3; extraction 21/21 and held-out 6/6, 0 wrong. Ablation identical. tools-round114.md.
+
+## Round 115
+- New flag server_budget (default on): calls and result tokens per external server (server__ prefix); past 60 calls
+  / 80k tokens a result that asks for another call carries a note; at 200 calls / 300k tokens that server is
+  refused. Bench: attack tokens -62% (agent ignoring notes) to -80% (agent heeding them), benign refused 0/4.
+  First version grouped plain catalog tools by name and cost 2 fanout solves; fixed, ablation now identical.
+  tools-round115.md.
