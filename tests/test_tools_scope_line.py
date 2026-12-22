@@ -60,6 +60,24 @@ class ScopeLineTest(unittest.TestCase):
         self.assertNotIn("Scope", self.call(reply, cfg=HarnessConfig.full().without("result_scope_line")))
         self.assertNotIn("Scope", self.call(reply, read_only=False))
 
+    def test_page_number_styles_and_nesting(self):
+        s = scope(json.dumps({"content": RECS[:20], "totalElements": 120, "totalPages": 6, "number": 0, "last": False}), {})
+        self.assertEqual((s["total"], s["more"]), (120, True))
+        s = scope(json.dumps({"content": RECS[:9], "totalElements": 9, "totalPages": 1, "number": 0, "last": True}), {})
+        self.assertFalse(s["partial"])
+        s = scope(json.dumps({"data": RECS[:15], "current_page": 1, "last_page": 5, "per_page": 15}), {})
+        self.assertTrue(s["more"])
+        s = scope(json.dumps({"records": RECS[:20], "meta": {"pagination": {"page": 1, "total_pages": 5}}}), {})
+        self.assertTrue(s["more"])
+        s = scope(json.dumps({"data": {"orders": {"edges": [{"node": r} for r in RECS[:10]],
+                                                  "pageInfo": {"hasNextPage": True, "endCursor": "x"}}}}), {})
+        self.assertEqual((s["n"], s["more"]), (10, True))
+        s = scope(json.dumps({"data": {"orders": {"edges": [{"node": r} for r in RECS[:6]],
+                                                  "pageInfo": {"hasNextPage": False}}}}), {})
+        self.assertFalse(s["partial"])
+        s = scope(json.dumps({"@odata.count": 150, "value": RECS[:25]}), {})
+        self.assertEqual(s["total"], 150)
+
     def test_scope_facts(self):
         s = scope(json.dumps({"count": 95, "next": "https://x/?page=2", "results": RECS[:20]}), {})
         self.assertEqual((s["n"], s["total"], s["more"]), (20, 95, True))

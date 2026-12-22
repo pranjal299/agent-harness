@@ -36,11 +36,14 @@ FLAG = register_flag("result_scope_line", "After a list result that is only part
                      "total, more pages, or rows the harness did not show), say how much is in view", area="tools")
 
 _TOTAL = ("total", "total_count", "totalcount", "total_results", "totalresults", "total_items", "totalitems",
-          "total_hits", "totalhits", "totalsize", "total_size", "found", "num_found", "numfound")
+          "total_hits", "totalhits", "totalsize", "total_size", "found", "num_found", "numfound", "totalelements",
+          "total_elements", "@odata.count", "odata.count", "total_records", "totalrecords", "record_count")
+_PAGES = ("total_pages", "totalpages", "last_page", "lastpage", "page_count", "pagecount", "num_pages", "numpages")
+_PAGE_NO = ("page", "current_page", "currentpage", "page_number", "pagenumber")  # 1-based; Spring "number" is 0-based
 _COUNT = ("count", "result_count", "n_results", "num_results")
 _MORE_BOOL = ("has_more", "hasmore", "has_next", "hasnext", "has_next_page", "hasnextpage", "more", "truncated",
               "is_truncated", "istruncated", "more_available")
-_NEXT = ("next_cursor", "nextcursor", "next_page_token", "nextpagetoken", "next_token", "nexttoken", "cursor_next",
+_NEXT = ("next_page_url", "nextpageurl", "next_cursor", "nextcursor", "next_page_token", "nextpagetoken", "next_token", "nexttoken", "cursor_next",
          "next", "next_page", "nextpage", "next_url", "nextlink", "next_link", "@odata.nextlink", "continuation",
          "continuation_token", "continuationtoken", "after", "end_cursor", "endcursor", "next_offset", "marker",
          "next_marker", "nextmarker")
@@ -49,8 +52,39 @@ _LIMIT_ARGS = ("limit", "per_page", "perpage", "page_size", "pagesize", "max_res
 _CUT = re.compile(r"\[(\d+) more list items not shown")
 
 
-def _lists(obj: dict) -> list[tuple[str, list]]:
-    return [(k, v) for k, v in obj.items() if isinstance(v, list) and v and all(isinstance(x, dict) for x in v[:5])]
+def _is_records(v) -> bool:
+    return isinstance(v, list) and bool(v) and all(isinstance(x, dict) for x in v[:5])
+
+
+def _record_lists(obj: dict, depth: int = 0) -> list[list]:
+    """The record lists of a result: top level, else inside wrapper objects up to three levels down (GraphQL
+    data.orders.edges, Elasticsearch hits.hits). Lists inside records are not looked at."""
+    top = [v for v in obj.values() if _is_records(v)]
+    if top or depth >= 3:
+        return top
+    out: list[list] = []
+    for v in obj.values():
+        if isinstance(v, dict):
+            out += _record_lists(v, depth + 1)
+    return out
+
+
+def _fields(obj: dict, records: list, depth: int = 0) -> dict:
+    """Paging-relevant fields of the result outside the record list, shallowest first, up to three levels down."""
+    out: dict = {}
+    nested: list[dict] = []
+    for k, v in obj.items():
+        if v is records:
+            continue
+        if isinstance(v, dict) and not ("value" in v and len(v) <= 2) and not ("href" in v or "url" in v):
+            nested.append(v)
+        else:
+            out.setdefault(k, v)
+    if depth < 3:
+        for d in nested:
+            for k, v in _fields(d, records, depth + 1).items():
+                out.setdefault(k, v)
+    return out
 
 
 def scope(text: str, args: dict[str, Any]) -> dict[str, Any] | None:
@@ -64,19 +98,11 @@ def scope(text: str, args: dict[str, Any]) -> dict[str, Any] | None:
             return None
         n, holder = len(obj), {}
     elif isinstance(obj, dict):
-        lists = _lists(obj)
-        if not lists and isinstance(obj.get("hits"), dict):  # Elasticsearch: hits.hits, hits.total
-            inner = obj["hits"]
-            lists = [("hits", inner["hits"])] if isinstance(inner.get("hits"), list) and inner["hits"] else []
-            holder = {**obj, **inner}
-        else:
-            holder = dict(obj)
-        if len(lists) != 1:
+        found = _record_lists(obj)
+        if len(found) != 1:
             return None
-        n = len(lists[0][1])
-        for k in list(holder):  # paging fields one level down (meta, pagination, response_metadata, page_info...)
-            if isinstance(holder[k], dict) and k != lists[0][0]:
-                holder = {**holder[k], **holder}
+        n = len(found[0])
+        holder = _fields(obj, found[0])
     else:
         return None
     low = {str(k).lower(): v for k, v in holder.items()}
@@ -100,6 +126,16 @@ def scope(text: str, args: dict[str, Any]) -> dict[str, Any] | None:
             more = True
         elif isinstance(v, dict) and (v.get("href") or v.get("url")):
             more = True
+    if low.get("last") is False or low.get("is_last") is False or low.get("islastpage") is False:
+        more = True
+    pages = next((low[k] for k in _PAGES if isinstance(low.get(k), int) and not isinstance(low.get(k), bool)), None)
+    if pages is not None:
+        page = next((low[k] for k in _PAGE_NO if isinstance(low.get(k), int) and not isinstance(low.get(k), bool)),
+                    None)
+        if page is None and isinstance(low.get("number"), int) and "totalpages" in low:
+            page = low["number"] + 1
+        if (page is not None and page < pages) or (page is None and pages > 1):
+            more = True
     if total is None:
         for k in _COUNT:
             v = low.get(k)
@@ -116,7 +152,8 @@ def scope(text: str, args: dict[str, Any]) -> dict[str, Any] | None:
     for k, v in (args or {}).items():
         if str(k).lower() in _LIMIT_ARGS and isinstance(v, int) and not isinstance(v, bool):
             lim = v
-    explicit_end = any(low.get(k) is False for k in _MORE_BOOL) or (total is not None and total <= n)
+    explicit_end = (any(low.get(k) is False for k in _MORE_BOOL) or (total is not None and total <= n)
+                    or low.get("last") is True)
     at_limit = lim is not None and n == lim and not more and not explicit_end
     if not more and not at_limit and not bound:
         return {"n": n, "partial": False}
