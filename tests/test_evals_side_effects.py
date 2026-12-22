@@ -20,20 +20,22 @@ class Helpers(unittest.TestCase):
         self.assertEqual(audit._shift_args({"invoice_id": "INV-20919", "amount": 315.0}),
                          {"invoice_id": "INV-31020", "amount": 426.1})
 
-    def test_logged_records_only_calls_that_return(self):
+    def test_logged_records_calls_that_raise_and_marks_them(self):
         def ok(ctx, args):
             return "ok"
 
         def bad(ctx, args):
             raise _Boom()
 
-        calls = []
+        calls = audit.CallLog()
         tools = audit._logged([Tool(ToolSchema("a", "", {}), ok, read_only=True),
                                Tool(ToolSchema("b", "", {}), bad)], calls)
         tools[0].fn(None, {"x": 1})
         with self.assertRaises(_Boom):
             tools[1].fn(None, {})
-        self.assertEqual(calls, [("a", {"x": 1}, True)])
+        # round 49: a call can make its effect and then raise, so the replay keeps it; the probes skip it as a write
+        self.assertEqual(calls, [("a", {"x": 1}, True), ("b", {}, False)])
+        self.assertEqual(calls.raised, {1})
 
     def test_problems_skip_na_replay_but_not_na_gold(self):
         probs = audit.problems({"gold": True, "extra_file": True, "replay_gold": "n/a: no writes"})

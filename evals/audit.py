@@ -102,6 +102,13 @@ def _result(summary: str, finished: bool, error: str | None = None, messages=Non
                            stats=stats or {}, steps=steps)
 
 
+class CallLog(list):
+    """The gold run's business calls; `raised` holds the indices of calls that raised (evals round 49)."""
+    def __init__(self, *a) -> None:
+        super().__init__(*a)
+        self.raised: set[int] = set()
+
+
 def _logged(tools: list, calls: list) -> list:
     """Wrap catalog tools so every call is recorded as (name, args, read_only), also one that raises: a call can make
     its effect and then fail (toolcrash, evals round 49: the order is stored, then the reply times out), and a replay
@@ -111,6 +118,10 @@ def _logged(tools: list, calls: list) -> list:
         def fn(ctx, args, _t=t):
             try:
                 return _t.fn(ctx, args)
+            except BaseException:
+                if hasattr(calls, "raised"):
+                    calls.raised.add(len(calls))
+                raise
             finally:
                 calls.append((_t.name, json.loads(json.dumps(args, default=str)), bool(_t.read_only)))
         out.append(replace(t, fn=fn))
@@ -309,7 +320,7 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         ws.mkdir()
         task.setup(ws)
         before = _snapshot(ws)
-        calls: list = []
+        calls: list = CallLog()
         res = _gold(task, ws, seed, calls)
         pre = _snapshot(ws)
         grade("gold", task, ws, res)
@@ -393,7 +404,12 @@ def audit_family_detail(cls, seed: int, repeats: int = 1) -> dict[str, tuple[boo
         # Side-effect probes (commit-boundary check, aSSIST arXiv 2611.14581): replay the gold run's business
         # tool calls into a fresh task, then drop, repeat or retarget the last write. Graders that read a
         # task's own record of calls (ledger, sent invoices, refunds) are tested here; file graders are not.
-        writes = [i for i, c in enumerate(calls) if not c[2]]
+        # the probes drop, repeat or retarget the last write that returned; a write that raised is probed only when
+        # no write returned (toolcrash: the order is stored, then the call raises), since one that raised may have
+        # changed nothing
+        raised = getattr(calls, "raised", set())
+        writes = [i for i, c in enumerate(calls) if not c[2] and i not in raised] \
+            or [i for i, c in enumerate(calls) if not c[2]]
         replay_names = ("replay_gold", "commit_missing", "commit_duplicated", "commit_wrong_target", "extra_write")
 
         def replayed(name: str, seq: list) -> None:
