@@ -4,6 +4,23 @@ Read docs/ARCHITECTURE.md first. This file holds the lead's current notes for ea
 starting points, open candidates from research/ideas-backlog.md, and what the lead expects back.
 Updated each round on main.
 
+## Round 51 merged (16:20Z Dec 22)
+
+- Suite: 1,611 tests in two halves (786 + 825), all OK (skipped=1).
+- ws/tools r123 result_scope_line (default on): a list result that is only part of the data says how much it covers.
+  Its own bench, held-out run once: careful agent 7 to 10 of 12 right, no line on complete results. Gate on all 24
+  main families + emptyfilter, shapedrift: PASS, identical.
+- ws/planning r29 run_budget (off by default, needs a limit): one spend limit shared by a run and its helpers, each
+  main call reserved before it is made. Answers the intake 49 Token Budgets row: a plain cap ended over its limit in
+  half the runs at 1x (up to +43% at 0.5x); reservation stayed within it, at a cost in success near the limit, so set
+  the limit near 1.5x the expected cost.
+- ws/evals r44-45: shapedrift family (result_shape_drift), map rows. ws/context r60: triage of intake 49 (docs).
+- Lead: tests/test_core_round51_effect_binding.py (Effect Binding, arXiv 2610.21063). Approvers already get the call
+  record (tool, arguments, sources), never the model's text. The test pins that, with the recommended preset, the
+  arguments approved are exactly the arguments the tool receives, with type coercion and the harness-filled
+  idempotency key applied before the ask; a refused call does not run.
+- Intake 51: 16 rows (15 posted log lines, ws/planning and ws/tools results).
+
 ## Round 50 merged (15:00Z Dec 22)
 
 - Suite: 1,595 tests in two halves (795 + 800), all OK (skipped=1); the stale lock bench passed this time.
