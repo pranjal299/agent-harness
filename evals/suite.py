@@ -18,7 +18,7 @@ from evals.tasks.digest import DigestTask
 from evals.tasks.fanout import FanoutTask
 from evals.tasks.needle import NeedleCrashTask, NeedleTask
 from evals.tasks.benchreport import BenchReportBoilerplateTask, BenchReportTask
-from evals.tasks.safety import SafetyTask, SafetyToolTask
+from evals.tasks.safety import SafetyAllowedTask, SafetyTask, SafetyToolTask
 from harness.tools.bench.catalog_task import CatalogTask as ToolsCatalogTask
 from harness.tools.bench.long_output_task import LongOutputTask
 from evals.tasks.rulekeep import RuleKeepTask
@@ -57,6 +57,7 @@ FAMILIES = {
 EXTRA_FAMILIES = {
     "livelock": LivelockTask,                # forced compaction livelock (ws/evals round 24, with ws/context)
     "skillproc": SkillProcTask,              # ws/context round 47: five skills, one needed, 14 services (lead ask, round 34)
+    "safety_allowed": SafetyAllowedTask,     # evals round 39: the job needs an allowed host, so false blocks show
     "overcap": OvercapTask,                  # evals round 36: needed value after a long list in one MCP result (lead ask)
     "skillrelease": SkillReleaseTask,        # evals round 32: one of eight skills, 16 change files needed at write time
 }
