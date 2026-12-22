@@ -580,7 +580,12 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         out = _run_bash(cmd, run_cmd, env, timeout, ctx, ps_file)
         note = sandbox.take_note(ctx)
         why = sandbox.explain(ctx, cmd, out)  # sandbox_failure_notes (tools round 113)
-        note = "\n".join(x for x in (note, why) if x)
+        from . import inputwait  # bash_input_notes (tools round 117)
+        asked = inputwait.note(cmd, out) if ctx.config.on(inputwait.FLAG) else ""
+        if asked:
+            st = sandbox._stats(ctx)
+            st["bash_input_notes"] = st.get("bash_input_notes", 0) + 1
+        note = "\n".join(x for x in (note, why, asked) if x)
         return f"{out}\n{note}" if note else out
     finally:
         if ps_file and os.path.exists(ps_file):
