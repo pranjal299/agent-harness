@@ -36,6 +36,7 @@ REGIONS = ["EU", "US", "APAC"]
 
 class EmptyFilterTask(Task):
     family = "emptyfilter"
+    targets = ("empty_result_value_hints",)  # the flag this family was built to measure (gate.target_families)
     max_steps = 10
 
     def __init__(self, seed: int) -> None:

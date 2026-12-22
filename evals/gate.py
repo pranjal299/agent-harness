@@ -42,6 +42,18 @@ def changed_flags(baseline: str, candidate: str) -> list[str]:
     return sorted(b ^ c)
 
 
+def target_families() -> dict[str, list[str]]:
+    """flag -> families built to measure it (a family's `targets`; evals round 48). The map runs 2 seeds, and a family
+    whose test turns on one modelled draw (listarg: a list sent as text with prob. 0.3) can show no change on those
+    seeds while its 240-seed result is -20 points. A family made for a flag is run whenever that flag changes."""
+    from evals.suite import EXTRA_FAMILIES, FAMILIES
+    out: dict[str, list[str]] = {}
+    for name, cls in sorted({**FAMILIES, **EXTRA_FAMILIES}.items()):
+        for f in getattr(cls, "targets", ()):
+            out.setdefault(f, []).append(name)
+    return out
+
+
 def families_for(baseline: str, candidate: str, base=DEFAULT_FAMILIES, mp: dict | None = None,
                  max_extra: int = MAX_EXTRA_FAMILIES) -> tuple[list[str], list[str]]:
     """The pinned families plus those where a changed flag is known to change outcomes (evals/sensitivity.py).
@@ -54,7 +66,11 @@ def families_for(baseline: str, candidate: str, base=DEFAULT_FAMILIES, mp: dict 
     fams = list(base)
     score: dict[str, int] = {}
     notes = []
+    targeted = target_families()
     for f in changed_flags(baseline, candidate):
+        for fam in targeted.get(f, []):  # built for this flag: always run it, ahead of map-ranked families
+            if fam not in fams:
+                fams.append(fam)
         m = mp.get(f)
         if m is None:
             notes.append(f"{f}: not in the sensitivity map; rerun python -m evals.sensitivity --save")
@@ -72,6 +88,9 @@ def families_for(baseline: str, candidate: str, base=DEFAULT_FAMILIES, mp: dict 
                 kind = "only touches harness counters on every family"
             else:
                 kind = "changes nothing on any family"
+            if targeted.get(f):
+                notes.append(f"{f}: {kind} on the map's 2 seeds; running {', '.join(targeted[f])}, built for it")
+                continue
             b = bench_for(f)
             notes.append(f"{f}: {kind}; the gate cannot judge its value"
                          + (f" (measured by: {', '.join(b)})" if b else ""))

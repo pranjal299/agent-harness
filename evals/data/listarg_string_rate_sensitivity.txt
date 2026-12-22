@@ -1,0 +1,4 @@
+listarg, seeds 0-59 x weak/mid/strong (180 runs a cell)
+sends the list as one comma string with prob. 0.1: recommended: 99%; recommended-list_shape_repair: 97%
+sends the list as one comma string with prob. 0.3: recommended: 99%; recommended-list_shape_repair: 82%
+sends the list as one comma string with prob. 0.6: recommended: 99%; recommended-list_shape_repair: 62%
