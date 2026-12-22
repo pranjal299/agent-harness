@@ -35,6 +35,11 @@ TABLES = register_flag("result_tables", "In shaped catalog/MCP results, write ea
                        "table (one header with the keys, one row per record) instead of repeating every key in every "
                        "record, when that saves at least result_tables.min_saving (10%) of the tokens; lossless "
                        "(TOON/TRON: compact notation for tool results cut input tokens 18 to 27%)", area="tools")
+FIT = register_flag("result_fit_structure", "When a shaped catalog/MCP JSON result is still over the output cap, "
+                    "fit it by structure (fewer items in every list, long strings shortened) so it stays whole "
+                    "JSON with every field present, instead of cutting the text at a character count (a "
+                    "position cut broke about a third of tool results and could drop a whole later list)",
+                    area="tools")
 CONCISE = register_flag("concise_default", "Fill response_format='concise' for tools that offer it when the "
                         "model leaves it out", area="tools")
 
@@ -97,6 +102,68 @@ def shape(out: str, max_items: int, tables: bool = False, min_saving: float = 0.
         trimmed += (f"\n[{sum(dropped)} more list items not shown (only the first {max_items} of each list). "
                     "Narrow the query or filter, or page with offset if the tool has one.]")
     return trimmed, trimmed != s
+
+
+def cut_strings(value: Any, limit: int, cut: list[int]) -> Any:
+    """Strings longer than `limit` characters keep their start and say how much was left out."""
+    if isinstance(value, dict):
+        return {k: cut_strings(v, limit, cut) for k, v in value.items()}
+    if isinstance(value, list):
+        return [cut_strings(v, limit, cut) for v in value]
+    if isinstance(value, str) and len(value) > limit + 40:
+        cut.append(len(value) - limit)
+        return value[:limit] + f"... [{len(value) - limit} more characters]"
+    return value
+
+
+def fit(out: str, cap: int, max_items: int, **tab_args) -> tuple[str, int, int] | None:
+    """Fit a JSON result under `cap` tokens by structure. Lists are cut the same way (first k items), long strings
+    are shortened (2000, 500, 200, then 80 characters); the fit keeps the most items per list, and among fits
+    with as many items, the longest strings. Returns (text, items per list, string limit or 0), or None if it is
+    not JSON or cannot fit even at one item per list and 80-character strings."""
+    s = out.strip()
+    if not s or s[0] not in "[{":
+        return None
+    try:
+        value = json.loads(s)
+    except ValueError:
+        return None
+
+    def longest(v) -> int:
+        if isinstance(v, dict):
+            return max((longest(x) for x in v.values()), default=0)
+        if isinstance(v, list):
+            return max([min(len(v), max_items)] + [longest(x) for x in v])
+        return 0
+    want = max(1, longest(value))  # items per list with no list cut beyond the usual trim
+    found = []
+    for limit in (0, 2000, 500, 200, 80):
+        cut: list[int] = []
+        v = cut_strings(value, limit, cut) if limit else value
+        if limit and not cut:
+            continue
+        raw = json.dumps(v)
+        lo, hi, best = 1, max(1, max_items), None
+        while lo <= hi:  # the largest per-list item count that fits
+            mid = (lo + hi) // 2
+            text, _ = shape(raw, mid, **tab_args)
+            if tokens.count(text) <= cap - 60:  # room for the notes
+                best, lo = (text, mid), mid + 1
+            else:
+                hi = mid - 1
+        if best is None:
+            continue
+        found.append((best[0], best[1], limit, len(cut)))
+        if best[1] >= want or limit == 200:
+            break  # every item fits, or strings are as short as is worth it before giving up items
+    if not found:
+        return None
+    # The most items per list; among equals, the longest strings (found in that order).
+    text, k, limit, n_cut = max(found, key=lambda f: (f[1], -found.index(f)))
+    if limit:
+        text += (f"\n[{n_cut} long text values were shortened to {limit} characters to fit the "
+                 f"{cap}-token cap.]")
+    return text, k, limit
 
 
 def _picker(cfg, call):
@@ -172,19 +239,29 @@ class ResultShaping(Middleware):
         tool = agent.registry.get(call.name)
         offers = tool is not None and _schema_offers_concise(tool)
         args = call.args if isinstance(call.args, dict) else {}
+        src = out  # what a structural fit starts from (the concise form, once auto_concise has run)
         if (cfg.tool_output_cap and n > cap and offers and tool.read_only and args.get("response_format") != "concise"
                 and cfg.extra.get("result_shaping.auto_concise", True)):
             # a read-only tool is safe to run again: give the concise form rather than a cut-off detailed one
             try:
-                short, _ = shape(tool.fn(agent.ctx, {**args, "response_format": "concise"}),
-                                 int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
+                short_raw = tool.fn(agent.ctx, {**args, "response_format": "concise"})
+                short, _ = shape(short_raw, int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
             except Exception:  # noqa: BLE001  fall back to truncating the detailed result
                 short = None
             if short is not None:
+                src = short_raw
                 agent.stats["auto_concise"] = agent.stats.get("auto_concise", 0) + 1
                 new = (f"{short}\n[the detailed result was {n} tokens, over the {cap}-token cap, so this is the "
                        "concise form. For more detail on one item, call again with response_format=\"detailed\" "
                        "and a narrower query.]")
+                n = tokens.count(new)
+        if cfg.tool_output_cap and n > cap and cfg.on(FIT):
+            fitted = fit(src, cap, int(cfg.extra.get("result_shaping.max_items", 25)), **tab_args)
+            if fitted is not None:
+                agent.stats["fit_structure"] = agent.stats.get("fit_structure", 0) + 1
+                new = fitted[0]  # shape's own note says how many items each list shows
+                if offers and args.get("response_format") != "concise":
+                    new += '\n[For a shorter form, call again with response_format="concise".]'
                 n = tokens.count(new)
         if cfg.tool_output_cap and n > cap:
             agent.stats["truncations"] = agent.stats.get("truncations", 0) + 1
