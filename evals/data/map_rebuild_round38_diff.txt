@@ -1,0 +1,10 @@
+new flags:
+  inert_check [] 
+  notes_provenance [] 
+  result_fit_structure ['overcap'] 
+  sandbox_failure_notes [] 
+  skill_trace [] 
+  write_basis_check [] 
+changed rows:
+  completion_checklist now also ['overcap'] no longer []
+  planner_pass now also ['overcap'] no longer []
