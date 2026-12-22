@@ -839,3 +839,46 @@ class VerifyEscalationTest(unittest.TestCase):
         mw._failed_check(a, "Not finished: verification failed.\n[harness] Your todo list still has open items")
         self.assertEqual(mw.fails, 0)
         self.assertFalse(hasattr(a, "escalation_usage_before"))
+
+
+class AskUserTest(unittest.TestCase):
+    """Round 27: ask_user returns the caller's answer, never blocks an unattended run."""
+
+    def _run(self, answer=None, questions=1, max_q=None):
+        script = [[call("ask_user", question=f"Which region? ({i})")] for i in range(questions)]
+        script.append([call("finish", summary="done")])
+        cfg = HarnessConfig.full().with_("ask_user")
+        if max_q is not None:
+            cfg.extra["ask_user.max_questions"] = max_q
+        agent = Agent(ScriptedModel(script), ws(), cfg, clock=SimClock())
+        asked = []
+        if answer is not None:
+            agent.user_answer = lambda q: (asked.append(q), answer)[1]
+        return agent.run("Write the total for the client's region."), asked
+
+    def test_answer_is_returned(self):
+        res, asked = self._run(answer="north")
+        self.assertEqual(asked, ["Which region? (0)"])
+        self.assertIn("The user answered: north", tool_texts(res)[0])
+
+    def test_no_one_to_answer_asks_for_an_assumption(self):
+        for answer in (None, "  "):
+            res, _ = self._run(answer=answer)
+            self.assertTrue(res.finished)
+            self.assertIn("No one is available to answer", tool_texts(res)[0])
+            self.assertEqual(res.stats["ask_user_unanswered"], 1)
+
+    def test_question_limit(self):
+        res, asked = self._run(answer="north", questions=3, max_q=2)
+        self.assertEqual(len(asked), 2)
+        self.assertIn("the limit", tool_texts(res)[2])
+
+    def test_off_by_default_and_not_offered_to_helpers(self):
+        from harness.planning.ask_user import AskUser
+        from evals.suite import config_by_name
+        self.assertFalse(config_by_name("recommended").on("ask_user"))
+        cfg = HarnessConfig.full().with_("ask_user")
+        child = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock(), depth=1)
+        self.assertEqual(AskUser(child).tools(child), [])
+        top = Agent(ScriptedModel([[call("finish", summary="x")]]), ws(), cfg, clock=SimClock())
+        self.assertEqual([t.name for t in AskUser(top).tools(top)], ["ask_user"])

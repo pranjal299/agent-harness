@@ -1,0 +1,398 @@
+{
+ "weak|vague|off|tuning": {
+  "success": 0.4,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.3333333333333335,
+  "cost": 0.012517255,
+  "per_solved": 0.0312931375
+ },
+ "weak|vague|off|held-out": {
+  "success": 0.36666666666666664,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.1666666666666665,
+  "cost": 0.012187115,
+  "per_solved": 0.033237586363636364
+ },
+ "weak|vague|on, user answers|tuning": {
+  "success": 0.5333333333333333,
+  "vs_off": [
+   4,
+   0
+  ],
+  "asked": 0.43333333333333335,
+  "steps": 3.8,
+  "cost": 0.01404454,
+  "per_solved": 0.0263335125
+ },
+ "weak|vague|on, user answers|held-out": {
+  "success": 0.5333333333333333,
+  "vs_off": [
+   6,
+   1
+  ],
+  "asked": 0.4666666666666667,
+  "steps": 3.7333333333333334,
+  "cost": 0.013918314999999999,
+  "per_solved": 0.026096840625
+ },
+ "weak|vague|on, no one answers|tuning": {
+  "success": 0.4,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.43333333333333335,
+  "steps": 3.8,
+  "cost": 0.01407991,
+  "per_solved": 0.035199774999999996
+ },
+ "weak|vague|on, no one answers|held-out": {
+  "success": 0.3333333333333333,
+  "vs_off": [
+   0,
+   1
+  ],
+  "asked": 0.4666666666666667,
+  "steps": 3.7333333333333334,
+  "cost": 0.013957525,
+  "per_solved": 0.041872575
+ },
+ "weak|clear|off|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.3333333333333335,
+  "cost": 0.01251472,
+  "per_solved": 0.013408628571428572
+ },
+ "weak|clear|off|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.1666666666666665,
+  "cost": 0.01218557,
+  "per_solved": 0.013055967857142857
+ },
+ "weak|clear|on, user answers|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.13333333333333333,
+  "steps": 3.466666666666667,
+  "cost": 0.013348229999999999,
+  "per_solved": 0.014301675
+ },
+ "weak|clear|on, user answers|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.1,
+  "steps": 3.3333333333333335,
+  "cost": 0.01307146,
+  "per_solved": 0.014005135714285714
+ },
+ "weak|clear|on, no one answers|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.13333333333333333,
+  "steps": 3.466666666666667,
+  "cost": 0.01335896,
+  "per_solved": 0.014313171428571428
+ },
+ "weak|clear|on, no one answers|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.1,
+  "steps": 3.3333333333333335,
+  "cost": 0.013079805,
+  "per_solved": 0.014014076785714286
+ },
+ "mid|vague|off|tuning": {
+  "success": 0.4,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.2333333333333334,
+  "cost": 0.012325595,
+  "per_solved": 0.0308139875
+ },
+ "mid|vague|off|held-out": {
+  "success": 0.36666666666666664,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.033333333333333,
+  "cost": 0.01191916,
+  "per_solved": 0.032506799999999995
+ },
+ "mid|vague|on, user answers|tuning": {
+  "success": 0.8,
+  "vs_off": [
+   12,
+   0
+  ],
+  "asked": 0.7333333333333333,
+  "steps": 4.033333333333333,
+  "cost": 0.01454307,
+  "per_solved": 0.0181788375
+ },
+ "mid|vague|on, user answers|held-out": {
+  "success": 0.7,
+  "vs_off": [
+   11,
+   1
+  ],
+  "asked": 0.7333333333333333,
+  "steps": 3.7333333333333334,
+  "cost": 0.013938355000000001,
+  "per_solved": 0.019911935714285716
+ },
+ "mid|vague|on, no one answers|tuning": {
+  "success": 0.43333333333333335,
+  "vs_off": [
+   1,
+   0
+  ],
+  "asked": 0.7333333333333333,
+  "steps": 4.033333333333333,
+  "cost": 0.014602745,
+  "per_solved": 0.03369864230769231
+ },
+ "mid|vague|on, no one answers|held-out": {
+  "success": 0.3333333333333333,
+  "vs_off": [
+   0,
+   1
+  ],
+  "asked": 0.7333333333333333,
+  "steps": 3.7333333333333334,
+  "cost": 0.013998309999999998,
+  "per_solved": 0.04199493
+ },
+ "mid|clear|off|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.2333333333333334,
+  "cost": 0.01232256,
+  "per_solved": 0.013202742857142857
+ },
+ "mid|clear|off|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.033333333333333,
+  "cost": 0.011917124999999999,
+  "per_solved": 0.012768348214285713
+ },
+ "mid|clear|on, user answers|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.03333333333333333,
+  "steps": 3.2666666666666666,
+  "cost": 0.012940875,
+  "per_solved": 0.013865223214285714
+ },
+ "mid|clear|on, user answers|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.1,
+  "steps": 3.1666666666666665,
+  "cost": 0.012733425,
+  "per_solved": 0.013642955357142857
+ },
+ "mid|clear|on, no one answers|tuning": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.03333333333333333,
+  "steps": 3.2666666666666666,
+  "cost": 0.012943485000000001,
+  "per_solved": 0.013868019642857143
+ },
+ "mid|clear|on, no one answers|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.1,
+  "steps": 3.1666666666666665,
+  "cost": 0.01274159,
+  "per_solved": 0.013651703571428572
+ },
+ "strong|vague|off|tuning": {
+  "success": 0.43333333333333335,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.1,
+  "cost": 0.012056470000000001,
+  "per_solved": 0.027822623076923077
+ },
+ "strong|vague|off|held-out": {
+  "success": 0.36666666666666664,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 2.966666666666667,
+  "cost": 0.011794825,
+  "per_solved": 0.03216770454545454
+ },
+ "strong|vague|on, user answers|tuning": {
+  "success": 0.8666666666666667,
+  "vs_off": [
+   13,
+   0
+  ],
+  "asked": 0.9333333333333333,
+  "steps": 4.066666666666666,
+  "cost": 0.01462925,
+  "per_solved": 0.016879903846153847
+ },
+ "strong|vague|on, user answers|held-out": {
+  "success": 0.9333333333333333,
+  "vs_off": [
+   17,
+   0
+  ],
+  "asked": 0.9,
+  "steps": 3.8666666666666667,
+  "cost": 0.01422786,
+  "per_solved": 0.015244135714285715
+ },
+ "strong|vague|on, no one answers|tuning": {
+  "success": 0.43333333333333335,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.9333333333333333,
+  "steps": 4.066666666666666,
+  "cost": 0.014704495,
+  "per_solved": 0.03393345
+ },
+ "strong|vague|on, no one answers|held-out": {
+  "success": 0.36666666666666664,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.9,
+  "steps": 3.8666666666666667,
+  "cost": 0.01430068,
+  "per_solved": 0.039001854545454545
+ },
+ "strong|clear|off|tuning": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 3.1,
+  "cost": 0.012053955,
+  "per_solved": 0.012469608620689654
+ },
+ "strong|clear|off|held-out": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 2.966666666666667,
+  "cost": 0.011792799999999999,
+  "per_solved": 0.01219944827586207
+ },
+ "strong|clear|on, user answers|tuning": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.03333333333333333,
+  "steps": 3.1333333333333333,
+  "cost": 0.01266731,
+  "per_solved": 0.013104113793103448
+ },
+ "strong|clear|on, user answers|held-out": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 2.966666666666667,
+  "cost": 0.01233096,
+  "per_solved": 0.01275616551724138
+ },
+ "strong|clear|on, no one answers|tuning": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.03333333333333333,
+  "steps": 3.1333333333333333,
+  "cost": 0.01266992,
+  "per_solved": 0.013106813793103448
+ },
+ "strong|clear|on, no one answers|held-out": {
+  "success": 0.9666666666666667,
+  "vs_off": [
+   0,
+   0
+  ],
+  "asked": 0.0,
+  "steps": 2.966666666666667,
+  "cost": 0.01233096,
+  "per_solved": 0.01275616551724138
+ }
+}
