@@ -134,6 +134,57 @@ def summary(mp: dict) -> dict:
             "touched_only": touched, "blind": blind}
 
 
+def fingerprint(base: str) -> dict:
+    """Every setting of a named config as plain strings, so a saved map can tell when its base preset changed."""
+    import dataclasses
+    from evals.suite import config_by_name
+    d = dataclasses.asdict(config_by_name(base))
+    out = {}
+    for k, v in d.items():
+        if isinstance(v, dict):
+            out.update({f"{k}.{kk}": str(vv) for kk, vv in v.items()})
+        else:
+            out[k] = str(v)
+    return dict(sorted(out.items()))
+
+
+def staleness(path: Path = MAP_PATH, base: str = "recommended") -> list[str]:
+    """Why the saved map may no longer match the suite (evals round 35). Empty when it matches.
+
+    A map built on an older preset or fewer families sends the gate to the wrong families: in round 35 the map from
+    Dec 21 lacked 12 flags and the two skills tasks and livelock, and 11 flags moved families it did not list."""
+    if not path.exists():
+        return ["no saved sensitivity map; run python -m evals.sensitivity --save"]
+    from evals.suite import EXTRA_FAMILIES, FAMILIES
+    data = json.loads(path.read_text())
+    meta, flags = data.get("meta", {}), data.get("flags", {})
+    notes = []
+    if meta.get("base", base) != base:
+        notes.append(f"map was built on {meta.get('base')!r}, not {base!r}")
+    fp = meta.get("fingerprint")
+    if fp is None:
+        notes.append("map has no preset fingerprint (built before round 35); rebuild it to check")
+    else:
+        now = fingerprint(base)
+        diff = sorted(k for k in set(fp) | set(now) if fp.get(k) != now.get(k))
+        if diff:
+            notes.append(f"preset changed since the map was built ({len(diff)} settings: "
+                         + ", ".join(diff[:6]) + (", ..." if len(diff) > 6 else "") + ")")
+    missing_flags = sorted(set(flip_names(base)) - set(flags))
+    if missing_flags:
+        notes.append(f"{len(missing_flags)} flags not in the map: " + ", ".join(missing_flags[:6])
+                     + (", ..." if len(missing_flags) > 6 else ""))
+    missing_fams = sorted((set(FAMILIES) | set(EXTRA_FAMILIES)) - set(meta.get("families", [])))
+    if missing_fams:
+        notes.append("families not in the map: " + ", ".join(missing_fams))
+    return notes
+
+
+def flip_names(base: str) -> list[str]:
+    """The flag names flips() would test from this base."""
+    return [c.split("-", 1)[1] if "-" in c else c.split("+", 1)[1] for c in flips(base, None)]
+
+
 def load_map(path: Path = MAP_PATH) -> dict:
     if not path.exists():
         return {}
@@ -339,6 +390,7 @@ def main(argv=None) -> None:
     eps = [e for e in eps if e["config"] in set(cfgs) and e["family"] in set(fams)]
     mp = build_map(eps, a.base)
     meta = {"base": a.base, "families": fams, "profiles": profs, "seeds": seeds, "episodes": len(eps),
+            "fingerprint": fingerprint(a.base),
             "bench": {f: bench_for(f) for k in ("blind", "touched_only", "tokens_only") for f in summary(mp)[k]}}
     from evals.recheck import load as load_rechecks
 

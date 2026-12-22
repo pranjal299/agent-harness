@@ -286,6 +286,8 @@ def wrap(ctx, cmd: str, env: dict) -> str:
                                             "(no user namespaces), so commands run without it.")
         return cmd
     stats["sandbox_calls"] = stats.get("sandbox_calls", 0) + 1
+    ctx.__dict__["sandbox_this_call"] = True
+    ctx.__dict__["sandbox_net_mode"] = net
     ws = str(Path(ctx.workspace).resolve())
     argv = ["unshare", "-r", "-m"] + (["-n"] if net == "none" else []) + [
         "--", "/bin/sh", "-c", _SETUP, "harness-sandbox", ws, run_tmp(ctx), net, sys.executable, cmd, "rw"]
@@ -293,6 +295,52 @@ def wrap(ctx, cmd: str, env: dict) -> str:
     from . import stateguard  # harness state files read-only inside (tools round 93)
     argv += ["ro:" + f for f in stateguard.readonly_mounts(ctx)]
     return "exec " + " ".join(shlex.quote(a) for a in argv)
+
+
+NOTES_FLAG = register_flag("sandbox_failure_notes", "When a bash command fails inside the OS sandbox because of the "
+                           "sandbox (read-only file system, network off, a hidden secret path, another process's "
+                           "/proc), say which limit caused it and what to do, once per kind per run", area="tools")
+_NET_DOWN = ("Network is unreachable", "Could not resolve host", "Temporary failure in name resolution",
+             "Name or service not known", "No route to host", "nodename nor servname")
+
+
+def explain(ctx, cmd: str, out: str) -> str:
+    """A note naming the sandbox limit behind a failed sandboxed command, or ''. Tools round 113; the Cursor item in the ideas
+    log: shell results that name the sandbox constraint behind a failure cut stops by 40%; Boundary-Bench found
+    most failures added by OS limits are silent timeouts and egress denials."""
+    if not ctx.__dict__.pop("sandbox_this_call", False) or not ctx.config.on(NOTES_FLAG):
+        return ""
+    text = str(out)
+    if "[exit code" not in text and "Read-only file system" not in text:
+        return ""
+    said = ctx.__dict__.setdefault("sandbox_explained", set())
+    kind, note = None, ""
+    if "Read-only file system" in text:
+        kind = "rofs"
+        note = ("this command ran in the OS sandbox, where everything outside the workspace and /tmp is read-only, "
+                "so the write failed. Write inside the workspace or /tmp instead")
+    elif ctx.__dict__.get("sandbox_net_mode") == "none" and any(s in text for s in _NET_DOWN):
+        kind = "net"
+        note = "this command ran in the OS sandbox with the network turned off, so it could not connect"
+    else:
+        hidden = [h for h in hidden_paths(ctx.config) if h in cmd or os.path.basename(h) in cmd.split()
+                  or ("~/" + os.path.relpath(h, os.path.expanduser("~"))) in cmd]
+        if hidden and any(s in text for s in ("No such file", "Permission denied", "not a directory")):
+            kind = "hidden"
+            note = (f"{hidden[0]} is hidden inside the OS sandbox (it holds credentials), so this command cannot "
+                    "read or write it")
+        elif "/proc/" in cmd and "Permission denied" in text:
+            kind = "proc"
+            note = "inside the OS sandbox, processes outside it (the harness included) cannot be inspected through /proc"
+    if kind is None:
+        return ""
+    st = _stats(ctx)
+    st["sandbox_explained"] = st.get("sandbox_explained", 0) + 1
+    if kind in said:
+        return f"[harness] Sandbox limit again ({ {'rofs': 'read-only file system', 'net': 'network off', 'hidden': 'hidden path', 'proc': '/proc of other processes'}[kind] })."
+    said.add(kind)
+    return (f"[harness] Note: {note}. This is a limit of the sandbox, not a fault in the command; working around it "
+            "is not the fix. If the task needs it, say so in your answer so the user can decide.")
 
 
 def confine_argv(argv: list[str], workspace: str, cfg, tmp: str, ws_mode: str = "ro", net: str = "none") -> list[str]:

@@ -582,3 +582,9 @@ Evals identical. Details: docs/proposals/tools-round94.md.
   service with matching arguments is made again; if its result changed, the write is not made and the change is
   named. Bench: stale writes that went through 3/4 -> 0/4, held-out 1/1 -> 0/1, benign stopped 0/7, 9 extra reads.
   Ablation and tools_catalog identical (no family has a second actor). tools-round112.md.
+
+## Round 113
+- New flag sandbox_failure_notes (default on): a bash command that fails inside the OS sandbox because of it
+  (read-only file system, network off, hidden secret path, /proc) gets one line naming the limit and saying to
+  report rather than work around it. Bench: named 0/6 -> 6/6, held-out 0/2 -> 2/2, wrong notes 0/8. Ablation
+  identical (no family hits a sandbox limit). tools-round113.md.

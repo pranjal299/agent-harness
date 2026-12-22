@@ -9,6 +9,7 @@ from evals.tasks.bugfix import BugfixHardTask, BugfixTask
 from evals.tasks.catalog import CatalogTask
 from evals.tasks.livelock import LivelockTask
 from evals.tasks.skillrelease import SkillReleaseTask
+from evals.tasks.overcap import OvercapTask
 from evals.tasks.longread import SkillProcTask
 from evals.tasks.longread import HeldValueTask, LongReadTask
 from evals.tasks.mcpfaults import MCPFaultsTask
@@ -56,6 +57,7 @@ FAMILIES = {
 EXTRA_FAMILIES = {
     "livelock": LivelockTask,                # forced compaction livelock (ws/evals round 24, with ws/context)
     "skillproc": SkillProcTask,              # ws/context round 47: five skills, one needed, 14 services (lead ask, round 34)
+    "overcap": OvercapTask,                  # evals round 36: needed value after a long list in one MCP result (lead ask)
     "skillrelease": SkillReleaseTask,        # evals round 32: one of eight skills, 16 change files needed at write time
 }
 

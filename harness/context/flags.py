@@ -110,6 +110,12 @@ CONTEXT_RESET = register_flag(
     "notes, todos, a mechanical log of the actions taken and the recent tail (discard-all, Kimi K2.5)",
     area="context", default=False)
 
+SKILL_TRACE = register_flag(
+    "skill_trace",
+    "Record the skill lifecycle in run stats: skills available, load requests (and unknown names), skills loaded, "
+    "reloads, and loaded skill bodies later cleared or evicted. Observability only (Langfuse skill tracing)",
+    area="context", default=True)
+
 # Parameters live in HarnessConfig.extra["context.<name>"]; defaults here.
 DEFAULTS = {
     "rehydrate_files": 3,

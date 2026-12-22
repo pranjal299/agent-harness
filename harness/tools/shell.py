@@ -574,10 +574,13 @@ def bash(ctx: ToolContext, args: dict[str, Any]) -> str:
         moved = os.path.join(str(ctx.state_dir), os.path.basename(ps_file))
         os.replace(ps_file, moved)
         ps_file = env["HARNESS_PS_FILE"] = moved
+    ctx.__dict__.pop("sandbox_this_call", None)
     run_cmd = sandbox.wrap(ctx, run_cmd, env)
     try:
         out = _run_bash(cmd, run_cmd, env, timeout, ctx, ps_file)
         note = sandbox.take_note(ctx)
+        why = sandbox.explain(ctx, cmd, out)  # sandbox_failure_notes (tools round 113)
+        note = "\n".join(x for x in (note, why) if x)
         return f"{out}\n{note}" if note else out
     finally:
         if ps_file and os.path.exists(ps_file):
