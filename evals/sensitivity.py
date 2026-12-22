@@ -180,6 +180,39 @@ def staleness(path: Path = MAP_PATH, base: str = "recommended") -> list[str]:
     return notes
 
 
+def add_missing(base: str, seeds: int, workers: int, out: Path) -> int:
+    """Rows for flags added since the map was built, when the preset itself has not changed (evals round 41).
+
+    A new flag that is off, or on but not yet part of the fingerprinted preset, leaves every other row valid, so only
+    its own row is run: one config per new flag over the map's families. Returns a process exit code."""
+    from evals.ablate import run
+    data = json.loads(MAP_PATH.read_text())
+    meta, flags = data["meta"], data["flags"]
+    if meta.get("fingerprint") != fingerprint(base):
+        print("preset changed since the map was built: rebuild it in full", file=sys.stderr)
+        return 2
+    names = sorted(set(flip_names(base)) - set(flags))
+    if not names:
+        print("map has every flag", file=sys.stderr)
+        return 0
+    cfgs = [base] + flips(base, names)
+    fams = meta["families"]
+    sds = list(range(seeds))
+    path = run(fams, meta.get("profiles", ["weak", "mid", "strong"]), sds, 1, cfgs, out, workers=workers)
+    eps = [json.loads(x) for x in path.read_text().splitlines() if x.strip()]
+    eps = [e for e in eps if e["config"] in set(cfgs) and e["family"] in set(fams)]
+    mp = build_map(eps, base)
+    for f in names:
+        flags[f] = mp[f]
+    meta.setdefault("added_flags", []).append({"flags": names, "seeds": sds, "episodes": len(eps)})
+    MAP_PATH.write_text(json.dumps({"meta": meta, "flags": flags}, indent=1, sort_keys=True) + "\n")
+    MAP_PATH.with_suffix(".md").write_text(markdown(flags, meta))
+    for f in names:
+        print(f"{f}: outcome {sorted(flags[f].get('outcome') or {})}, changed {sorted(flags[f].get('changed') or {})}",
+              file=sys.stderr)
+    return 0
+
+
 def flip_names(base: str) -> list[str]:
     """The flag names flips() would test from this base."""
     return [c.split("-", 1)[1] if "-" in c else c.split("+", 1)[1] for c in flips(base, None)]
@@ -377,7 +410,12 @@ def main(argv=None) -> None:
     ap.add_argument("--save", action="store_true", help="also write the tracked map the gate reads")
     ap.add_argument("--merge", action="store_true",
                     help="with --save: add these families' rows to the tracked map instead of replacing it")
+    ap.add_argument("--add-missing", action="store_true",
+                    help="add rows only for flags the tracked map lacks, over its families, and save; refused when "
+                         "the preset changed since the map was built (then rebuild in full)")
     a = ap.parse_args(argv)
+    if a.add_missing:
+        raise SystemExit(add_missing(a.base, a.seeds, a.workers, a.out))
     from evals.ablate import run
     from evals.suite import FAMILIES
 
